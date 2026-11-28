@@ -28,7 +28,7 @@ final class PruneAudit extends Command
             // The indexed time bound selects candidates. The epoch check handles session time zone and DST.
             $expired = DB::table('activity_log')
                 ->whereRaw('created_at < FROM_UNIXTIME(?)', [$cutoff->addDay()->timestamp])
-                ->whereRaw('UNIX_TIMESTAMP(created_at) BETWEEN 1 AND ?', [$cutoff->timestamp - 1]);
+                ->whereRaw('UNIX_TIMESTAMP(created_at) > 0 AND UNIX_TIMESTAMP(created_at) < ?', [$cutoff->getTimestamp()]);
 
             if ($dryRun) {
                 $eligible = $expired->count();

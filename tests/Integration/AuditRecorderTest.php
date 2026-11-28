@@ -84,3 +84,16 @@ test('unknown fields and invalid allowlisted values cannot be persisted', functi
     expect(fn () => AuditChanges::between(AuditSubject::Client, [], ['name' => str_repeat('a', 256)]))
         ->toThrow(LogicException::class);
 });
+
+test('the recorder strips SQL bindings from an actual database audit failure', function () {
+    $client = Client::factory()->create();
+    $context = AuditContext::bootstrap();
+    Activity::creating(function (Activity $row): void {
+        $row->description = null;
+    });
+
+    expect(fn () => DB::transaction(fn () => app(AuditRecorder::class)->record(
+        $context, AuditEvent::ClientCreated, $client, after: ['name' => 'Private audit name'],
+    )))->toThrow(RuntimeException::class, 'The audit entry could not be saved.');
+    expect(Activity::query()->count())->toBe(0);
+});

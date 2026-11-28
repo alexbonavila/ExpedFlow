@@ -70,3 +70,7 @@ Use a versioned REST API with JSON for every API response and no response pagina
 - Decide the date and time representation, name normalization, template model per type, rules for editing the type of an existing case, and handling of historical relationships in C. Keep the case code unchanged when editing its type and preserve the confirmed rules.
 - Define the audit scope for personal preferences and incident retention in E/J. The proposal is to record business and security changes and omit transient personal ordering and visibility changes to reduce noise. Make an explicit decision before introducing that exclusion.
 - Define copy failure recovery, retry mechanisms, upload limits and collision policy in I. A Samba browser interface is out of scope.
+
+## Phase J technical decisions
+
+Phase J uses active reserved administrators with the explicit `audit.view` role grant for audit reading. It records shared business and security writes and omits purely personal board order, visibility and self-selected locale. Audit history expires after one UTC calendar year. Incident retention remains an owner decision. A confirmed storage change and its audit insert are separate operations with a documented failure window.

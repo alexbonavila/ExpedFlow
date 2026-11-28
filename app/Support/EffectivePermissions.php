@@ -29,6 +29,8 @@ final class EffectivePermissions
                 ->orWhereHas('roles', fn (Builder $assigned): Builder => $assigned->whereIn('roles.id', $roles)))
             ->where(fn (Builder $allowed): Builder => $allowed->whereNotIn('name', array_column($restricted, 'value'))
                 ->orWhereExists($admin))
+            ->where(fn (Builder $allowed): Builder => $allowed->where('name', '<>', PermissionKey::ViewAudit->value)
+                ->orWhereHas('roles', fn (Builder $assigned): Builder => $assigned->whereIn('roles.id', $admin)))
             ->orderBy('name')
             ->get(['name'])
             ->map(fn (Permission $permission): string => $permission->name)

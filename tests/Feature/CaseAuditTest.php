@@ -91,3 +91,22 @@ test('case lifecycle audit describes only the actual cascades and retains perman
     expect($event->subject_id)->toBe($case->id);
     expect($event->getProperty('case_code'))->toBe($case->code);
 });
+
+test('a large case cascade preserves each of its 501 task IDs in two bounded audit inserts', function () {
+    $actor = $this->authorizationAdmin();
+    $headers = $this->authorizationBearer($actor);
+    $case = Expedient::factory()->create();
+    DB::table('tasks')->insert(array_map(fn (int $position): array => [
+        'name' => 'Synthetic scale task', 'status_id' => $case->status_id, 'expedient_id' => $case->id, 'position' => $position,
+    ], range(1, 501)));
+    $taskIds = DB::table('tasks')->where('expedient_id', $case->id)->orderBy('id')->pluck('id')->all();
+
+    $this->api('DELETE', "/api/v1/expedients/{$case->id}", headers: $headers)->assertOk();
+
+    $rows = Activity::query()->where('event', 'case.tasks_deleted')->orderBy('id')->get();
+    expect($rows)->toHaveCount(2);
+    expect($rows[0]->getProperty('metadata.task_ids'))->toBe(array_slice($taskIds, 0, 500));
+    expect($rows[1]->getProperty('metadata.task_ids'))->toBe(array_slice($taskIds, 500));
+    expect($rows[0]->getProperty('operation_id'))->toBe($rows[1]->getProperty('operation_id'));
+    expect(Task::onlyTrashed()->where('expedient_id', $case->id)->count())->toBe(501);
+});

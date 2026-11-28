@@ -12,7 +12,7 @@ final class AuditChanges
      * @param  array<string, mixed>  $after
      * @return array{old: array<string, mixed>, attributes: array<string, mixed>}
      */
-    public static function between(AuditSubject $subject, array $before, array $after): array
+    public static function between(AuditSubject $subject, #[\SensitiveParameter] array $before, #[\SensitiveParameter] array $after): array
     {
         $fields = $subject->fields();
         $old = $attributes = [];
@@ -51,6 +51,8 @@ final class AuditChanges
         return match ($type) {
             'text' => self::text($value),
             'locale' => self::matching($value, '/\A(?:es|ca|en)\z/'),
+            'type_code' => self::matching($value, '/\A[0-9]{2}\z/'),
+            'color' => self::matching($value, '/\A#[0-9A-Fa-f]{6}\z/'),
             'case_code' => self::matching($value, '/\A[0-9]{9}\z/'),
             'date' => self::matching($value, '/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/'),
             'time' => self::matching($value, '/\A[0-9]{2}:[0-9]{2}:[0-9]{2}\z/'),

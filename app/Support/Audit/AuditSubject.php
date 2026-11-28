@@ -14,6 +14,7 @@ use App\Models\TaskTemplate;
 use App\Models\TaskTemplateChecklistItem;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Spatie\Permission\Models\Role;
 
 enum AuditSubject: string
@@ -50,6 +51,11 @@ enum AuditSubject: string
         };
     }
 
+    public function morphType(): string
+    {
+        return (string) Relation::getMorphAlias($this->modelClass());
+    }
+
     /** @return array<string, string> */
     public function fields(): array
     {
@@ -68,9 +74,9 @@ enum AuditSubject: string
             ],
             self::Comment => ['task_id' => 'id', 'body' => 'redact', 'state' => 'state'],
             self::Checklist => ['task_id' => 'id', 'name' => 'text', 'completed' => 'flag', 'position' => 'id'],
-            self::CaseType => ['name' => 'text', 'code' => 'text'],
+            self::CaseType => ['name' => 'text', 'code' => 'type_code'],
             self::Status => ['name' => 'text', 'name_translations' => 'labels', 'position' => 'id'],
-            self::Tag => ['name' => 'text', 'color' => 'text'],
+            self::Tag => ['name' => 'text', 'color' => 'color'],
             self::Template => ['expedient_type_id' => 'id', 'name' => 'text', 'description' => 'redact', 'position' => 'id'],
             self::TemplateChecklist => ['task_template_id' => 'id', 'name' => 'text', 'position' => 'id'],
         };

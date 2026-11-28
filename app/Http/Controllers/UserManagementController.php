@@ -22,7 +22,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
-use Spatie\Permission\Models\Role;
+use RuntimeException;
 
 final class UserManagementController extends Controller
 {
@@ -49,7 +49,7 @@ final class UserManagementController extends Controller
         $input['password'] = Hash::make(Arr::string($input, 'password'));
         /** @var User $actor */
         $actor = $request->user();
-        $user = $this->write->run($actor, PermissionKey::ManageUsers, function (User $target, Role $role, AuditContext $context) use ($input, $assignments): User {
+        $user = $this->write->run($actor, PermissionKey::ManageUsers, function (User $target, object $role, AuditContext $context) use ($input, $assignments): User {
             $account = $this->save(new User, $input + ['locale' => 'es']);
             $assignments->assignDefault($account);
             $this->audit->record($context, AuditEvent::UserCreated, $account, after: AuditSubject::User->snapshot($account) + [
@@ -72,7 +72,7 @@ final class UserManagementController extends Controller
 
         /** @var User $actor */
         $actor = $request->user();
-        $account = $this->write->run($actor, PermissionKey::ManageUsers, function (User $account, Role $role, AuditContext $context) use ($input): User {
+        $account = $this->write->run($actor, PermissionKey::ManageUsers, function (User $account, object $role, AuditContext $context) use ($input): User {
             $before = AuditSubject::User->snapshot($account);
             if (isset($input['email']) && $input['email'] !== $account->email) {
                 Password::deleteToken($account);
@@ -95,7 +95,7 @@ final class UserManagementController extends Controller
         ]);
         /** @var User $actor */
         $actor = $request->user();
-        $this->write->run($actor, PermissionKey::ManageUsers, function (User $account, Role $role, AuditContext $context) use ($input, $credentials): void {
+        $this->write->run($actor, PermissionKey::ManageUsers, function (User $account, object $role, AuditContext $context) use ($input, $credentials): void {
             $credentials->replacePassword($account, Arr::string($input, 'password'));
             $this->audit->record($context, AuditEvent::UserPasswordChanged, $account, after: ['password' => true], metadata: ['credentials_revoked' => true]);
         }, $user);
@@ -123,7 +123,9 @@ final class UserManagementController extends Controller
     private function save(User $user, array $attributes): User
     {
         try {
-            $user->forceFill($attributes)->save();
+            if (! $user->forceFill($attributes)->save()) {
+                throw new RuntimeException('Account persistence did not complete.');
+            }
         } catch (UniqueConstraintViolationException) {
             throw new IdentityError(409, 'email_conflict');
         }

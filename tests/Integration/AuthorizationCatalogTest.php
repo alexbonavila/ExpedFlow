@@ -51,7 +51,7 @@ test('upgrading D grants ordinary membership once while preserving accounts and 
         ->and($ordinary->permissions()->sole()->is($legacy))->toBeTrue()
         ->and($custom->permissions()->sole()->is($legacy))->toBeTrue()
         ->and($task->assignees()->sole()->is($ordinary))->toBeTrue()
-        ->and($ordinaryRole->permissions()->count())->toBe(count(PermissionKey::cases()) - 7);
+        ->and($ordinaryRole->permissions()->count())->toBe(count(PermissionKey::cases()) - 8);
     $ids = Permission::query()->pluck('id', 'name')->all();
 
     $ordinary->removeRole($ordinaryRole);
@@ -61,7 +61,7 @@ test('upgrading D grants ordinary membership once while preserving accounts and 
 
     expect($ordinary->roles()->sole()->is($custom))->toBeTrue()
         ->and($ordinaryRole->permissions()->count())->toBe(0)
-        ->and($adminRole->permissions()->count())->toBe(7)
+        ->and($adminRole->permissions()->count())->toBe(8)
         ->and(Permission::query()->pluck('id', 'name')->all())->toBe($ids);
 });
 

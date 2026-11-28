@@ -4,7 +4,10 @@ namespace App\Support\Audit;
 
 use App\Models\Expedient;
 use App\Models\User;
+use Illuminate\Contracts\Database\ConcurrencyErrorDetector;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use RuntimeException;
@@ -12,6 +15,8 @@ use Spatie\Activitylog\Models\Activity;
 
 final class AuditRecorder
 {
+    public function __construct(private readonly ConcurrencyErrorDetector $concurrency) {}
+
     /**
      * @param  array<string, mixed>  $before
      * @param  array<string, mixed>  $after
@@ -21,8 +26,8 @@ final class AuditRecorder
         AuditContext $context,
         AuditEvent $event,
         Model $subject,
-        array $before = [],
-        array $after = [],
+        #[\SensitiveParameter] array $before = [],
+        #[\SensitiveParameter] array $after = [],
         ?Expedient $case = null,
         array $metadata = [],
     ): void {
@@ -60,11 +65,19 @@ final class AuditRecorder
                 'operation_id' => $context->operationId,
                 'case_id' => $case?->id,
                 'case_code' => AuditChanges::value('case_code', $case?->code),
-                'metadata' => $this->metadata($metadata),
+                'metadata' => self::metadata($metadata),
             ],
         ]);
 
-        if (! $activity->save()) {
+        try {
+            if (! $activity->save()) {
+                throw new RuntimeException('The audit entry could not be saved.');
+            }
+        } catch (QueryException $error) {
+            if ($this->concurrency->causedByConcurrencyError($error)) {
+                throw new DeadlockException('The audit insert encountered a transaction conflict.', 40001);
+            }
+
             throw new RuntimeException('The audit entry could not be saved.');
         }
     }
@@ -114,7 +127,7 @@ final class AuditRecorder
      * @param  array<string, mixed>  $metadata
      * @return array<string, mixed>
      */
-    public function metadata(array $metadata): array
+    public static function metadata(array $metadata): array
     {
         $fields = [
             'author_id' => 'id', 'task_id' => 'id', 'template_id' => 'id', 'status_id' => 'id',

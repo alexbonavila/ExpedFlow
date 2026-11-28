@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\Audit\AuditContext;
 use App\Support\Audit\AuditEvent;
 use App\Support\Audit\AuditRecorder;
+use RuntimeException;
 use Spatie\Permission\Models\Role;
 
 final class AccountLifecycle
@@ -39,7 +40,9 @@ final class AccountLifecycle
     {
         return $this->write->run($actor, PermissionKey::ManageUsers, function (User $account, Role $role, AuditContext $context): User {
             $enabled = $account->disabled_at === null;
-            $account->forceFill(['disabled_at' => null])->save();
+            if (! $account->forceFill(['disabled_at' => null])->save()) {
+                throw new RuntimeException('Account enablement did not complete.');
+            }
             $this->audit->record($context, AuditEvent::UserEnabled, $account, ['enabled' => $enabled], ['enabled' => true]);
 
             return $account;
