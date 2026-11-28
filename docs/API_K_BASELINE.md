@@ -205,3 +205,7 @@ An operation's fixture letters identify its request, response and component sche
 | K08 | Consumer guidance mixes preliminary and current descriptions. | Reconciled docs, guarded combined checks and one candidate PR |
 
 Collections are complete and unpaginated. Audit rejects over 1,000 matching rows. V1 uses JSON resource/action envelopes with separate identity, board and storage shapes. Error responses carry a stable code, a message localized in Spanish, Catalan or English, and field messages when validation supplies them. Keep explicit nulls where specified and keep case/type codes as strings. Tasks retain civil date and time values. Authenticated responses use the account locale. Pre-authentication locale is negotiated from Accept-Language with the application fallback, subject to the early-error check in K02.
+
+### K02 transport verification
+
+Malformed nonempty bodies advertised as JSON return 400 `bad_request` on matching v1 routes after applicable CSRF, authentication, permission and throttle middleware. Empty bodies and well-formed JSON retain endpoint-specific validation. The v1 renderer negotiates `Accept-Language` for early errors, including framework-generated 413, and retains the authenticated locale once selected. Limits enforced before PHP, such as a reverse proxy's request size limit, use that server's error response.

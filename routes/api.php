@@ -12,10 +12,11 @@ use App\Http\Controllers\UserManagementController;
 use App\Http\Middleware\ActiveIdentity;
 use App\Http\Middleware\RequirePermission;
 use App\Http\Middleware\RequireSpaSession;
+use App\Http\Middleware\ValidateApiJson;
 use App\Support\PermissionKey;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('v1')->group(function (): void {
+Route::prefix('v1')->middleware(ValidateApiJson::class)->group(function (): void {
     Route::post('auth/login', [SessionController::class, 'login'])
         ->middleware([RequireSpaSession::class, 'throttle:identity.credentials']);
 

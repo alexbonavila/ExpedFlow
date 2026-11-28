@@ -64,3 +64,39 @@ test('v1 preserves the status and cache policy for generic HTTP errors', functio
         ->assertHeader('Cache-Control', 'no-store, private')
         ->assertJsonPath('code', $code)->assertJsonMissingPath('trace');
 })->with([[400, 'bad_request'], [503, 'unavailable']]);
+
+test('malformed v1 JSON is 400 after route and security checks and causes no business write', function (): void {
+    $this->identityHttp();
+    $user = User::factory()->create(['locale' => 'ca']);
+    $token = $user->createToken('Contract fixture');
+    $server = ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'text/html', 'HTTP_ACCEPT_LANGUAGE' => 'es'];
+    $origin = 'https://expedflow.example';
+
+    $this->call('POST', $origin.'/api/v1/auth/token', server: $server, content: '{"email":')
+        ->assertBadRequest()->assertHeader('Cache-Control', 'no-store, private')->assertHeaderMissing('Location')
+        ->assertExactJson(['message' => 'No se ha podido procesar la solicitud.', 'code' => 'bad_request']);
+    $this->call('POST', $origin.'/api/v1/auth/login', server: $server + ['HTTP_ORIGIN' => $origin], content: '{')
+        ->assertStatus(419);
+    $this->call('DELETE', $origin.'/api/v1/auth/token', server: $server, content: '{')
+        ->assertUnauthorized();
+    $this->call('DELETE', $origin.'/api/v1/auth/token',
+        server: $server + ['HTTP_AUTHORIZATION' => 'Bearer '.$token->plainTextToken], content: '{')
+        ->assertBadRequest()->assertExactJson(['message' => 'No s’ha pogut processar la sol·licitud.', 'code' => 'bad_request']);
+    $this->assertModelExists($token->accessToken);
+    $this->assertDatabaseEmpty('activity_log');
+
+    $this->call('PUT', $origin.'/api/v1/me', server: $server, content: '{')
+        ->assertMethodNotAllowed()->assertHeader('Allow', 'GET, HEAD')->assertJsonPath('code', 'method_not_allowed');
+    $this->call('POST', $origin.'/api/v1/nonexistent', server: $server, content: '{')
+        ->assertNotFound()->assertJsonPath('code', 'not_found');
+});
+
+test('v1 negotiates the locale for oversized requests rejected before route middleware', function (): void {
+    $limit = ini_parse_quantity((string) ini_get('post_max_size'));
+    $this->call('POST', 'https://expedflow.example/api/v1/auth/token', server: [
+        'CONTENT_LENGTH' => (string) ($limit + 1),
+        'HTTP_ACCEPT' => 'text/html',
+        'HTTP_ACCEPT_LANGUAGE' => 'ca',
+    ])->assertStatus(413)->assertHeader('Cache-Control', 'no-store, private')->assertHeaderMissing('Location')
+        ->assertExactJson(['message' => 'La sol·licitud supera la mida permesa.', 'code' => 'payload_too_large']);
+});
