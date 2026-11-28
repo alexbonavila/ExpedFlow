@@ -224,3 +224,7 @@ Applicable administration lists accept `q`, `sort` and `direction=asc|desc`. Res
 | Case types | Name, code | `code`, `name`, `id` | `code asc` |
 
 The managed users list also accepts `active=1` or `active=0`. The assignee candidate API keeps its existing projection and query behavior. No pagination metadata is returned.
+
+### K04 domain integration
+
+The combined template and task flow in `TaskCatalogIntegrationTest` covers the represented client projection, tag link and filtered membership, template independence, mutable task lifecycle and peer comment edits. The author stays on the comment. Audit history retains the peer editor, original author and historical case and comment identities after permanent case deletion. Calendar reads use the current actor and reject a supplied `user_id`. Independent task trash remains distinct from case-cascade trash. The F/G/H fixtures remain the regression contracts for the original shapes.

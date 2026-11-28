@@ -1,14 +1,17 @@
 <?php
 
+use App\Models\Client;
 use App\Models\Expedient;
 use App\Models\ExpedientType;
 use App\Models\Status;
+use App\Models\Tag;
 use App\Models\Task;
 use App\Models\TaskChecklistItem;
 use App\Models\TaskTemplate;
 use App\Models\TaskTemplateChecklistItem;
 use App\Models\User;
 use Database\Seeders\AuthorizationSeeder;
+use Spatie\Activitylog\Models\Activity;
 use Tests\Support\CaseHttp;
 use Tests\Support\RefreshGuardedMySql;
 
@@ -22,6 +25,8 @@ beforeEach(function (): void {
 test('template copies use the live task APIs and keep independent state across case trash', function (): void {
     $actor = User::factory()->create()->assignRole('user');
     $headers = $this->authorizationBearer($actor);
+    $editor = User::factory()->create()->assignRole('user');
+    $peerHeaders = $this->authorizationBearer($editor);
     $admin = $this->authorizationBearer($this->authorizationAdmin());
     $caseStatus = Status::factory()->create();
     $statuses = '/api/v1/statuses';
@@ -36,10 +41,18 @@ test('template copies use the live task APIs and keep independent state across c
     $blueprint = $this->api('POST', "$templates/$source/checklist", ['name' => 'Original item'], $headers)
         ->assertCreated()->json('data.id');
     $this->api('POST', "$templates/$source/checklist", ['name' => 'Second item'], $headers)->assertCreated();
-    $input = $this->caseInput(['expedient_type_id' => $type->id, 'status_id' => $caseStatus->id]);
-    $id = $this->api('POST', '/api/v1/expedients', $input + ['copy_template' => true, 'template_status_id' => $initial], $headers)
-        ->assertCreated()->assertJsonPath('data.status_id', $caseStatus->id)->json('data.id');
+    $represented = Client::factory()->create();
+    $input = $this->caseInput(['expedient_type_id' => $type->id, 'status_id' => $caseStatus->id, 'represented_client_id' => $represented->id]);
+    $creation = $this->api('POST', '/api/v1/expedients', $input + ['copy_template' => true, 'template_status_id' => $initial], $headers)
+        ->assertCreated()->assertJsonPath('data.status_id', $caseStatus->id)
+        ->assertJsonPath('data.represented_client.id', $represented->id)->assertJsonMissingPath('data.tags');
+    $id = $creation->json('data.id');
+    $code = $creation->json('data.code');
     $case = "/api/v1/expedients/$id";
+    $tag = Tag::factory()->create();
+    $this->api('PUT', "$case/tags", ['tag_ids' => [$tag->id]], $headers)->assertOk()->assertJsonPath('data.tag_ids', [$tag->id]);
+    $this->api('GET', "/api/v1/expedients?tag_ids[]=$tag->id&include=tags", headers: $headers)->assertOk()
+        ->assertJsonPath('data.0.code', $code)->assertJsonPath('data.0.tags.0.id', $tag->id);
     $copies = $this->api('GET', "$case/tasks", headers: $headers)->assertOk()->assertJsonCount(2, 'data')
         ->assertJsonPath('data.0.name', 'First copy')->assertJsonPath('data.0.description', 'Original')
         ->assertJsonPath('data.0.status.name', 'Renamed copy column')->assertJsonPath('data.0.status_id', $initial)
@@ -65,9 +78,13 @@ test('template copies use the live task APIs and keep independent state across c
         ->assertOk()->assertJsonPath('data.scheduled_time', '09:30:00');
     $this->api('PUT', "$task/assignees", ['user_ids' => [$actor->id]], $headers)->assertOk();
     $comment = $this->api('POST', "$task/comments", ['body' => 'Copied task note'], $headers)->assertCreated()->json('data.id');
+    $this->api('PATCH', "$task/comments/$comment", ['body' => 'Peer edited note'], $peerHeaders)->assertOk()
+        ->assertJsonPath('data.author_user_id', $actor->id)->assertJsonPath('data.author.id', $actor->id);
     $calendar = '/api/v1/calendar/tasks?from=2028-02-29&to=2028-02-29';
     $this->api('GET', $calendar, headers: $headers)->assertOk()->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', $first)->assertJsonPath('data.0.all_day', false);
+    $this->api('GET', $calendar, headers: $peerHeaders)->assertOk()->assertExactJson(['data' => []]);
+    $this->api('GET', $calendar.'&user_id='.$actor->id, headers: $peerHeaders)->assertUnprocessable()->assertJsonValidationErrors('user_id');
 
     $manual = $this->api('POST', "$case/tasks", ['name' => 'Manual task', 'status_id' => $initial], $headers)
         ->assertCreated()->assertJsonPath('data.position', 3)->json('data.id');
@@ -77,6 +94,7 @@ test('template copies use the live task APIs and keep independent state across c
     $this->api('PUT', "$statuses/order", ['status_ids' => [$destination, $initial, $caseStatus->id]], $admin)->assertOk();
     $this->api('GET', "$case/tasks", headers: $headers)->assertOk()->assertJsonPath('data.0.id', $manual)
         ->assertJsonPath('data.1.id', $second)->assertJsonPath('data.1.position', 2)->assertJsonPath('data.2.id', $first);
+    $this->api('GET', $case, headers: $headers)->assertOk()->assertJsonPath('data.status_id', $caseStatus->id);
     $this->api('POST', "$manualTask/move", ['status_id' => $initial], $headers)->assertOk();
     foreach ([$initial, $destination, $caseStatus->id] as $status) {
         $this->api('DELETE', "$statuses/$status", headers: $admin)->assertConflict()->assertJsonPath('code', 'status_referenced');
@@ -93,16 +111,24 @@ test('template copies use the live task APIs and keep independent state across c
     $this->api('POST', "$case/restore", headers: $headers)->assertOk();
     $this->api('GET', "$case/tasks", headers: $headers)->assertOk()->assertJsonCount(2, 'data');
     $this->api('GET', $secondTask, headers: $headers)->assertNotFound();
-    $this->api('GET', "$task/comments/$comment", headers: $headers)->assertOk()->assertJsonPath('data.body', 'Copied task note');
+    $this->api('GET', "$task/comments/$comment", headers: $headers)->assertOk()->assertJsonPath('data.body', 'Peer edited note');
     $this->api('GET', "$task/checklist/$item", headers: $headers)->assertOk()->assertJsonPath('data.completed', true);
     $this->api('GET', "$task/assignees", headers: $headers)->assertOk()->assertJsonPath('data.0.id', $actor->id);
     $this->api('GET', $calendar, headers: $headers)->assertOk()->assertJsonPath('data.0.id', $first);
     $this->api('POST', "$secondTask/restore", headers: $headers)->assertOk()->assertJsonPath('data.position', 2);
     $this->api('DELETE', $case, headers: $headers)->assertOk();
     $this->api('POST', "$case/force-delete", headers: $admin)->assertOk();
-    foreach (['tasks', 'task_user', 'task_comments', 'task_checklist_items'] as $table) {
+    foreach (['tasks', 'task_user', 'task_comments', 'task_checklist_items', 'expedient_tag'] as $table) {
         $this->assertDatabaseEmpty($table);
     }
+    $this->assertModelExists($tag);
+    $auditCount = Activity::query()->count();
+    $audit = $this->api('GET', '/api/v1/audit?event=comment.updated&case_code='.$code, headers: $admin)
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.actor.id', $editor->id)
+        ->assertJsonPath('data.0.subject.id', $comment)->assertJsonPath('data.0.case_id', $id)
+        ->assertJsonPath('data.0.metadata.author_id', $actor->id)->assertJsonPath('data.0.changes.body.changed', true);
+    expect($audit->getContent())->not->toContain('Copied task note', 'Peer edited note')
+        ->and(Activity::query()->count())->toBe($auditCount);
     $this->api('GET', "$templates/$source", headers: $headers)->assertOk()->assertJsonPath('data.name', 'Updated blueprint');
     $this->api('DELETE', "$statuses/$destination", headers: $admin)->assertOk()->assertJsonPath('code', 'status_deleted');
 });
