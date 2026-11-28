@@ -234,3 +234,30 @@ The combined template and task flow in `TaskCatalogIntegrationTest` covers the r
 `PhaseIContractTest` verifies case creation with failed and ready storage, explicit retry on the original case, multipart upload and the incident filter. It checks retained storage and historical incident and audit fields after permanent deletion. A denied upload leaves bytes, incidents and audit history unaffected. Ordinary tests use an isolated fixture for the mount boundary. Hosted storage integration remains the evidence for native CIFS.
 
 A case 201 confirms the database case. Read `storage.status` for the independent post-commit result and use the same-case retry route when appropriate. Upload accepts one `file` part containing PDF, JPEG, PNG or WebP. The default content limit is 26,214,400 bytes and can be configured within the server's transport limits. Incident reads expose a localized projection. Audit reads require the reserved active administrator and explicit role grant, accept UTC calendar days, and reject more than 1,000 matching entries. Business audit writes share the database transaction. Confirmed external I/O and its audit insert have a separate failure window.
+
+### K06 canonical specification
+
+[OpenAPI v1](openapi/v1.json) uses OpenAPI 3.0.3 with 107 operations. The path begins with `/api/v1` exactly once and uses Laravel's parameter names. The parity check excludes only automatically added HEAD when GET shares the route. There is no explicit v1 OPTIONS route. Native CSRF preflight is documented in the authentication description and runs outside the v1 operation set.
+
+| Family | Operations |
+| --- | ---: |
+| Accounts | 7 |
+| Assignees | 3 |
+| Audit | 2 |
+| Calendar | 1 |
+| Case types | 5 |
+| Cases | 9 |
+| Checklists | 6 |
+| Clients | 5 |
+| Comments | 9 |
+| Identity | 8 |
+| Incidents | 2 |
+| Personal board | 4 |
+| Roles and permissions | 9 |
+| Statuses | 6 |
+| Storage | 2 |
+| Tags | 7 |
+| Tasks | 10 |
+| Templates | 12 |
+
+Permission metadata lists all required keys, alternative trash keys, restricted keys and conditional policy checks. Explicit public identity operations have empty OpenAPI security requirements. Login still requires a first-party CSRF session. Logout uses the session and token revocation uses bearer credentials. Offline validation and route parity run with `composer test:contract` after the guarded database check.
