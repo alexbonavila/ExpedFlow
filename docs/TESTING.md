@@ -326,3 +326,21 @@ Paths in the matrix are relative to `/api/v1`. The write boundary rechecks permi
 `AuditRecorderTest`, `IdentityAuditTest`, `CaseAuditTest`, `TaskAuditTest`, `CatalogAuditTest`, the Samba tests, `AuditRetentionTest`, `AuditPermissionUpgradeTest` and `PhaseJContractTest` verify the integration. The cascade test covers 501 tasks in two ID chunks. The contract test covers UTC boundaries, legacy exclusion, localized errors, authorization, the 1,000-row bound and read-only routing.
 
 Retention runs at 03:00 UTC. On February 29, the calendar cutoff is February 28 of the previous year at the same UTC time. A record on the exact boundary is retained. Rows with missing or invalid dates are counted and preserved. Run `php artisan expedflow:audit-prune --dry-run` to count candidates. Phase R installs `* * * * * cd /path/to/expedflow && php artisan schedule:run` as the application execution user and monitors the scheduler, application log counts and overlap lease. Retention affects the live audit table. Incidents, business data, Samba contents, operational logs and backup lifecycle are outside the job.
+
+## Phase K API v1 verification
+
+Run `APP_ENV=testing php tests/Support/check-database.php` before `composer test:contract`. The contract suite validates the canonical OpenAPI 3.0.3 file offline with the existing League validator. It compares every explicit method and path with Laravel, checks security and permission metadata and validates requests and responses against the running HTTP kernel. The D–J fixtures remain compatibility evidence. The native CSRF endpoint is exercised through first-party sessions. [Coverage matrix and local read measurements](API_V1_COVERAGE.md)
+
+The ordinary suite uses controlled storage fixtures. The missing-mount smoke checks that the local directory stays empty. Native CIFS stages require the isolated hosted runner with sudo and the CIFS mount helper.
+
+The final guarded local run passed 377 tests and 9,608 assertions. Line coverage was 97.24% (4,793 of 4,929) against the 90% minimum. Measurable type coverage was 100%.
+
+| Suite | Tests | Assertions |
+| --- | ---: | ---: |
+| Unit | 53 | 163 |
+| Feature | 194 | 2,911 |
+| Integration | 104 | 947 |
+| Architecture | 4 | 15 |
+| Contract | 22 | 5,572 |
+
+The coverage run used Xdebug and the workflow's 512 MiB PHP memory limit. PHPUnit recorded suppressed PHP warning events in five `SambaMountTest` cases. All five passed. Strict Composer validation, Pint, Larastan level 8, Actionlint, ShellCheck, the missing-mount smoke and 31 mutation-tooling tests passed. The local inventory includes 4,830 mutations across 137 files. The prior GitHub artifact download returned HTTP 403, leaving candidate reuse and execution counts to hosted validation.

@@ -159,3 +159,9 @@ Do not assign application endpoints for storage inspection or cleanup. If owners
 Audit reading requires an active member of the reserved `admin` web role and the `audit.view` permission granted to that role. Effective permission checks query the current database grants. Direct user grants and grants via other roles cannot substitute for the administrator role's grant. The fixed catalog has 39 entries, eight restricted.
 
 Audit field projections preserve business names, catalog codes, civil scheduling values and relationship IDs. Passwords, email values, descriptions and comment bodies are represented only by changed markers. Authentication material, file names and paths, protection markers, raw requests, exceptions, and database query details are excluded. Audit reads use the same allowlists when projecting stored history and reject unknown legacy shapes. Application operations keep technical diagnostics and storage incidents in their existing separate channels.
+
+## API v1 boundary
+
+The v1 contract checks route grants before looking up records. Instance policies also enforce lifecycle and parent scope. Conditional policies may depend on the current state, such as the required reorder grant for changing a task's status. Case tag filters and optional tag projection require `tags.view` before list execution or case detail lookup. Each result includes only the documented projection. The case board retains its separate personal visibility and order.
+
+Matched routes check malformed nonempty JSON after applicable stateful CSRF, transport, authorization and rate-limit checks. V1 error rendering uses the active account locale once selected and negotiates the request language for earlier errors. The canonical specification documents all route grants and both Sanctum transports. [OpenAPI v1](openapi/v1.json)
