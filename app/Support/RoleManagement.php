@@ -7,7 +7,6 @@ use App\Support\Audit\AuditContext;
 use App\Support\Audit\AuditEvent;
 use App\Support\Audit\AuditRecorder;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Permission;
@@ -16,12 +15,6 @@ use Spatie\Permission\Models\Role;
 final class RoleManagement
 {
     public function __construct(private readonly AdministrativeWrite $write, private readonly AuditRecorder $audit) {}
-
-    /** @return Collection<int, Role> */
-    public function all(): Collection
-    {
-        return AuthorizationCatalog::roles()->with('permissions')->orderBy('id')->get();
-    }
 
     public function find(int $id): Role
     {

@@ -209,3 +209,18 @@ Collections are complete and unpaginated. Audit rejects over 1,000 matching rows
 ### K02 transport verification
 
 Malformed nonempty bodies advertised as JSON return 400 `bad_request` on matching v1 routes after applicable CSRF, authentication, permission and throttle middleware. Empty bodies and well-formed JSON retain endpoint-specific validation. The v1 renderer negotiates `Accept-Language` for early errors, including framework-generated 413, and retains the authenticated locale once selected. Limits enforced before PHP, such as a reverse proxy's request size limit, use that server's error response.
+
+### K03 case and administration lists
+
+Both case lists accept `tag_ids[]=12&tag_ids[]=34` for all-tag membership. Send 1–100 distinct positive decimal IDs in PHP bracket notation. An absent tag ID produces an empty collection. Both lists and both case detail reads accept the exact value `include=tags`. The projection returns `id`, `name` and `color`, ordered by name then ascending ID, and returns an empty array for an untagged case. Each option requires `tags.view` in addition to the applicable active or trash permission. Omitting the projection preserves the original case fields. Dedicated tag endpoints remain responsible for membership writes.
+
+Applicable administration lists accept `q`, `sort` and `direction=asc|desc`. Results use the existing MySQL collation. The search is a literal substring of up to 255 characters, with literal `%`, `_` and `!`. Case type and case searches compare the ASCII code only for terms representable in ASCII. Sort ties use ascending ID. Unknown query parameters remain ignored for these lists.
+
+| List | Search fields | Sort fields | Default |
+| --- | --- | --- | --- |
+| Clients, tags | Name | `name`, `id` | `name asc` |
+| Roles | Name | `id`, `name` | `id asc` |
+| Users | Name, email | `id`, `name`, `email` | `id asc` |
+| Case types | Name, code | `code`, `name`, `id` | `code asc` |
+
+The managed users list also accepts `active=1` or `active=0`. The assignee candidate API keeps its existing projection and query behavior. No pagination metadata is returned.

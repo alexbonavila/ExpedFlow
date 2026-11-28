@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\RoleResource;
 use App\Models\User;
+use App\Support\AuthorizationCatalog;
 use App\Support\AuthorizationInput;
+use App\Support\ListQuery;
 use App\Support\PermissionKey;
 use App\Support\RoleManagement;
 use Illuminate\Http\JsonResponse;
@@ -35,9 +37,9 @@ final class RoleManagementController extends Controller
         return response()->json(['data' => $catalog]);
     }
 
-    public function index(): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection
     {
-        return RoleResource::collection($this->roles->all());
+        return RoleResource::collection(ListQuery::catalog(AuthorizationCatalog::roles(), $request, ['id', 'name'])->with('permissions')->get());
     }
 
     public function show(string $role): RoleResource

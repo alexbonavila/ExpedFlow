@@ -22,6 +22,13 @@ return [
         'string' => 'El camp :attribute no pot superar els :max caràcters.',
     ],
     'attributes' => [
+        'q' => 'cerca',
+        'sort' => 'camp d’ordenació',
+        'direction' => 'direcció de l’ordenació',
+        'active' => 'estat actiu',
+        'include' => 'inclusió de camps',
+        'tag_ids' => 'identificadors d’etiquetes',
+        'tag_ids.*' => 'identificador d’etiqueta',
         'expedient_type_id' => 'tipus d’expedient',
         'status_id' => 'estat',
         'requester_client_id' => 'client sol·licitant',

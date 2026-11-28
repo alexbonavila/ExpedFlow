@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ExpedientIndexRequest;
 use App\Http\Requests\ExpedientRequest;
+use App\Http\Requests\ExpedientTagProjectionRequest;
 use App\Http\Resources\ExpedientResource;
 use App\Models\Expedient;
 use App\Models\User;
@@ -16,9 +17,11 @@ use App\Support\BusinessWrite;
 use App\Support\ExpedientLifecycle;
 use App\Support\ExpedientWriter;
 use App\Support\IdentityError;
+use App\Support\ListQuery;
 use App\Support\PermissionKey;
 use App\Support\Samba\CaseStorage;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -46,17 +49,17 @@ final class ExpedientController extends Controller
         return $this->listing(Expedient::onlyTrashed(), $request->validated());
     }
 
-    public function show(string $expedient): ExpedientResource
+    public function show(ExpedientTagProjectionRequest $request, string $expedient): ExpedientResource
     {
-        $case = Expedient::query()->with(ExpedientResource::RELATIONS)->findOrFail(AuthorizationInput::identifier($expedient));
+        $case = $this->projection(Expedient::query(), $request->validated('include'))->findOrFail(AuthorizationInput::identifier($expedient));
         Gate::authorize('view', $case);
 
         return new ExpedientResource($case);
     }
 
-    public function showTrashed(string $expedient): ExpedientResource
+    public function showTrashed(ExpedientTagProjectionRequest $request, string $expedient): ExpedientResource
     {
-        $case = Expedient::onlyTrashed()->with(ExpedientResource::RELATIONS)->findOrFail(AuthorizationInput::identifier($expedient));
+        $case = $this->projection(Expedient::onlyTrashed(), $request->validated('include'))->findOrFail(AuthorizationInput::identifier($expedient));
         Gate::authorize('viewTrash', $case);
 
         return new ExpedientResource($case);
@@ -133,12 +136,29 @@ final class ExpedientController extends Controller
             $query->where($field, $id);
         }
         if (isset($input['q'])) {
-            $term = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], Arr::string($input, 'q')).'%';
-            $query->where(fn (Builder $matches): Builder => $matches
-                ->whereRaw("name LIKE ? ESCAPE '!'", [$term])->orWhereRaw("code LIKE ? ESCAPE '!'", [$term]));
+            ListQuery::matching($query, Arr::string($input, 'q'), ['name', 'code']);
+        }
+        if (isset($input['tag_ids'])) {
+            $ids = Arr::array($input, 'tag_ids');
+            $query->whereHas('tags', fn (Builder $tags): Builder => $tags->whereIn('tags.id', $ids), '=', count($ids));
         }
 
-        return ExpedientResource::collection($query->with(ExpedientResource::RELATIONS)
+        return ExpedientResource::collection($this->projection($query, $input['include'] ?? null)
             ->orderBy(Arr::string($input, 'sort', 'code'), ($input['direction'] ?? null) === 'desc' ? 'desc' : 'asc')->orderBy('id')->get());
+    }
+
+    /**
+     * @param  Builder<Expedient>  $query
+     * @return Builder<Expedient>
+     */
+    private function projection(Builder $query, mixed $include): Builder
+    {
+        $query->with(ExpedientResource::RELATIONS);
+        if ($include === 'tags') {
+            $query->with(['tags' => fn (BelongsToMany $tags) => $tags
+                ->select('tags.id', 'tags.name', 'tags.color')->orderBy('tags.name')->orderBy('tags.id')]);
+        }
+
+        return $query;
     }
 }

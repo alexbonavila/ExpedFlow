@@ -12,6 +12,7 @@ use App\Support\Audit\AuditRecorder;
 use App\Support\Audit\AuditSubject;
 use App\Support\IdentityError;
 use App\Support\IdentityInput;
+use App\Support\ListQuery;
 use App\Support\PermissionKey;
 use App\Support\RevokeCredentials;
 use App\Support\RoleAssignments;
@@ -28,9 +29,9 @@ final class UserManagementController extends Controller
 {
     public function __construct(private readonly AdministrativeWrite $write, private readonly AuditRecorder $audit) {}
 
-    public function index(): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection
     {
-        return UserResource::collection(User::query()->orderBy('id')->get());
+        return UserResource::collection(ListQuery::catalog(User::query(), $request, ['id', 'name', 'email'], ['name', 'email'], filterActive: true)->get());
     }
 
     public function show(User $user): UserResource

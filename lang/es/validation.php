@@ -22,6 +22,13 @@ return [
         'string' => 'El campo :attribute no debe superar los :max caracteres.',
     ],
     'attributes' => [
+        'q' => 'búsqueda',
+        'sort' => 'campo de ordenación',
+        'direction' => 'dirección de ordenación',
+        'active' => 'estado activo',
+        'include' => 'campos incluidos',
+        'tag_ids' => 'identificadores de etiquetas',
+        'tag_ids.*' => 'identificador de etiqueta',
         'expedient_type_id' => 'tipo de expediente',
         'status_id' => 'estado',
         'requester_client_id' => 'cliente solicitante',

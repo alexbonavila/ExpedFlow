@@ -29,7 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToPriorityList(Authorize::class, RequireSpaSession::class);
         $middleware->appendToPriorityList(RequireSpaSession::class, ValidateApiJson::class);
         $middleware->redirectGuestsTo(fn (Request $request): ?string => $request->is('api/*') ? null : '/');
-        $middleware->trimStrings(except: ['name']);
+        $middleware->trimStrings(except: ['name', 'tag_ids.*', 'include', 'active']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(IdentityError::response(...));

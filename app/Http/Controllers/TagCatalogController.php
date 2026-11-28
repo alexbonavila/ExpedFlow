@@ -14,6 +14,7 @@ use App\Support\BusinessWrite;
 use App\Support\CatalogInput;
 use App\Support\CatalogWrite;
 use App\Support\IdentityError;
+use App\Support\ListQuery;
 use App\Support\PermissionKey;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -27,9 +28,9 @@ final class TagCatalogController extends Controller
 {
     public function __construct(private readonly BusinessWrite $write, private readonly AuditRecorder $audit) {}
 
-    public function index(): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection
     {
-        return TagResource::collection(Tag::query()->orderBy('name')->orderBy('id')->get());
+        return TagResource::collection(ListQuery::catalog(Tag::query(), $request, ['name', 'id'])->get());
     }
 
     public function show(string $tag): TagResource
