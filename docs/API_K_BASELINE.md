@@ -228,3 +228,9 @@ The managed users list also accepts `active=1` or `active=0`. The assignee candi
 ### K04 domain integration
 
 The combined template and task flow in `TaskCatalogIntegrationTest` covers the represented client projection, tag link and filtered membership, template independence, mutable task lifecycle and peer comment edits. The author stays on the comment. Audit history retains the peer editor, original author and historical case and comment identities after permanent case deletion. Calendar reads use the current actor and reject a supplied `user_id`. Independent task trash remains distinct from case-cascade trash. The F/G/H fixtures remain the regression contracts for the original shapes.
+
+### K05 storage and audit integration
+
+`PhaseIContractTest` verifies case creation with failed and ready storage, explicit retry on the original case, multipart upload and the incident filter. It checks retained storage and historical incident and audit fields after permanent deletion. A denied upload leaves bytes, incidents and audit history unaffected. Ordinary tests use an isolated fixture for the mount boundary. Hosted storage integration remains the evidence for native CIFS.
+
+A case 201 confirms the database case. Read `storage.status` for the independent post-commit result and use the same-case retry route when appropriate. Upload accepts one `file` part containing PDF, JPEG, PNG or WebP. The default content limit is 26,214,400 bytes and can be configured within the server's transport limits. Incident reads expose a localized projection. Audit reads require the reserved active administrator and explicit role grant, accept UTC calendar days, and reject more than 1,000 matching entries. Business audit writes share the database transaction. Confirmed external I/O and its audit insert have a separate failure window.
