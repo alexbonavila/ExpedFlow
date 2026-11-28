@@ -2762,6 +2762,13 @@
                 "task-templates.view",
                 "tasks.create"
               ]
+            },
+            {
+              "when": "copy_template is true and the selected template contains checklist items",
+              "all": [
+                "tasks.view",
+                "task-checklists.manage"
+              ]
             }
           ]
         },
@@ -6205,7 +6212,7 @@
           "restricted": [],
           "conditional": [
             {
-              "when": "the request includes status_id",
+              "when": "the requested status_id changes the current task status",
               "all": [
                 "tasks.reorder"
               ]

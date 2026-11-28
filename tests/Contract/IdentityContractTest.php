@@ -3,16 +3,17 @@
 use App\Models\User;
 use cebe\openapi\Reader;
 use Database\Seeders\AuthorizationSeeder;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use League\OpenAPIValidation\PSR7\OperationAddress;
 use League\OpenAPIValidation\PSR7\ValidatorBuilder;
 use Nyholm\Psr7\Response;
 use Spatie\Permission\Models\Role;
-use Tests\Support\IdentityHttp;
+use Tests\Support\AuthorizationHttp;
 use Tests\Support\RefreshGuardedMySql;
 
-uses(IdentityHttp::class, RefreshGuardedMySql::class);
+uses(AuthorizationHttp::class, RefreshGuardedMySql::class);
 
 test('Phase D identity contract validates real Laravel success and error responses', function () {
     $this->seed(AuthorizationSeeder::class);
@@ -99,4 +100,56 @@ test('v1 negotiates the locale for oversized requests rejected before route midd
         'HTTP_ACCEPT_LANGUAGE' => 'ca',
     ])->assertStatus(413)->assertHeader('Cache-Control', 'no-store, private')->assertHeaderMissing('Location')
         ->assertExactJson(['message' => 'La sol·licitud supera la mida permesa.', 'code' => 'payload_too_large']);
+});
+
+test('managed accounts expose effective grants across both transports and revoke stale credentials', function (): void {
+    $this->seed(AuthorizationSeeder::class);
+    $this->identityHttp();
+    $admin = $this->authorizationBearer($this->authorizationAdmin());
+    $credentials = ['email' => 'contract@example.test', 'password' => 'synthetic initial password'];
+    $id = $this->api('POST', '/api/v1/users', $credentials + ['name' => 'Contract account', 'locale' => 'es',
+        'role' => 'admin', 'permissions' => ['audit.view']], $admin)->assertCreated()
+        ->assertJsonPath('data.active', true)->assertJsonMissingPath('data.password')->json('data.id');
+    $path = "/api/v1/users/$id";
+    $this->api('PATCH', $path, ['name' => 'Edited contract account', 'locale' => 'ca'], $admin)->assertOk();
+    $this->api('GET', '/api/v1/users?q=contract%40example.test&sort=email&active=1', headers: $admin)
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $id);
+    foreach (['0'.$id, '0', '9223372036854775808'] as $invalidId) {
+        $this->api('GET', '/api/v1/users/'.$invalidId, headers: $admin)->assertNotFound()->assertJsonPath('code', 'not_found');
+    }
+
+    $role = $this->api('POST', '/api/v1/roles', ['name' => 'Contract reader', 'permissions' => ['clients.view']], $admin)
+        ->assertCreated()->json('data.id');
+    $this->api('PUT', "$path/roles", ['role_ids' => [$role]], $admin)->assertOk();
+    $this->api('PUT', "/api/v1/roles/$role/permissions", ['permissions' => ['audit.view']], $admin)
+        ->assertUnprocessable()->assertJsonValidationErrors('permissions');
+    $token = fn () => ['Authorization' => 'Bearer '.$this->api('POST', '/api/v1/auth/token', $credentials + ['device_name' => 'Contract device'])
+        ->assertCreated()->json('data.token')];
+
+    $bearer = $token();
+    $this->api('GET', '/api/v1/me', headers: $bearer)->assertOk()->assertJsonPath('data.permissions', ['clients.view']);
+    $this->api('DELETE', '/api/v1/auth/token', headers: $bearer)->assertOk()->assertJsonPath('code', 'token_revoked');
+    $this->api('GET', '/api/v1/me', headers: $bearer)->assertUnauthorized();
+    $bearer = $token();
+    $this->freshCsrf();
+    $this->spa('POST', '/auth/login', $credentials)->assertOk()->assertJsonPath('data.permissions', ['clients.view']);
+    $this->spa('GET', '/clients')->assertOk();
+    $this->api('PUT', "/api/v1/roles/$role/permissions", ['permissions' => []], $admin)->assertOk();
+    $this->spa('GET', '/clients')->assertForbidden();
+    $this->api('GET', '/api/v1/clients', headers: $bearer)->assertForbidden();
+
+    $this->api('POST', "$path/disable", headers: $admin)->assertOk()->assertJsonPath('data.active', false);
+    $this->spa('GET', '/me')->assertUnauthorized();
+    $this->api('GET', '/api/v1/me', headers: $bearer)->assertUnauthorized();
+    $this->api('POST', "$path/enable", headers: $admin)->assertOk()->assertJsonPath('data.active', true);
+    $this->api('PATCH', "$path/password", [
+        'password' => 'synthetic managed password', 'password_confirmation' => 'synthetic managed password',
+    ], $admin)->assertOk()->assertJsonPath('code', 'password_replaced');
+
+    $account = User::query()->findOrFail($id);
+    $recovery = Password::broker()->createToken($account);
+    $this->api('POST', '/api/v1/auth/reset-password', ['token' => $recovery, 'email' => $account->email,
+        'password' => 'synthetic recovered password', 'password_confirmation' => 'synthetic recovered password'])
+        ->assertOk()->assertJsonPath('code', 'password_reset');
+    $this->api('GET', '/api/v1/me', headers: $bearer)->assertUnauthorized();
 });

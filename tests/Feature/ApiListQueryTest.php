@@ -6,6 +6,7 @@ use App\Models\ExpedientType;
 use App\Models\ExpedientUserPreference;
 use App\Models\Status;
 use App\Models\Tag;
+use App\Models\Task;
 use App\Models\User;
 use App\Support\PermissionKey;
 use Database\Seeders\AuthorizationSeeder;
@@ -132,38 +133,81 @@ test('administration catalogs expose bounded literal search and deterministic un
     $this->api('GET', '/api/v1/users?q=first', headers: $this->authorizationBearer($first))->assertForbidden();
 });
 
-test('case tag filtering and projection keep query counts constant as the result set grows', function (): void {
+test('representative v1 reads maintain their query counts as unpaginated results grow', function (): void {
     $this->seed(AuthorizationSeeder::class);
     $this->identityHttp();
-    $headers = $this->authorizationBearer($this->authorizationAdmin());
-    $tag = Tag::factory()->create();
-    $relations = [
-        'expedient_type_id' => ExpedientType::factory()->create()->id,
-        'requester_client_id' => Client::factory()->create()->id,
-        'status_id' => Status::factory()->create()->id,
+    $admin = $this->authorizationAdmin();
+    $headers = $this->authorizationBearer($admin);
+    $tag = Tag::factory()->create(['name' => 'Budget tag', 'color' => '#2468AC']);
+    $caseFields = [
+        'name' => 'Budget case',
+        'expedient_type_id' => ExpedientType::factory()->create(['name' => 'Budget type', 'code' => '05'])->id,
+        'requester_client_id' => Client::factory()->create(['name' => 'Primary requester'])->id,
+        'status_id' => Status::factory()->create(['name' => 'Budget status'])->id,
     ];
-    $seed = fn (int $count) => Expedient::factory()->count($count)->hasAttached($tag)->create($relations);
-    $measure = function (string $suffix, int $rows) use ($headers): array {
-        DB::enableQueryLog();
-        DB::flushQueryLog();
-        try {
-            $response = $this->api('GET', '/api/v1/expedients'.$suffix, headers: $headers)->assertOk()->assertJsonCount($rows, 'data');
-
-            $selects = array_filter(DB::getQueryLog(), fn (array $entry): bool => str_starts_with($entry['query'], 'select'));
-
-            return [count($selects), strlen($response->getContent())];
-        } finally {
-            DB::disableQueryLog();
-            DB::flushQueryLog();
+    $parent = Expedient::factory()->hasAttached($tag)->create($caseFields);
+    $seed = function (int $start, int $end) use ($caseFields, $tag, $parent, $admin, $headers): void {
+        for ($position = $start; $position <= $end; $position++) {
+            if ($position > 1) {
+                Expedient::factory()->hasAttached($tag)->create($caseFields + ['column_position' => 100_000 + $position]);
+            }
+            Task::factory()->hasAttached($admin, relationship: 'assignees')->create([
+                'expedient_id' => $parent->id,
+                'status_id' => $parent->status_id,
+                'name' => 'Budget task',
+                'position' => $position,
+                'scheduled_date' => '2028-02-29',
+            ]);
+            $this->api('POST', '/api/v1/clients', ['name' => sprintf('Budget client %02d', $position)], $headers)->assertCreated();
         }
     };
-    $filter = "?tag_ids[]=$tag->id";
-    $seed(1);
-    [$baseline, $filtered, $projected] = [$measure('', 1), $measure($filter, 1), $measure($filter.'&include=tags', 1)];
-    $seed(24);
-    [$large, $largeFiltered, $largeProjected] = [$measure('', 25), $measure($filter, 25), $measure($filter.'&include=tags', 25)];
+    $seed(1, 1);
+    $task = $parent->tasks()->sole();
+    $today = now('UTC')->toDateString();
+    $measure = function (int $rows) use ($parent, $task, $tag, $headers, $today): array {
+        $operations = [
+            'Cases' => ['/expedients', 'data', $rows],
+            'Cases with tag filter' => ["/expedients?tag_ids[]=$tag->id", 'data', $rows],
+            'Cases with filter and tag projection' => ["/expedients?tag_ids[]=$tag->id&include=tags", 'data', $rows],
+            'Clients' => ['/clients?q=Budget%20client&sort=name', 'data', $rows],
+            'Board' => ['/expedients/board', 'data.0.expedients', $rows],
+            'Calendar' => ['/calendar/tasks?from=2028-02-29&to=2028-02-29', 'data', $rows],
+            'Task list' => ["/expedients/$parent->id/tasks", 'data', $rows],
+            'Task detail' => ["/tasks/$task->id", null, 1],
+            'Audit range' => ["/audit?from=$today&to=$today&event=client.created", 'data', $rows],
+        ];
+        $metrics = [];
+        foreach ($operations as $label => [$url, $field, $expected]) {
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+            try {
+                $response = $this->api('GET', '/api/v1'.$url, headers: $headers)->assertOk();
+                if ($field === null) {
+                    $response->assertJsonPath('data.id', $task->id);
+                } else {
+                    $response->assertJsonCount($expected, $field);
+                }
+                $selects = array_filter(DB::getQueryLog(), fn (array $entry): bool => str_starts_with($entry['query'], 'select'));
+                $metrics[$label] = [count($selects), strlen($response->getContent())];
+            } finally {
+                DB::disableQueryLog();
+                DB::flushQueryLog();
+            }
+        }
 
-    expect($large[0])->toBe($baseline[0])->and($largeFiltered[0])->toBe($filtered[0])
-        ->and($largeProjected[0])->toBe($projected[0])->and($projected[0])->toBe($filtered[0] + 1)
-        ->and($largeProjected[1])->toBeGreaterThan($largeFiltered[1]);
+        return $metrics;
+    };
+
+    $small = $measure(1);
+    $seed(2, 25);
+    $large = $measure(25);
+    foreach ($small as $label => [$queries, $bytes]) {
+        expect($large[$label][0])->toBe($queries, $label);
+        if ($label !== 'Task detail') {
+            expect($large[$label][1])->toBeGreaterThan($bytes, $label);
+        }
+    }
+    expect($large['Cases with tag filter'][0])->toBe($large['Cases'][0] + 1)
+        ->and($large['Cases with filter and tag projection'][0])->toBe($large['Cases with tag filter'][0] + 1)
+        ->and($large['Cases with filter and tag projection'][1])->toBeGreaterThan($large['Cases with tag filter'][1]);
 });
