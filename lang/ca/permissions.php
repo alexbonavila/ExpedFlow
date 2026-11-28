@@ -16,6 +16,7 @@ return [
         'kanban' => 'preferències personals del Kanban',
         'calendar' => 'calendari personal',
         'case-files' => 'fitxers d’expedients',
+        'audit' => 'historial d’auditoria',
         'incidents' => 'incidències',
     ],
     'actions' => [

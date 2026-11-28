@@ -39,7 +39,7 @@ class AppServiceProvider extends ServiceProvider
             PermissionKey::ViewExpedientTypes, PermissionKey::ManageExpedientTypes,
             PermissionKey::ViewStatuses, PermissionKey::ManageStatuses,
             PermissionKey::ViewTags, PermissionKey::ManageTags,
-            PermissionKey::ViewIncidents,
+            PermissionKey::ViewIncidents, PermissionKey::ViewAudit,
         ] as $permission) {
             Gate::define($permission->value, static fn (User $actor): bool => $permissions->allows($actor, $permission));
         }

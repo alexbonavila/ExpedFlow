@@ -42,6 +42,7 @@ enum PermissionKey: string
     case ViewCalendar = 'calendar.view';
     case UploadCaseFiles = 'case-files.upload';
     case ViewIncidents = 'incidents.view';
+    case ViewAudit = 'audit.view';
 
     public function group(): string
     {
@@ -57,7 +58,7 @@ enum PermissionKey: string
     {
         return match ($this) {
             self::ManageUsers, self::ManageRoles, self::AssignRoles, self::ManageStatuses,
-            self::ForceDeleteExpedients, self::ForceDeleteTasks, self::ForceDeleteTaskComments => true,
+            self::ForceDeleteExpedients, self::ForceDeleteTasks, self::ForceDeleteTaskComments, self::ViewAudit => true,
             default => false,
         };
     }

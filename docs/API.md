@@ -225,3 +225,11 @@ A duplicate name, including a Unicode case-folded equivalent, returns 409 upload
 ### Phase I incident reads
 
 GET /api/v1/incidents and GET /api/v1/incidents/{id} require incidents.view. The list is unpaginated and ordered newest first, then by descending ID. Optional equality filters are case_code, operation and type. The response contains the incident ID, safe operation and type, a localized message, UTC creation time, case code snapshot and nullable case and actor IDs. Legacy values outside the known reason and operation sets receive generic labels and messages. Cases and actors may be removed while historical incidents remain visible.
+
+## Phase J audit history
+
+Active administrators with the persisted reserved-role `audit.view` grant can read `GET /api/v1/audit` or `GET /api/v1/audit/{activity}`. Both accept a database-backed SPA session or a bearer token. JSON uses the `data` envelope and `Cache-Control: no-store`. Detail IDs are numeric and authorization precedes lookup. An anonymous client gets 401, an unauthorized identity gets 403, and an authorized lookup of a missing or unsupported historical entry gets 404. Audit history is read-only.
+
+The list is newest-first by UTC instant and ID. It accepts `from` and `to` as inclusive UTC calendar dates in `YYYY-MM-DD` format. The end defaults to today and the start defaults to six days before the end. The interval may span up to 31 dates. Other optional filters are `event`, `category`, `actor_id`, `subject_kind` with `subject_id`, and a nine-digit `case_code`. The list returns 422 for an unsupported filter, an invalid range or more than 1,000 matched records. Unsupported historical rows are omitted. The list is unpaginated.
+
+An entry includes its ID, stable event and category, UTC creation time, actor kind, ID and origin, subject kind and ID, optional case ID and code, normalized changes, safe metadata and operation UUID. Changes contain either `before` and `after` values or a `changed: true` marker. Use the stable event code for machine interpretation. Audit errors follow the signed-in user's ES/CA/EN locale. The Phase J OpenAPI fixture enumerates event and subject codes. The incident response contract gains `storage_audit_unrecorded` for a confirmed storage operation whose audit entry failed to persist.

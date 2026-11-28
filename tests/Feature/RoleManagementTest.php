@@ -136,7 +136,7 @@ test('system role replacements allow bounded business customization', function (
     $headers = $this->authorizationBearer($administrator);
     $admin = Role::findByName('admin', 'web');
     $ordinary = Role::findByName('user', 'web');
-    $essential = ['expedients.force-delete', 'roles.assign', 'roles.manage', 'statuses.manage',
+    $essential = ['audit.view', 'expedients.force-delete', 'roles.assign', 'roles.manage', 'statuses.manage',
         'task-comments.force-delete', 'tasks.force-delete', 'users.manage'];
 
     $this->api('PUT', "/api/v1/roles/{$admin->id}/permissions", ['permissions' => array_reverse($essential)], $headers)

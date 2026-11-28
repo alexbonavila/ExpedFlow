@@ -47,6 +47,7 @@ Route::prefix('v1')->group(function (): void {
         require __DIR__.'/tasks.php';
         require __DIR__.'/catalogs.php';
         require __DIR__.'/samba.php';
+        require __DIR__.'/audit.php';
 
         Route::get('expedient-types', [CaseLookupController::class, 'types'])
             ->middleware(RequirePermission::class.':'.PermissionKey::ViewExpedientTypes->value);

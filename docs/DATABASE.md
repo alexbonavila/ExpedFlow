@@ -120,3 +120,11 @@ The personal board orders active cases using only the current actor's positive r
 ## Phase I provisioning metadata
 
 The existing private case path is reserved inside the create transaction. A single nullable ASCII case field, samba_provisioning, stores a pending or completion-reserved state and a keyed digest of the immutable case, target and template snapshot. This avoids storing file inventories and distinguishes a formerly ready missing folder from a missing folder with no completed copy. The nullable migration leaves pre-I cases untouched. Rolling it back drops only the provisioning state and leaves paths and share contents in place. Restore the matching database, application key and share together. After rollback or a mismatched restore, backed-up folders with missing database state require operator review.
+
+## Phase J audit storage and upgrade
+
+The existing `activity_log` schema stores version 1 audit data. `attribute_changes.old` and `attribute_changes.attributes` hold normalized before and after values or an after-only changed marker. `properties` carries the schema version, actor origin, operation UUID, optional case ID and code snapshot and bounded event metadata. Subject and causer use existing polymorphic columns. Reads use projected public kinds and do not join identities. MySQL `TIMESTAMP` supplies the instant and queries use its epoch when an exact UTC comparison is needed.
+
+Audit history uses the existing `created_at` index and batches of 500 for retention. Batched cascade metadata preserves every affected ID. Assignment cascade pairs use the format `task_id:user_id`. Relationship replacements up to 500 members include full sorted before and after sets. Larger replacements carry numbered chunks of the exact added and removed IDs, grouped by operation UUID.
+
+The forward migration `2026_11_28_170000_grant_admin_audit_view.php` adds the canonical `audit.view` grant to the reserved web administrator of an initialized installation. It preserves other grants and refreshes the permission cache. The existing authorization seeder provides the same grant on a fresh installation. Rollback removes the canonical permission and its pivots and preserves audit history.

@@ -1,0 +1,526 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ExpedFlow Phase J Audit API",
+    "version": "1.0.0"
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    },
+    {
+      "spaSession": []
+    }
+  ],
+  "paths": {
+    "/api/v1/audit": {
+      "get": {
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "event",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "user.initialized",
+                "user.created",
+                "user.updated",
+                "user.enabled",
+                "user.disabled",
+                "user.password_changed",
+                "user.password_recovered",
+                "user.roles_changed",
+                "user.token_issued",
+                "user.token_revoked",
+                "role.created",
+                "role.updated",
+                "role.deleted",
+                "role.permissions_changed",
+                "client.created",
+                "client.updated",
+                "client.deleted",
+                "case.created",
+                "case.updated",
+                "case.deleted",
+                "case.restored",
+                "case.force_deleted",
+                "case.templates_copied",
+                "case.tasks_deleted",
+                "case.descendants_removed",
+                "task.descendants_removed",
+                "case.tags_changed",
+                "task.created",
+                "task.updated",
+                "task.moved",
+                "task.deleted",
+                "task.restored",
+                "task.force_deleted",
+                "task.assignments_changed",
+                "task.copied",
+                "comment.created",
+                "comment.updated",
+                "comment.deleted",
+                "comment.restored",
+                "comment.force_deleted",
+                "checklist.created",
+                "checklist.updated",
+                "checklist.deleted",
+                "checklist.reordered",
+                "checklist.copied",
+                "case_type.created",
+                "case_type.updated",
+                "case_type.deleted",
+                "status.created",
+                "status.updated",
+                "status.deleted",
+                "status.reordered",
+                "tag.created",
+                "tag.updated",
+                "tag.deleted",
+                "tag.detached",
+                "template.created",
+                "template.updated",
+                "template.checklist_removed",
+                "template.deleted",
+                "template.reordered",
+                "template_checklist.created",
+                "template_checklist.updated",
+                "template_checklist.deleted",
+                "template_checklist.reordered",
+                "storage.provisioned",
+                "storage.retried",
+                "storage.uploaded"
+              ]
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "business",
+                "security",
+                "storage"
+              ]
+            }
+          },
+          {
+            "name": "actor_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "subject_kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "user",
+                "role",
+                "client",
+                "case",
+                "task",
+                "comment",
+                "checklist",
+                "case_type",
+                "status",
+                "tag",
+                "template",
+                "template_checklist"
+              ]
+            }
+          },
+          {
+            "name": "subject_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "case_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{9}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Audit history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "maxItems": 1000,
+                      "items": {
+                        "$ref": "#/components/schemas/AuditEntry"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Audit access required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid filters or query exceeds bounds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audit/{activity}": {
+      "parameters": [
+        {
+          "name": "activity",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Audit history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AuditEntry"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Audit access required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Activity does not exist or cannot be projected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "AuditEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "event",
+          "category",
+          "created_at",
+          "actor",
+          "subject",
+          "case_id",
+          "case_code",
+          "changes",
+          "metadata",
+          "operation_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "event": {
+            "type": "string",
+            "enum": [
+              "user.initialized",
+              "user.created",
+              "user.updated",
+              "user.enabled",
+              "user.disabled",
+              "user.password_changed",
+              "user.password_recovered",
+              "user.roles_changed",
+              "user.token_issued",
+              "user.token_revoked",
+              "role.created",
+              "role.updated",
+              "role.deleted",
+              "role.permissions_changed",
+              "client.created",
+              "client.updated",
+              "client.deleted",
+              "case.created",
+              "case.updated",
+              "case.deleted",
+              "case.restored",
+              "case.force_deleted",
+              "case.templates_copied",
+              "case.tasks_deleted",
+              "case.descendants_removed",
+              "task.descendants_removed",
+              "case.tags_changed",
+              "task.created",
+              "task.updated",
+              "task.moved",
+              "task.deleted",
+              "task.restored",
+              "task.force_deleted",
+              "task.assignments_changed",
+              "task.copied",
+              "comment.created",
+              "comment.updated",
+              "comment.deleted",
+              "comment.restored",
+              "comment.force_deleted",
+              "checklist.created",
+              "checklist.updated",
+              "checklist.deleted",
+              "checklist.reordered",
+              "checklist.copied",
+              "case_type.created",
+              "case_type.updated",
+              "case_type.deleted",
+              "status.created",
+              "status.updated",
+              "status.deleted",
+              "status.reordered",
+              "tag.created",
+              "tag.updated",
+              "tag.deleted",
+              "tag.detached",
+              "template.created",
+              "template.updated",
+              "template.checklist_removed",
+              "template.deleted",
+              "template.reordered",
+              "template_checklist.created",
+              "template_checklist.updated",
+              "template_checklist.deleted",
+              "template_checklist.reordered",
+              "storage.provisioned",
+              "storage.retried",
+              "storage.uploaded"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "business",
+              "security",
+              "storage"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "type": "object",
+            "required": [
+              "kind",
+              "id",
+              "origin"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "user",
+                  "system"
+                ]
+              },
+              "id": {
+                "type": "integer",
+                "minimum": 1,
+                "nullable": true
+              },
+              "origin": {
+                "type": "string",
+                "enum": [
+                  "authenticated",
+                  "bootstrap",
+                  "password_recovery"
+                ]
+              }
+            }
+          },
+          "subject": {
+            "type": "object",
+            "required": [
+              "kind",
+              "id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "user",
+                  "role",
+                  "client",
+                  "case",
+                  "task",
+                  "comment",
+                  "checklist",
+                  "case_type",
+                  "status",
+                  "tag",
+                  "template",
+                  "template_checklist"
+                ]
+              },
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "case_id": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true
+          },
+          "case_code": {
+            "type": "string",
+            "pattern": "^[0-9]{9}$",
+            "nullable": true
+          },
+          "changes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "operation_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "spaSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "exped_flow_session"
+      }
+    }
+  }
+}

@@ -174,7 +174,7 @@
                                             "$ref": "#/components/schemas/PermissionKey"
                                         },
                                         "uniqueItems": true,
-                                        "maxItems": 38
+                                        "maxItems": 39
                                     }
                                 },
                                 "required": [
@@ -438,7 +438,7 @@
                                             "$ref": "#/components/schemas/PermissionKey"
                                         },
                                         "uniqueItems": true,
-                                        "maxItems": 38
+                                        "maxItems": 39
                                     }
                                 },
                                 "required": [
@@ -684,7 +684,8 @@
                     "kanban.manage",
                     "calendar.view",
                     "case-files.upload",
-                    "incidents.view"
+                    "incidents.view",
+                    "audit.view"
                 ]
             },
             "Permission": {
@@ -710,7 +711,8 @@
                             "kanban",
                             "calendar",
                             "case-files",
-                            "incidents"
+                            "incidents",
+                            "audit"
                         ]
                     },
                     "label": {
@@ -748,7 +750,7 @@
                             "$ref": "#/components/schemas/PermissionKey"
                         },
                         "uniqueItems": true,
-                        "maxItems": 38
+                        "maxItems": 39
                     }
                 },
                 "required": [
@@ -790,7 +792,7 @@
                             "$ref": "#/components/schemas/PermissionKey"
                         },
                         "uniqueItems": true,
-                        "maxItems": 38
+                        "maxItems": 39
                     }
                 },
                 "required": [
