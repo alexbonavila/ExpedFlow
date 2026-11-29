@@ -104,3 +104,72 @@ class CoreEvidenceTest(unittest.TestCase):
         for log in ('Ran 0 tests in 0.0s\nOK\n', 'Ran 10 tests in 0.2s\nFAILED\n', 'OK\n'):
             with self.subTest(log=log), self.assertRaises(ValueError):
                 tooling_test_count(log)
+
+
+class DiscoveryTest(unittest.TestCase):
+    def test_warm_frontend_lookup_reports_reference_and_artifact_bound_to_candidate(self):
+        import os
+        from core_evidence import reuse, inputs
+
+        files = {'app/Ping.php': '100644:' + '4' * 40}
+        new = files | {'resources/js/spa/App.vue': '100644:' + '5' * 40}
+        candidate = 'f' * 40
+        source = evidence(REPO, REFERENCE, '81', '2', inputs(files), RUNTIME, 42)
+        api = Mock()
+
+        def github(path, *_args, **_kwargs):
+            return {
+                'branches/main': {'protected': True, 'commit': {'sha': HEAD}},
+                'workflows/phase-b.yml': {'id': 15},
+                'workflows/phase-b.yml/runs': {'workflow_runs': [RUN]},
+                'runs/81/attempts/2/jobs': {'jobs': [
+                    {'name': name, 'status': 'completed', 'conclusion': 'success',
+                     'run_id': 81, 'run_attempt': 2, 'steps': [{'name': STEP, 'conclusion': 'success'}]}
+                    for name in (CHECK, 'quality-gate')
+                ]},
+            }[path]
+
+        api.get.side_effect = github
+        with (patch.dict(os.environ, GITHUB_REPOSITORY=REPO),
+              patch('core_evidence.Actions', return_value=api),
+              patch('core_evidence.trusted_candidate', return_value=HEAD),
+              patch('core_evidence.ancestor', return_value=True),
+              patch('core_evidence.tree_id', side_effect=lambda value: TREE if value == HEAD else 'e' * 40),
+              patch('core_evidence.tree_files', side_effect=lambda value: files if value == HEAD else new),
+              patch('core_evidence.runtime', return_value=RUNTIME),
+              patch('core_evidence.artifact', return_value=(source, '75')) as archive):
+            decision = reuse(candidate)
+            self.assertEqual(decision['candidate'], {'commit': candidate, 'tree': 'e' * 40})
+            self.assertEqual(decision['mode'], 'reused')
+            self.assertEqual(decision['provenance'], {
+                'run': '81', 'attempt': '2', 'artifact': '75', 'reference': REFERENCE,
+            })
+            archive.return_value = (source | {'runtime': 'f' * 64}, '75')
+            with self.assertRaisesRegex(ValueError, 'No compatible'):
+                reuse(candidate)
+
+    def test_exact_pr_parents_and_repository_are_required(self):
+        import os
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from core_evidence import trusted_candidate
+
+        head, candidate = 'e' * 40, 'f' * 40
+        pull = {'base': {'ref': 'main', 'sha': HEAD, 'repo': {'full_name': REPO}},
+                'head': {'sha': head, 'repo': {'full_name': REPO}}}
+        with TemporaryDirectory() as directory:
+            event_path = Path(directory) / 'event.json'
+            with (patch.dict(os.environ, GITHUB_EVENT_NAME='pull_request',
+                             GITHUB_SHA=candidate, GITHUB_EVENT_PATH=str(event_path)),
+                  patch('core_evidence.git') as git):
+                event_path.write_text(json.dumps({'pull_request': pull}))
+                git.side_effect = [HEAD.encode(), f'{candidate} {HEAD} {head}'.encode()]
+                self.assertEqual(trusted_candidate(REPO, candidate), HEAD)
+                git.side_effect = [HEAD.encode(), f'{candidate} {head} {HEAD}'.encode()]
+                with self.assertRaisesRegex(ValueError, 'exact PR integration'):
+                    trusted_candidate(REPO, candidate)
+                event_path.write_text(json.dumps({'pull_request':
+                    pull | {'head': pull['head'] | {'repo': {'full_name': 'fork/project'}}}
+                }))
+                with self.assertRaisesRegex(ValueError, 'fork'):
+                    trusted_candidate(REPO, candidate)

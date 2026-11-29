@@ -123,3 +123,59 @@ class MutationInputTest(unittest.TestCase):
             base.replace('minutes: 15', 'minutes: 20').replace('days: 7', 'days: 8')
         ))
         self.assertNotEqual(semantic_workflow(base), semantic_workflow(base.replace('composer test', 'composer different')))
+
+
+class GitTreeImpactTest(unittest.TestCase):
+    def test_multicommit_frontend_branch_and_moved_base_use_the_integration_tree(self):
+        from pathlib import Path
+        import subprocess
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        from check_impact import classify
+        from mutation_impact import tree_files, tree_id
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def command(*args):
+                return subprocess.check_output(['git', '-C', directory, *args], stderr=subprocess.PIPE).decode().strip()
+
+            def add(path, content):
+                file = root / path
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(content)
+                command('add', path)
+                command('commit', '-qm', path)
+                return command('rev-parse', 'HEAD')
+
+            command('init', '-q', '--initial-branch=main')
+            command('config', 'user.name', 'Synthetic fixture')
+            command('config', 'user.email', 'fixture@example.test')
+            old = add('routes/web.php', '<?php // Original route.')
+            command('switch', '-qc', 'feature')
+            add(BROWSER_PATHS[0], '<template />')
+            head = add(BROWSER_PATHS[2], '// Independent browser test')
+            command('switch', '-q', 'main')
+            moved_base = add('routes/web.php', '<?php // A backend change on main.')
+            command('merge', '--no-ff', '--no-edit', 'feature')
+            candidate = command('rev-parse', 'HEAD')
+            with patch('mutation_impact.ROOT', root):
+                self.assertEqual(classify(tree_files(old), tree_files(head))[0], 'frontend-only')
+                self.assertEqual(classify(tree_files(moved_base), tree_files(candidate))[0], 'frontend-only')
+                self.assertEqual(classify(tree_files(old), tree_files(candidate))[0], 'mixed-or-unknown')
+                self.assertNotEqual(tree_id(head), tree_id(candidate))
+                with self.assertRaises(subprocess.CalledProcessError):
+                    tree_files('f' * 40)
+
+
+class ForkMutationTest(unittest.TestCase):
+    def test_fork_candidates_do_not_discover_protected_mutation_artifacts(self):
+        import os
+        from unittest.mock import patch
+        from mutation_history import discover
+
+        with (patch.dict(os.environ, GITHUB_EVENT_NAME='pull_request', MUTATION_TRUSTED_BRANCH=''),
+              patch('mutation_history.Actions') as api):
+            self.assertEqual(discover({}, {}, {}), (None, None))
+        api.assert_not_called()

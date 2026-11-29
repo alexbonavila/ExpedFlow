@@ -241,6 +241,15 @@ class IncrementalMutationTest(unittest.TestCase):
                 self.assertTrue(result["passed"])
                 self.assertTrue(all(row["origin"]["run"] == "67" for row in result["results"]))
 
+    def test_frontend_only_change_reconciles_the_entire_inventory_without_workers(self):
+        self.current["files"]["resources/js/spa/AppShell.vue"] = tracked("changed browser view")
+        plan, reports = self.manifest(self.current, self.history, "incremental")
+        result = aggregate(plan, reports, "digest", self.execution)
+        self.assertFalse(plan["shards"])
+        self.assertEqual((result["total"], result["evaluated"], result["reused"]), (3, 0, 3))
+        self.assertTrue(result["passed"])
+        self.assertEqual({row["origin"]["run"] for row in result["results"]}, {"67"})
+
     def test_changed_dependency_invalidates_uncovered_caller_without_retesting_unrelated_source(self):
         self.current["files"][self.a] = tracked("changed")
         reasons = file_reasons(self.snapshot, self.current, {self.a, self.b, self.c})
@@ -587,10 +596,59 @@ class WorkflowGateTest(unittest.TestCase):
                     )}}
                     self.assertEqual(self.run_gate(gate, event, skipped) == 0, event == "pull_request")
 
+    def test_reuse_requires_candidate_bound_evidence_and_successful_current_jobs(self):
+        gate = Path(__file__).with_name("quality-gate.sh")
+        required = (
+            "backend-quality", "backend-tests", "database-tests", "api-contract", "frontend-quality",
+            "frontend-tests", "security", "codeql", "build", "e2e", "accessibility", "storage-integration",
+            "mutation-plan", "mutation-shards", "mutation", "performance", "dynamic-security",
+        )
+        reference = {"commit": "c" * 40, "tree": "d" * 40}
+        decision = {"schema": 1, "candidate": self.binding["candidate"], "reference": reference,
+                    "classification": "frontend-only", "checks": {"backend-quality": "proof-required"}}
+        static = self.record("reused", check="backend-quality", decision=decision,
+                             provenance={"run": "12", "attempt": "1", "artifact": "42", "reference": reference})
+        mutation = self.record("incremental", total=100, detected=85, fresh=0, reused=100,
+                               fresh_detected=0, workers=0)
+        outcomes = dict.fromkeys(required, {"result": "success"})
+        outcomes |= {
+            "backend-quality": {"result": "success", "outputs": {"record": static}},
+            "backend-tests": {"result": "success", "outputs": {"database": "passed", "contract": "passed"}},
+            "mutation-plan": {"result": "success", "outputs": {"work": "no", "mode": "incremental"}},
+            "mutation": {"result": "success", "outputs": {"record": mutation}},
+            **dict.fromkeys(("mutation-shards", "performance", "dynamic-security"), {"result": "skipped"}),
+        }
+        self.assertEqual(self.run_gate(gate, "pull_request", outcomes), 0)
+        for field, value in (
+            ("backend-quality", {"result": "success", "outputs": {}}),
+            ("backend-quality", {"result": "cancelled", "outputs": {"record": static}}),
+            ("backend-tests", {"result": "success", "outputs": {"database": "passed"}}),
+            ("storage-integration", {"result": "skipped"}),
+            ("mutation", {"result": "success", "outputs": {"record": mutation.replace('"reused": 100', '"reused": 99')}}),
+            ("mutation", {"result": "success", "outputs": {"record": mutation.replace('"detected": 85', '"detected": 79')}}),
+            ("mutation", {"result": "success", "outputs": {"record": mutation.replace('"attempt": "1"', '"attempt": "2"')}}),
+        ):
+            with self.subTest(field=field, value=value):
+                self.assertNotEqual(self.run_gate(gate, "pull_request", outcomes | {field: value}), 0)
+        bad = json.loads(static) | {"candidate": {"commit": "f" * 40, "tree": "b" * 40}}
+        self.assertNotEqual(self.run_gate(gate, "pull_request", outcomes | {
+            "backend-quality": {"result": "success", "outputs": {"record": json.dumps(bad)}},
+        }), 0)
+        push = outcomes | {name: {"result": "skipped"} for name in ("mutation", "mutation-plan", "mutation-shards")}
+        self.assertNotEqual(self.run_gate(gate, "push", push), 0)
+        extended = outcomes | {name: {"result": "success"} for name in ("performance", "dynamic-security")}
+        self.assertNotEqual(self.run_gate(gate, "workflow_dispatch", extended, "incremental"), 0)
+        extended["backend-quality"] = {"result": "success", "outputs": {
+            "record": self.record("fresh", check="backend-quality")
+        }}
+        self.assertEqual(self.run_gate(gate, "workflow_dispatch", extended, "incremental"), 0)
+        self.assertNotEqual(self.run_gate(gate, "workflow_dispatch", extended, "full"), 0)
+
     @staticmethod
-    def run_gate(gate, event, outcomes):
+    def run_gate(gate, event, outcomes, dispatch_mode="full"):
         return subprocess.run(
             ["bash", str(gate), event, "a" * 40, "b" * 40],
-            env=dict(os.environ, GITHUB_RUN_ID="68", GITHUB_RUN_ATTEMPT="1", NEEDS_RESULTS=json.dumps(outcomes)),
+            env=dict(os.environ, GITHUB_RUN_ID="68", GITHUB_RUN_ATTEMPT="1",
+                     DISPATCH_MUTATION_MODE=dispatch_mode, NEEDS_RESULTS=json.dumps(outcomes)),
             capture_output=True, check=False,
         ).returncode
