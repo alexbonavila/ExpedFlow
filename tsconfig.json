@@ -6,7 +6,8 @@
         "moduleResolution": "Bundler",
         "strict": true,
         "noEmit": true,
-        "types": ["node"]
+        "types": ["node", "vite/client"],
+        "paths": { "vue": ["./resources/js/spa/vue-i18n-compat.d.ts"] }
     },
     "include": [
         "resources/js/**/*.ts",
