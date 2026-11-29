@@ -14,6 +14,7 @@ const errorText = useErrorText()
 const route = useRoute()
 const router = useRouter()
 const session = useSession()
+const passwordReset = router.options.history.state.passwordReset === true
 const busy = session.pendingWrite
 const email = ref('')
 const password = ref('')
@@ -64,6 +65,11 @@ async function submit(): Promise<void> {
     <section class="expedflow-auth card">
         <div class="card-body">
             <h1 class="h2 mb-4">{{ t('login') }}</h1>
+            <FeedbackPanel
+                v-if="passwordReset && !attempted"
+                tone="status"
+                :message="t('passwordReset')"
+            />
             <FeedbackPanel
                 v-if="failure"
                 tone="error"

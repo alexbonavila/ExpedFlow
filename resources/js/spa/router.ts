@@ -1,5 +1,7 @@
 import { createRouter, type RouterHistory } from 'vue-router'
+import ForgotPasswordPage from './ForgotPasswordPage.vue'
 import LoginPage from './LoginPage.vue'
+import ResetPasswordPage from './ResetPasswordPage.vue'
 import SimplePage from './SimplePage.vue'
 
 export function createAppRouter(history: RouterHistory) {
@@ -22,14 +24,12 @@ export function createAppRouter(history: RouterHistory) {
             {
                 path: '/forgot-password',
                 name: 'forgot',
-                component: SimplePage,
-                props: { title: 'recovery' },
+                component: ForgotPasswordPage,
             },
             {
                 path: '/reset-password',
                 name: 'reset',
-                component: SimplePage,
-                props: { title: 'reset' },
+                component: ResetPasswordPage,
             },
             {
                 path: '/:pathMatch(.*)*',

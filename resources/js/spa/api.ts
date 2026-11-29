@@ -1,3 +1,4 @@
+import type { InjectionKey } from 'vue'
 import { isLocale, type Locale } from './locale'
 
 export { isLocale, locales, type Locale } from './locale'
@@ -320,3 +321,5 @@ export function createApiClient(
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>
+
+export const apiKey: InjectionKey<ApiClient> = Symbol('API client')

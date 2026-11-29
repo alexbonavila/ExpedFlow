@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { computed, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, inject, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { ApiError } from './api'
 import AppShell from './AppShell.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
+import LanguagePicker from './LanguagePicker.vue'
+import type { Locale } from './locale'
+import { anonymousLocaleKey } from './locale-preference'
 import { useSession } from './session'
 import { signInLocation } from './sign-in'
 import { useErrorText } from './use-error-text'
 
-const { t } = useI18n()
+const { t, locale } = useI18n<{ message: Record<string, string> }, Locale>()
+const chooseAnonymousLocale = inject(anonymousLocaleKey)
 const errorText = useErrorText()
 const route = useRoute()
 const router = useRouter()
@@ -42,6 +46,20 @@ watch([protectedPage, state], ([requiresSession, current]) => {
         void router.replace(signInLocation)
 })
 
+async function changeLocale(next: Locale): Promise<void> {
+    actionError.value = undefined
+    if (!identity.value) {
+        chooseAnonymousLocale?.(next)
+        return
+    }
+
+    try {
+        await session.updateLocale(next)
+    } catch (error) {
+        actionError.value = error
+    }
+}
+
 async function logout(): Promise<void> {
     actionError.value = undefined
     try {
@@ -70,6 +88,14 @@ async function logout(): Promise<void> {
             </RouterLink>
         </template>
         <template #controls>
+            <LanguagePicker
+                :locale="locale"
+                :disabled="
+                    pendingWrite !== undefined || state.status === 'loading'
+                "
+                :label="t('language')"
+                @change="changeLocale"
+            />
             <template v-if="identity">
                 <span class="text-break">{{
                     t('signedInAs', { name: identity.name })

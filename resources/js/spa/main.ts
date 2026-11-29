@@ -1,32 +1,79 @@
 import 'admin-lte/dist/css/adminlte.min.css'
 import './theme.css'
-import { createApp } from 'vue'
+import { createApp, shallowRef, watch } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createWebHistory } from 'vue-router'
-import { createApiClient } from './api'
+import { apiKey, createApiClient } from './api'
 import App from './App.vue'
-import { isLocale } from './locale'
+import { isLocale, type Locale } from './locale'
+import {
+    anonymousLocaleKey,
+    readAnonymousLocale,
+    rememberAnonymousLocale,
+} from './locale-preference'
 import { messages } from './messages'
+import { captureResetLink, resetLinkKey, type ResetLink } from './reset-link'
 import { createAppRouter } from './router'
 import { createSession, sessionKey } from './session'
 import { protectRoutes } from './sign-in'
 
-const initialLocale = document.documentElement.lang
+const resetLink = shallowRef<ResetLink | null | undefined>(
+    captureResetLink(window.location, window.history),
+)
+window.addEventListener('hashchange', () => {
+    if (
+        window.location.pathname.replace(/\/$/, '') === '/reset-password' &&
+        window.location.hash
+    ) {
+        resetLink.value =
+            captureResetLink(window.location, window.history) ?? null
+    }
+})
+const bladeLocale = document.documentElement.lang
+const defaultLocale = isLocale(bladeLocale) ? bladeLocale : 'en'
 const i18n = createI18n({
     legacy: false,
-    locale: isLocale(initialLocale) ? initialLocale : 'en',
+    locale: readAnonymousLocale(defaultLocale),
     fallbackLocale: 'en',
     messages,
 })
 
 const api = createApiClient(() => i18n.global.locale.value)
-const session = createSession(api, (locale) => {
+function setLocale(locale: Locale): void {
     i18n.global.locale.value = locale
+}
+
+const session = createSession(api, setLocale)
+watch(
+    i18n.global.locale,
+    (locale) => {
+        document.documentElement.lang = locale
+    },
+    { immediate: true, flush: 'sync' },
+)
+watch(session.state, (state) => {
+    if (state.status === 'anonymous')
+        setLocale(readAnonymousLocale(defaultLocale))
 })
 const router = createAppRouter(createWebHistory())
+router.beforeEach((to) => {
+    if (to.name === 'reset' && to.hash) {
+        if (window.location.hash) {
+            resetLink.value =
+                captureResetLink(window.location, window.history) ?? null
+        }
+        return { name: 'reset', replace: true }
+    }
+})
 protectRoutes(router, session)
 createApp(App)
     .provide(sessionKey, session)
+    .provide(apiKey, api)
+    .provide(anonymousLocaleKey, (locale) => {
+        setLocale(locale)
+        rememberAnonymousLocale(locale)
+    })
+    .provide(resetLinkKey, resetLink)
     .use(i18n)
     .use(router)
     .mount('#expedflow')
