@@ -179,6 +179,10 @@ class MutationAggregationTest(unittest.TestCase):
                     self.reconcile()
                 self.reports[2][field][0] = old_record
 
+def tracked(label):
+    return '100644:' + hashlib.sha1(label.encode()).hexdigest()
+
+
 class IncrementalMutationTest(unittest.TestCase):
     def setUp(self):
         self.a = "app/Http/Controllers/Alpha.php"
@@ -187,8 +191,9 @@ class IncrementalMutationTest(unittest.TestCase):
         self.ta = "tests/Feature/AlphaTest.php"
         self.tb = "tests/Feature/BetaTest.php"
         self.snapshot = {
-            "files": dict.fromkeys((self.a, self.b, self.c, self.ta, self.tb), "original"),
+            "files": dict.fromkeys((self.a, self.b, self.c, self.ta, self.tb), tracked("original")),
             "environment": "a" * 64, "references": {self.a: [self.c]},
+            "recipe": {"workflow": "same-proven-semantic-workflow"},
             "coverage": {"tests": [self.ta, self.tb], "files": {
                 self.a: {self.ta: "hits-a"}, self.b: {self.tb: "hits-b"}, self.c: {},
             }},
@@ -226,7 +231,7 @@ class IncrementalMutationTest(unittest.TestCase):
         return plan, reports
 
     def test_identical_docs_and_orchestration_candidates_have_proven_zero_work(self):
-        for changes in ({}, {"docs/CI.md": "docs"}, {".github/workflows/phase-b.yml": "timeout"}):
+        for changes in ({}, {"docs/CI.md": tracked("docs")}, {".github/workflows/phase-b.yml": tracked("timeout")}):
             with self.subTest(changes=changes):
                 current = self.snapshot | {"files": self.snapshot["files"] | changes}
                 plan, reports = self.manifest(current, self.history, "incremental")
@@ -237,7 +242,7 @@ class IncrementalMutationTest(unittest.TestCase):
                 self.assertTrue(all(row["origin"]["run"] == "67" for row in result["results"]))
 
     def test_changed_dependency_invalidates_uncovered_caller_without_retesting_unrelated_source(self):
-        self.current["files"][self.a] = "changed"
+        self.current["files"][self.a] = tracked("changed")
         reasons = file_reasons(self.snapshot, self.current, {self.a, self.b, self.c})
         self.assertEqual(reasons, {self.a: "source-changed", self.b: "verified-equivalent",
                                    self.c: "application-dependency-changed"})
@@ -257,7 +262,7 @@ class IncrementalMutationTest(unittest.TestCase):
         removed = next(key for key, row in self.inventory.items() if row["file"] == self.a)
         old_row = self.inventory.pop(removed)
         del self.current["files"][self.a]
-        self.current["files"][destination] = "original"
+        self.current["files"][destination] = tracked("original")
         self.inventory["e" * 64] = old_row | {"id": "e" * 64, "file": destination}
         plan, reports = self.manifest(self.current, self.history, "incremental")
         result = aggregate(plan, reports, "digest", self.execution)
@@ -267,7 +272,7 @@ class IncrementalMutationTest(unittest.TestCase):
 
     def test_relevant_test_edits_deletions_additions_and_coverage_changes(self):
         current = self.current
-        current["files"][self.ta] = "weaker"
+        current["files"][self.ta] = tracked("weaker")
         sources = {self.a, self.b, self.c}
         self.assertEqual(file_reasons(self.snapshot, current, sources)[self.a], "relevant-test-or-dependency-changed")
         self.assertEqual(file_reasons(self.snapshot, current, sources)[self.b], "verified-equivalent")
@@ -276,7 +281,7 @@ class IncrementalMutationTest(unittest.TestCase):
         current["coverage"]["files"][self.a] = {}
         self.assertEqual(file_reasons(self.snapshot, current, sources)[self.a], "test-coverage-changed")
         new_test = "tests/Feature/NewTest.php"
-        current["files"][new_test] = "new"
+        current["files"][new_test] = tracked("new")
         current["coverage"]["tests"].append(new_test)
         current["coverage"]["files"][self.c] = {new_test: "newly-covered"}
         self.assertEqual(file_reasons(self.snapshot, current, sources)[self.c], "test-coverage-changed")
@@ -285,7 +290,7 @@ class IncrementalMutationTest(unittest.TestCase):
         for path in ("tests/Fixtures/scenario.json", "tests/Pest.php", "config/app.php", "database/migrations/new.php",
                      "app/Policies/Shared.php", "lang/en/messages.php"):
             with self.subTest(path=path):
-                current = self.snapshot | {"files": self.snapshot["files"] | {path: "changed"}}
+                current = self.snapshot | {"files": self.snapshot["files"] | {path: tracked("changed")}}
                 self.assertEqual(set(file_reasons(self.snapshot, current, {self.a, self.b}).values()),
                                  {"shared-or-unattributed-input-changed"})
 
@@ -293,11 +298,11 @@ class IncrementalMutationTest(unittest.TestCase):
         old_route = ["api/v1/alpha", ["GET", "HEAD"], "Alpha", ["api"], {}, None]
         api = "routes/api.php"
         module = "routes/new-module.php"
-        self.snapshot["files"][api] = "old"
+        self.snapshot["files"][api] = tracked("old")
         self.snapshot["route_sources"] = {api: "<?php\n    require __DIR__.'/alpha.php';\n"}
         self.snapshot["routes"] = [old_route]
         current = copy.deepcopy(self.snapshot)
-        current["files"] |= {api: "new", module: "new"}
+        current["files"] |= {api: tracked("new"), module: tracked("new")}
         current["route_sources"][api] += "    require __DIR__.'/new-module.php';\n"
         current["route_sources"][module] = "<?php\nuse Foo\\Widget;\nRoute::get('widgets', [Widget::class, 'index']);\n"
         current["routes"].append(["api/v1/widgets", ["GET", "HEAD"], "Widget@index", ["api"], {}, None])
@@ -332,7 +337,7 @@ class IncrementalMutationTest(unittest.TestCase):
             history_index(self.history, self.execution["commit"])
 
     def test_fresh_required_ids_and_historical_reuse_are_checked_at_aggregation(self):
-        self.current["files"][self.a] = "changed"
+        self.current["files"][self.a] = tracked("changed")
         plan, reports = self.manifest(self.current, self.history, "incremental")
         with self.assertRaisesRegex(ValueError, "reports are missing"):
             aggregate(plan, {}, "digest", self.execution)

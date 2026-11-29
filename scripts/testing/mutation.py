@@ -57,7 +57,8 @@ def write_json(path, data):
 def configuration():
     files = [
         ROOT / "composer.lock", ROOT / "composer.json", ROOT / "phpunit.xml",
-        ROOT / "tests/Pest.php", ROOT / ".github/actions/php/action.yml", Path(__file__).resolve(),
+        ROOT / "tests/Pest.php", ROOT / ".github/actions/php/action.yml",
+        ROOT / "scripts/testing/check_impact.py", Path(__file__).resolve(),
         *sorted(SUPPORT.glob("*.php")), *sorted(ROOT.glob("scripts/testing/mutation_*.py")), *sorted((ROOT / ".github/workflows").glob("*.yml")),
     ]
     digest = hashlib.sha256()

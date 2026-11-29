@@ -9,7 +9,11 @@ import re
 import subprocess
 from zipfile import BadZipFile, ZipFile
 
-from mutation_impact import PEST_COMMAND, ROOT, RUNTIME_FILES, changed_paths, file_reasons, git, ignored, tree_files, tree_id
+from check_impact import classify
+from mutation_impact import (
+    PEST_COMMAND, ROOT, RUNTIME_FILES, changed_paths, file_reasons, git, ignored,
+    semantic_workflow, tree_files, tree_id,
+)
 
 
 HISTORY_ARTIFACT = 'mutation-history-v2'
@@ -26,7 +30,7 @@ LEGACY_ENGINE = {
 LEGACY_WORKFLOWS = {'77e7b88ccd5e876741a5f9a249b7604f2c7b7629', 'a243817a0eea74008898b01142e45888109db4f2'}
 VERIFIERS = (
     'scripts/testing/mutation.py', 'scripts/testing/mutation_history.py', 'scripts/testing/mutation_impact.py',
-    'scripts/testing/quality-gate.sh',
+    'scripts/testing/quality-gate.sh', 'scripts/testing/check_impact.py',
 )
 METADATA_ONLY = set(LEGACY_ENGINE) - {'scripts/testing/mutation/bootstrap.php', 'scripts/testing/mutation/inventory.php'}
 
@@ -196,10 +200,9 @@ def legacy_compatible(run, current, snapshot):
 def same_branch_verifier(files, historical_tree, current):
     if any(files.get(path) != current.get(path) for path in VERIFIERS):
         return False
-    def semantic_workflow(ref):
-        source = git('show', f'{ref}:{WORKFLOW}').decode()
-        return re.sub(r'^\s*(?:timeout-minutes|retention-days): [0-9]+\s*$', '', source, flags=re.M)
-    return semantic_workflow(historical_tree) == semantic_workflow('HEAD')
+    def workflow(ref):
+        return semantic_workflow(git('show', f'{ref}:{WORKFLOW}').decode())
+    return workflow(historical_tree) == workflow('HEAD')
 
 
 
@@ -207,6 +210,9 @@ def discover(current, snapshot, inventory):
     """Return the newest compatible protected-main history or trusted same-repository branch evidence."""
     from mutation import full_reference, history_index, import_legacy
 
+    if os.environ.get('GITHUB_EVENT_NAME') == 'pull_request' and not os.environ.get('MUTATION_TRUSTED_BRANCH'):
+        print('Fork pull requests require fresh mutation execution.')
+        return None, None
     repository = os.environ.get('GITHUB_REPOSITORY')
     if not os.environ.get('GH_TOKEN') or not repository:
         return None, None
@@ -276,8 +282,9 @@ def discover(current, snapshot, inventory):
             if not legacy and evidence['mode'] == 'full':
                 full_scores.append((run['updated_at'], full_reference(evidence, run)))
             # Same-tree evidence can bootstrap without measuring the same mutations again.
-            exact = all(ignored(path) or path in METADATA_ONLY
-                        for path in changed_paths(evidence['snapshot']['files'], snapshot['files']))
+            exact = classify(evidence['snapshot']['files'], snapshot['files'])[0] in {
+                'equivalent', 'frontend-only',
+            }
             if legacy:
                 evidence['snapshot'] = snapshot
             reasons = file_reasons(evidence['snapshot'], snapshot, {row['file'] for row in inventory.values()})

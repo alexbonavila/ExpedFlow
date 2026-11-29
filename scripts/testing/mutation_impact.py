@@ -9,12 +9,15 @@ import re
 import subprocess
 from xml.etree import ElementTree
 
+from check_impact import PROSE, classify, changed_paths
+
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL_SOURCE = ('app/Http/Controllers/', 'app/Http/Requests/', 'app/Http/Resources/')
 TEST_SUITES = ('tests/Feature/', 'tests/Integration/', 'tests/Unit/', 'tests/Contract/', 'tests/Architecture/')
 PEST_COMMAND = ("php", "-d", "memory_limit=512M", "vendor/bin/pest", "--mutate",
                 "--path=app,routes,bootstrap/app.php", "--no-cache")
+WORKFLOW = '.github/workflows/phase-b.yml'
 RUNTIME_FILES = (
     'composer.json', 'composer.lock', 'phpunit.xml', '.github/actions/php/action.yml',
     'scripts/testing/ci-mysql.sh', '.env.testing.example',
@@ -31,9 +34,9 @@ def digest(value):
 
 def tree_files(commit):
     files = {}
-    for record in git('ls-tree', '-rz', commit).split(b'\0'):
+    for record in git('ls-tree', '--full-tree', '-rz', commit).split(b'\0'):
         if record:
-            entry, path = record.decode().split('\t', 1)
+            entry, path = record.decode(errors='surrogateescape').split('\t', 1)
             mode, _, oid = entry.split()
             files[path] = f'{mode}:{oid}'
     return files
@@ -69,6 +72,18 @@ def runtime():
             'os': versions['ID'], 'os_version': versions['VERSION_ID'], 'mysql': image[1]}
 
 
+def semantic_workflow(workflow):
+    """Normalize job budgets and retention on pinned artifact upload steps."""
+    workflow = re.sub(r"(?m)^(  [a-z0-9-]+:\n    runs-on: [^\n]+\n)    timeout-minutes: [0-9]+\n",
+                      r"\1", workflow)
+    steps = re.split(r"(?m)(?=^      - )", workflow)
+    for index, step in enumerate(steps):
+        if (re.search(r"(?m)^(?:      -|       ) uses: actions/upload-artifact@[a-f0-9]{40}(?: .*)?$", step)
+                and not re.search(r"(?m)^        run:", step)):
+            steps[index] = re.sub(r"(?m)^          retention-days: [0-9]+\n", "", step)
+    return ''.join(steps)
+
+
 def work_recipe():
     workflow = (ROOT / '.github/workflows/phase-b.yml').read_text()
     worker = workflow.split('\n  mutation-shards:\n', 1)[1].split('\n  mutation:\n', 1)[0]
@@ -77,6 +92,7 @@ def work_recipe():
     # Job budgets and artifact paths do not affect Pest or coverage collection.
     relevant = r'\s*(runs-on:|image:|coverage:|memory-limit:|MYSQL_[A-Z_]+:|run: bash scripts/testing/ci-mysql.sh)'
     return {
+        'workflow': digest(semantic_workflow(workflow)),
         'worker': [line.strip() for line in worker.splitlines() if re.match(relevant, line)],
         'impact': [line.strip() for line in backend.splitlines() if re.match(relevant, line)
                    or 'composer test:coverage' in line or 'mutation.py prepare' in line],
@@ -133,17 +149,7 @@ def coverage_snapshot(directory, junit, root=ROOT):
 
 
 def ignored(path):
-    return (path.startswith('docs/') or path in {'AGENTS.md', 'README.md', 'CONTRIBUTING.md', 'LICENSE'}
-            or path.startswith('.github/') or path in {
-                'scripts/testing/mutation.py', 'scripts/testing/mutation_impact.py',
-                'scripts/testing/mutation_history.py', 'scripts/testing/test_mutation.py',
-                'scripts/testing/quality-gate.sh', 'scripts/testing/mutation/routes.php',
-                'scripts/testing/benchmark_mutation.py',
-            })
-
-
-def changed_paths(before, after):
-    return {path for path in before.keys() | after.keys() if before.get(path) != after.get(path)}
+    return path in PROSE
 
 
 def additive_routes(changed, previous, current):
@@ -205,14 +211,29 @@ def file_reasons(previous, current, sources):
         return dict.fromkeys(sources, 'missing-compatible-history')
     if previous['environment'] != current['environment']:
         return dict.fromkeys(sources, 'execution-environment-changed')
-    changed = changed_paths(previous['files'], current['files'])
-    if not changed - {p for p in changed if ignored(p)}:
+    scope, changes = classify(previous['files'], current['files'])
+    if scope == 'unavailable' or any(row['kind'] == 'non-regular-or-mode-change' for row in changes):
+        return dict.fromkeys(sources, 'unverifiable-git-inputs')
+    changed = {row['path'] for row in changes}
+    checked_workflow = previous.get('recipe', {}).get('workflow')
+    semantic = {row['path'] for row in changes if row['kind'] != 'prose'}
+    if checked_workflow and checked_workflow == current.get('recipe', {}).get('workflow'):
+        semantic.discard(WORKFLOW)
+    browser = {row['path'] for row in changes if row['kind'] in {'browser-source', 'browser-test'}}
+    ambiguous_rename = browser and any(
+        row['kind'] == 'prose' and None in (row['before'], row['after']) for row in changes
+    )
+    if ambiguous_rename:
+        return dict.fromkeys(sources, 'shared-or-unattributed-input-changed')
+    semantic -= browser
+    if not semantic and not browser:
         return dict.fromkeys(sources, 'verified-equivalent')
     if not previous.get('coverage') or not current.get('coverage'):
         return dict.fromkeys(sources, 'impact-coverage-unavailable')
     old_cov, new_cov = previous['coverage'], current['coverage']
-    safe_routes = additive_routes(changed, previous, current)
-    semantic = {p for p in changed if not ignored(p)} - safe_routes
+    if browser and any(not sources <= coverage['files'].keys() for coverage in (old_cov, new_cov)):
+        return dict.fromkeys(sources, 'impact-coverage-unavailable')
+    semantic -= additive_routes(changed, previous, current)
     before, after = old_cov['files'], new_cov['files']
     tests = set(old_cov['tests']) | set(new_cov['tests'])
     test_changes = {p for p in semantic if known_test(p) and p in tests}

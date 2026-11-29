@@ -33,10 +33,10 @@ class BaselineImpactTest(unittest.TestCase):
         result = file_reasons(snapshot(), snapshot(L09_PATHS), {source})
         self.assertEqual(result[source], 'shared-or-unattributed-input-changed')
 
-    def test_existing_policy_treats_browser_inputs_as_unattributed(self):
+    def test_browser_inputs_keep_verified_php_coverage_reusable(self):
         source = 'app/Http/Controllers/Example.php'
         result = file_reasons(snapshot(), snapshot(BROWSER_PATHS), {source})
-        self.assertEqual(result[source], 'shared-or-unattributed-input-changed')
+        self.assertEqual(result[source], 'verified-equivalent')
 
 
 class ClassifierTest(unittest.TestCase):
@@ -95,3 +95,31 @@ class ClassifierTest(unittest.TestCase):
                                  self.files, self.files | {BROWSER_PATHS[0]: self.entry})
         self.assertEqual(report['checks']['backend-quality'], 'proof-required')
         self.assertEqual(report['changed_count'], 1)
+
+
+class MutationInputTest(unittest.TestCase):
+    def test_browser_edits_require_both_coverage_maps(self):
+        source = 'app/Http/Controllers/Example.php'
+        current = snapshot(BROWSER_PATHS)
+        for previous in (snapshot() | {'coverage': None},
+                         snapshot() | {'coverage': {'tests': [], 'files': {}}}):
+            self.assertEqual(file_reasons(previous, current, {source})[source], 'impact-coverage-unavailable')
+
+    def test_contract_route_and_execution_recipe_changes_are_semantic(self):
+        source = 'app/Http/Controllers/Example.php'
+        for path in ('docs/openapi/v1.json', 'routes/web.php', '.github/workflows/phase-b.yml',
+                     'scripts/testing/mutation.py'):
+            with self.subTest(path=path):
+                self.assertEqual(file_reasons(snapshot(), snapshot((path,)), {source})[source],
+                                 'shared-or-unattributed-input-changed')
+
+    def test_workflow_budgets_and_pinned_upload_retention_are_metadata(self):
+        from mutation_impact import semantic_workflow
+
+        base = ('jobs:\n  backend-tests:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 15\n'
+                '    steps:\n      - uses: actions/upload-artifact@' + 'a' * 40 + '\n'
+                '        with:\n          retention-days: 7\n      - run: composer test:coverage\n')
+        self.assertEqual(semantic_workflow(base), semantic_workflow(
+            base.replace('minutes: 15', 'minutes: 20').replace('days: 7', 'days: 8')
+        ))
+        self.assertNotEqual(semantic_workflow(base), semantic_workflow(base.replace('composer test', 'composer different')))
