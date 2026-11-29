@@ -171,3 +171,7 @@ Matched routes check malformed nonempty JSON after applicable stateful CSRF, tra
 The SPA uses native fetch with same-origin mode and credentials, rejects HTTP redirects, and sends the decoded Laravel XSRF cookie on writes. Sanctum continues to own the HttpOnly session cookie. A CSRF rejection triggers a fresh preflight on the next explicit attempt. API permissions are checked on the server. The browser holds effective permissions in memory for UI affordances.
 
 The reset screen consumes the broker's token and email from the URL fragment, strips the fragment from the current history entry, and holds the values only for the active reset form. Its fetch requests use the origin root as the referrer. Auth assets are bundled locally under the existing Content Security Policy. Browser storage contains only an optional anonymous language preference. API feedback uses trusted message keys and Vue text bindings.
+
+## Phase L.1 CI evidence trust
+
+Static quality reuse runs only in a same-repository pull request to protected main and uses the verifier from the recorded base checkout. The authenticated Actions lookup verifies the successful protected-main run and exact producing attempt. The verifier compares tracked inputs and current runtime and reads a bounded JSON report without extracting archive members. Forks and incompatible or missing evidence take the fresh path. Composer and npm advisories, Gitleaks, CodeQL and real browser checks run on the current candidate.

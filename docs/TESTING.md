@@ -375,3 +375,9 @@ With the existing build directory set aside, the original CSP test reproduced HT
 Sampling the original mobile toggle's computed colors at fixed points in the Bootstrap transition showed that the text and background converged during keyboard focus and expansion. The Playwright test now checks the collapsed, keyboard-focused, expanded, hovered and pressed states with the existing axe rules. It verifies the visible focus outline, the absence of transitions, Escape behavior, and responsive layout.
 
 L09 local verification passed ten Pest tests with 75 assertions, three shell component tests, and the production build. The focused Playwright runs passed four accessibility and ten E2E checks across Chromium and WebKit on loopback port 8017. Pint, ESLint, Prettier and strict Vue type checking passed. Firefox remains a hosted verification item for L09.
+
+## Phase L.1 CI tooling tests
+
+Run `python3 -B -m unittest discover -s scripts/testing -p 'test_*.py'` from the activated runtime. The suite exercises real Git tree comparisons, classifier boundaries, artifact and provenance fixtures, current inventory reconciliation and event-specific gate decisions. The deliberate below-threshold fixture exercises rejection. Local unit success is evidence about the implementation, and the protected-main evidence seed is required for a hosted warm benchmark.
+
+The consolidated pass ran 51 tooling tests, Bash syntax checking on `scripts/testing/quality-gate.sh`, ShellCheck, Actionlint, strict Composer validation, Pint and Larastan. All passed. The guarded build-free security-header and SPA routing run passed ten tests with 75 assertions. The guarded contract suite passed 22 tests with 5,572 assertions. After restoring the existing compiled assets, the baseline Chromium harness passed on loopback port 8017. The hosting workflow retains fresh browser and real CIFS verification. L.1 ran no local full mutation suite.
