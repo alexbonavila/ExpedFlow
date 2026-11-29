@@ -3,6 +3,7 @@ import { computed, inject, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { ApiError, apiKey } from './api'
+import AuthPage from './AuthPage.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
 import FormField from './FormField.vue'
 import SubmitButton from './SubmitButton.vue'
@@ -47,47 +48,44 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-    <section class="expedflow-auth card">
-        <div class="card-body">
-            <h1 class="h2 mb-4">{{ t('recovery') }}</h1>
+    <AuthPage :title="t('recovery')">
+        <FeedbackPanel
+            v-if="requested"
+            tone="status"
+            :message="t('recoveryRequested')"
+        />
+        <template v-else>
             <FeedbackPanel
-                v-if="requested"
-                tone="status"
-                :message="t('recoveryRequested')"
+                v-if="failure"
+                tone="error"
+                :message="errorText(failure)"
             />
-            <template v-else>
-                <FeedbackPanel
-                    v-if="failure"
-                    tone="error"
-                    :message="errorText(failure)"
-                />
-                <form novalidate @submit.prevent="submit">
-                    <FormField
-                        v-slot="{ attributes }"
-                        :label="t('email')"
-                        :error="emailError"
-                    >
-                        <input
-                            v-bind="attributes"
-                            v-model="email"
-                            class="form-control"
-                            type="email"
-                            name="email"
-                            autocomplete="email"
-                            maxlength="255"
-                            required
-                        />
-                    </FormField>
-                    <SubmitButton
-                        :label="t('requestRecovery')"
-                        :pending-label="t('requestingRecovery')"
-                        :pending="pending"
+            <form novalidate @submit.prevent="submit">
+                <FormField
+                    v-slot="{ attributes }"
+                    :label="t('email')"
+                    :error="emailError"
+                >
+                    <input
+                        v-bind="attributes"
+                        v-model="email"
+                        class="form-control"
+                        type="email"
+                        name="email"
+                        autocomplete="email"
+                        maxlength="255"
+                        required
                     />
-                </form>
-            </template>
-            <RouterLink class="d-inline-block mt-3" :to="{ name: 'login' }">{{
-                t('returnToLogin')
-            }}</RouterLink>
-        </div>
-    </section>
+                </FormField>
+                <SubmitButton
+                    :label="t('requestRecovery')"
+                    :pending-label="t('requestingRecovery')"
+                    :pending="pending"
+                />
+            </form>
+        </template>
+        <RouterLink class="d-inline-block mt-3" :to="{ name: 'login' }">{{
+            t('returnToLogin')
+        }}</RouterLink>
+    </AuthPage>
 </template>

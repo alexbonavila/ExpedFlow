@@ -3,6 +3,7 @@ import { computed, inject, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiError, apiKey } from './api'
+import AuthPage from './AuthPage.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
 import FormField from './FormField.vue'
 import { resetLinkKey, type ResetLink } from './reset-link'
@@ -100,62 +101,59 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-    <section class="expedflow-auth card">
-        <div class="card-body">
-            <h1 class="h2 mb-4">{{ t('reset') }}</h1>
-            <template v-if="validLink">
-                <FeedbackPanel
-                    v-if="failure"
-                    tone="error"
-                    :message="errorText(failure)"
-                />
-                <form novalidate @submit.prevent="submit">
-                    <FormField
-                        v-slot="{ attributes }"
-                        :label="t('newPassword')"
-                        :error="passwordError"
-                    >
-                        <input
-                            v-bind="attributes"
-                            v-model="password"
-                            class="form-control"
-                            type="password"
-                            name="password"
-                            autocomplete="new-password"
-                            required
-                        />
-                    </FormField>
-                    <FormField
-                        v-slot="{ attributes }"
-                        :label="t('confirmPassword')"
-                        :error="confirmationError"
-                    >
-                        <input
-                            v-bind="attributes"
-                            v-model="confirmation"
-                            class="form-control"
-                            type="password"
-                            name="password_confirmation"
-                            autocomplete="new-password"
-                            required
-                        />
-                    </FormField>
-                    <SubmitButton
-                        :label="t('savePassword')"
-                        :pending-label="t('savingPassword')"
-                        :pending="pending"
+    <AuthPage :title="t('reset')">
+        <template v-if="validLink">
+            <FeedbackPanel
+                v-if="failure"
+                tone="error"
+                :message="errorText(failure)"
+            />
+            <form novalidate @submit.prevent="submit">
+                <FormField
+                    v-slot="{ attributes }"
+                    :label="t('newPassword')"
+                    :error="passwordError"
+                >
+                    <input
+                        v-bind="attributes"
+                        v-model="password"
+                        class="form-control"
+                        type="password"
+                        name="password"
+                        autocomplete="new-password"
+                        required
                     />
-                </form>
-            </template>
-            <template v-else>
-                <FeedbackPanel tone="error" :message="t('invalidResetLink')" />
-                <RouterLink :to="{ name: 'forgot' }">{{
-                    t('requestRecovery')
-                }}</RouterLink>
-            </template>
-            <RouterLink class="d-block mt-3" :to="{ name: 'login' }">{{
-                t('returnToLogin')
+                </FormField>
+                <FormField
+                    v-slot="{ attributes }"
+                    :label="t('confirmPassword')"
+                    :error="confirmationError"
+                >
+                    <input
+                        v-bind="attributes"
+                        v-model="confirmation"
+                        class="form-control"
+                        type="password"
+                        name="password_confirmation"
+                        autocomplete="new-password"
+                        required
+                    />
+                </FormField>
+                <SubmitButton
+                    :label="t('savePassword')"
+                    :pending-label="t('savingPassword')"
+                    :pending="pending"
+                />
+            </form>
+        </template>
+        <template v-else>
+            <FeedbackPanel tone="error" :message="t('invalidResetLink')" />
+            <RouterLink :to="{ name: 'forgot' }">{{
+                t('requestRecovery')
             }}</RouterLink>
-        </div>
-    </section>
+        </template>
+        <RouterLink class="d-block mt-3" :to="{ name: 'login' }">{{
+            t('returnToLogin')
+        }}</RouterLink>
+    </AuthPage>
 </template>
