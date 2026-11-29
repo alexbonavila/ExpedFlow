@@ -1,18 +1,55 @@
 <script setup lang="ts">
-import { useTemplateRef, watch } from 'vue'
+import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { ApiError } from './api'
 import AppShell from './AppShell.vue'
+import FeedbackPanel from './FeedbackPanel.vue'
+import { useSession } from './session'
+import { signInLocation } from './sign-in'
+import { useErrorText } from './use-error-text'
 
 const { t } = useI18n()
+const errorText = useErrorText()
 const route = useRoute()
+const router = useRouter()
 const shell = useTemplateRef('shell')
+const session = useSession()
+const { state, pendingWrite } = session
+const actionError = shallowRef<unknown>()
+const protectedPage = computed(() => route.meta.requiresSession === true)
+const identity = computed(() =>
+    state.value.status === 'authenticated' ? state.value.identity : undefined,
+)
+const sessionError = computed(() => {
+    if (state.value.status !== 'error') return
+    const error = state.value.error
+    return error instanceof ApiError && error.status === 403
+        ? errorText(error)
+        : t('sessionUnavailable')
+})
 
 watch(
     () => route.path,
-    () => shell.value?.focusMain(),
+    (path, previous) => {
+        actionError.value = undefined
+        if (previous !== '/' || path !== '/login') shell.value?.focusMain()
+    },
     { flush: 'post' },
 )
+watch([protectedPage, state], ([requiresSession, current]) => {
+    if (requiresSession && current.status === 'anonymous')
+        void router.replace(signInLocation)
+})
+
+async function logout(): Promise<void> {
+    actionError.value = undefined
+    try {
+        if (await session.logout()) await router.replace({ name: 'login' })
+    } catch (error) {
+        actionError.value = error
+    }
+}
 </script>
 
 <template>
@@ -22,7 +59,7 @@ watch(
         :skip-label="t('skipToMain')"
         :navigation-label="t('navigation')"
         :toggle-label="t('menu')"
-        :show-navigation="route.meta.requiresSession === true"
+        :show-navigation="protectedPage && identity !== undefined"
     >
         <template #navigation>
             <RouterLink
@@ -32,7 +69,44 @@ watch(
                 {{ t('home') }}
             </RouterLink>
         </template>
-        <RouterView />
+        <template #controls>
+            <template v-if="identity">
+                <span class="text-break">{{
+                    t('signedInAs', { name: identity.name })
+                }}</span>
+                <button
+                    type="button"
+                    class="btn btn-outline-secondary"
+                    :disabled="pendingWrite !== undefined"
+                    @click="logout"
+                >
+                    {{ t(pendingWrite === 'logout' ? 'loggingOut' : 'logout') }}
+                </button>
+            </template>
+        </template>
+        <FeedbackPanel
+            v-if="actionError"
+            tone="error"
+            :message="errorText(actionError)"
+        />
+        <template v-if="protectedPage && sessionError">
+            <FeedbackPanel tone="error" :message="sessionError" />
+            <button
+                type="button"
+                class="btn btn-primary"
+                @click="session.resolve(true)"
+            >
+                {{ t('retry') }}
+            </button>
+        </template>
+        <FeedbackPanel
+            v-else-if="
+                state.status === 'loading' && (protectedPage || !route.name)
+            "
+            tone="status"
+            :message="t('sessionLoading')"
+        />
+        <RouterView v-else-if="!protectedPage || identity" />
     </AppShell>
 </template>
 

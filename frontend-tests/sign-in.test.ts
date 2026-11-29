@@ -1,0 +1,40 @@
+import { expect, test, vi } from 'vitest'
+import { createMemoryHistory } from 'vue-router'
+import { ApiError, type ApiClient } from '../resources/js/spa/api'
+import { createAppRouter } from '../resources/js/spa/router'
+import { createSession } from '../resources/js/spa/session'
+import { protectRoutes } from '../resources/js/spa/sign-in'
+
+function fixture() {
+    const api = {
+        me: vi.fn<ApiClient['me']>(),
+        login: vi.fn<ApiClient['login']>(),
+        logout: vi.fn<ApiClient['logout']>(),
+        updateLocale: vi.fn<ApiClient['updateLocale']>(),
+    }
+    const session = createSession(api, () => {})
+    const router = createAppRouter(createMemoryHistory())
+    protectRoutes(router, session)
+    return { api, session, router }
+}
+
+test('redirects an anonymous protected entry to sign-in with a fixed internal destination', async () => {
+    const { api, router } = fixture()
+    api.me.mockRejectedValueOnce(new ApiError('unauthenticated', 401))
+
+    await router.push('/app?return=https://other.example.test')
+    expect(router.currentRoute.value.fullPath).toBe('/login?return=/app')
+    expect(api.me).toHaveBeenCalledOnce()
+})
+
+test('keeps a forbidden or failed session lookup on the protected route for recovery', async () => {
+    const { api, session, router } = fixture()
+    api.me.mockRejectedValueOnce(new ApiError('forbidden', 403))
+
+    await router.push('/app')
+    expect(router.currentRoute.value.name).toBe('home')
+    expect(session.state.value).toMatchObject({
+        status: 'error',
+        error: { kind: 'forbidden' },
+    })
+})

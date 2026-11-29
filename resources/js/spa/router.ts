@@ -1,4 +1,5 @@
 import { createRouter, type RouterHistory } from 'vue-router'
+import LoginPage from './LoginPage.vue'
 import SimplePage from './SimplePage.vue'
 
 export function createAppRouter(history: RouterHistory) {
@@ -16,8 +17,7 @@ export function createAppRouter(history: RouterHistory) {
             {
                 path: '/login',
                 name: 'login',
-                component: SimplePage,
-                props: { title: 'login' },
+                component: LoginPage,
             },
             {
                 path: '/forgot-password',
