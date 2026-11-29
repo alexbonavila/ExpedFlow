@@ -165,3 +165,9 @@ Audit field projections preserve business names, catalog codes, civil scheduling
 The v1 contract checks route grants before looking up records. Instance policies also enforce lifecycle and parent scope. Conditional policies may depend on the current state, such as the required reorder grant for changing a task's status. Case tag filters and optional tag projection require `tags.view` before list execution or case detail lookup. Each result includes only the documented projection. The case board retains its separate personal visibility and order.
 
 Matched routes check malformed nonempty JSON after applicable stateful CSRF, transport, authorization and rate-limit checks. V1 error rendering uses the active account locale once selected and negotiates the request language for earlier errors. The canonical specification documents all route grants and both Sanctum transports. [OpenAPI v1](openapi/v1.json)
+
+## Phase L browser session
+
+The SPA uses native fetch with same-origin mode and credentials, rejects HTTP redirects, and sends the decoded Laravel XSRF cookie on writes. Sanctum continues to own the HttpOnly session cookie. A CSRF rejection triggers a fresh preflight on the next explicit attempt. API permissions are checked on the server. The browser holds effective permissions in memory for UI affordances.
+
+The reset screen consumes the broker's token and email from the URL fragment, strips the fragment from the current history entry, and holds the values only for the active reset form. Its fetch requests use the origin root as the referrer. Auth assets are bundled locally under the existing Content Security Policy. Browser storage contains only an optional anonymous language preference. API feedback uses trusted message keys and Vue text bindings.
