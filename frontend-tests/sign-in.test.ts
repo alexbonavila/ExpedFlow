@@ -27,14 +27,17 @@ test('redirects an anonymous protected entry to sign-in with a fixed internal de
     expect(api.me).toHaveBeenCalledOnce()
 })
 
-test('keeps a forbidden or failed session lookup on the protected route for recovery', async () => {
-    const { api, session, router } = fixture()
-    api.me.mockRejectedValueOnce(new ApiError('forbidden', 403))
+test.each([new ApiError('forbidden', 403), new ApiError('server', 500)])(
+    'keeps a %s session lookup on the protected route for recovery',
+    async (failure) => {
+        const { api, session, router } = fixture()
+        api.me.mockRejectedValueOnce(failure)
 
-    await router.push('/app')
-    expect(router.currentRoute.value.name).toBe('home')
-    expect(session.state.value).toMatchObject({
-        status: 'error',
-        error: { kind: 'forbidden' },
-    })
-})
+        await router.push('/app')
+        expect(router.currentRoute.value.name).toBe('home')
+        expect(session.state.value).toMatchObject({
+            status: 'error',
+            error: failure,
+        })
+    },
+)
