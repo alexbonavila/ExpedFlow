@@ -53,7 +53,14 @@ test('the authenticated shell supports skip navigation, keyboard menus and deskt
     await expect(main).toBeFocused()
 
     const menu = page.getByRole('button', { name: 'Menu' })
+    await expect(menu).toHaveAttribute('aria-expanded', 'false')
+    await expect(menu).toHaveCSS('transition-property', 'none')
+    await checkPage(page)
+
     await menu.focus()
+    await expect(menu).toHaveCSS('outline-style', 'solid')
+    await expect(menu).toHaveCSS('outline-width', '3px')
+    await checkPage(page)
     await page.keyboard.press('Enter')
     const navigation = page.getByRole('navigation', { name: 'Main navigation' })
     await expect(menu).toHaveAttribute('aria-expanded', 'true')
@@ -66,6 +73,20 @@ test('the authenticated shell supports skip navigation, keyboard menus and deskt
     expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(390)
+
+    await main.focus()
+    await menu.hover()
+    await checkPage(page)
+    await page.mouse.down()
+    try {
+        expect(await menu.evaluate((button) => button.matches(':active'))).toBe(
+            true,
+        )
+        await checkPage(page)
+    } finally {
+        await page.mouse.up()
+    }
+    await expect(menu).toHaveAttribute('aria-expanded', 'true')
 
     await page.setViewportSize({ width: 1280, height: 800 })
     await expect(navigation).toBeVisible()

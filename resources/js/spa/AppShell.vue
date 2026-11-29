@@ -45,7 +45,7 @@ defineExpose({ focusMain })
                 v-if="showNavigation"
                 ref="toggle"
                 type="button"
-                class="btn btn-outline-secondary expedflow-nav-toggle"
+                class="btn expedflow-nav-toggle"
                 :aria-expanded="navigationOpen"
                 :aria-controls="navigationId"
                 @click="navigationOpen = !navigationOpen"
@@ -134,7 +134,25 @@ defineExpose({ focusMain })
 }
 
 .expedflow-nav-toggle {
+    --bs-btn-color: #183149;
+    --bs-btn-bg: #fff;
+    --bs-btn-border-color: #183149;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #2c4c68;
+    --bs-btn-hover-border-color: #2c4c68;
+    --bs-btn-focus-box-shadow: none;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #183149;
+    --bs-btn-active-border-color: #183149;
+
     display: none;
+    transition: none;
+}
+
+.expedflow-nav-toggle[aria-expanded='true'] {
+    color: var(--bs-btn-active-color);
+    background-color: var(--bs-btn-active-bg);
+    border-color: var(--bs-btn-active-border-color);
 }
 
 .expedflow-skip-link {

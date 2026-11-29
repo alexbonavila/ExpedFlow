@@ -1,12 +1,35 @@
 <?php
 
+use Dom\HTMLDocument;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Vite;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 
 it('protects pages and JSON errors with a fresh response nonce', function () {
-    $response = $this->get('/')->assertOk();
+    $publicPath = public_path();
+    $fixturePath = sys_get_temp_dir().'/expedflow-vite-'.Str::random();
+    $files = new Filesystem;
+
+    try {
+        $files->ensureDirectoryExists($fixturePath.'/build', 0700);
+        $files->put($fixturePath.'/build/manifest.json', json_encode([
+            'resources/js/spa/main.ts' => [
+                'src' => 'resources/js/spa/main.ts',
+                'file' => 'assets/spa-fixture.js',
+                'css' => ['assets/spa-fixture.css'],
+                'isEntry' => true,
+            ],
+        ], JSON_THROW_ON_ERROR));
+        $this->app->usePublicPath($fixturePath);
+        $response = $this->get('/')->assertOk();
+    } finally {
+        $this->app->usePublicPath($publicPath);
+        $files->deleteDirectory($fixturePath);
+    }
+
     $response->assertHeader('X-Frame-Options', 'DENY')
         ->assertHeader('X-Content-Type-Options', 'nosniff')
         ->assertHeaderMissing('Content-Security-Policy-Report-Only');
@@ -22,6 +45,11 @@ it('protects pages and JSON errors with a fresh response nonce', function () {
         "form-action 'self'",
     )->not->toContain("'unsafe-inline'", "'unsafe-eval'");
     expect($response->getContent())->toContain('nonce="'.$match[1].'"');
+    $document = HTMLDocument::createFromString((string) $response->getContent());
+    $script = $document->querySelector('script[type="module"][src$="/build/assets/spa-fixture.js"]');
+    $stylesheet = $document->querySelector('link[rel="stylesheet"][href$="/build/assets/spa-fixture.css"]');
+    expect($script?->getAttribute('nonce'))->toBe($match[1]);
+    expect($stylesheet?->getAttribute('nonce'))->toBe($match[1]);
 
     $error = $this->getJson('/api/v1/missing')->assertNotFound()
         ->assertHeader('X-Frame-Options', 'DENY')
