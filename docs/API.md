@@ -1,31 +1,35 @@
-# API contract — preliminary rules and resources
+# API v1
+
+[OpenAPI v1](openapi/v1.json) is the canonical machine-readable contract for all 107 explicit operations. The [contract coverage matrix](API_V1_COVERAGE.md) records verification against Laravel and guarded MySQL.
 
 ## Conventions
 
-Use `/api/v1` as the base path, HTTPS and UTF-8 JSON. The API specification is public. Data access requires authentication. API responses must be complete, with no pagination, pagination `links/meta`, silent limits or truncation. Offer explicit optional search and filters, allowlisted sorting and table pagination in Vue. Select the fields and relationships needed to avoid N+1 queries. Mitigate large responses with load tests and explicit filters. Obtain approval for any contract change.
+Use HTTPS, `/api/v1` and `Accept: application/json`. Send UTF-8 JSON for structured bodies and multipart for uploads. Native CSRF preflight has its own response contract. JSON resource responses use `{"data": {...}}` or `{"data": [...]}`. Acknowledgments use `{"message":"...","code":"..."}`. Identity, board, storage and audit shapes are defined by their operations in the canonical spec. V1 responses use private no-store caching.
 
-Use JSON requests except for native CSRF authentication and multipart uploads. Send `Accept: application/json`. Use Laravel API Resources for resource responses. The proposed formats are `{"data": {...}}` and `{"data": [...]}`, with `{"message":"..."}` for actions without a representation so their bodies remain JSON. Use a consistent error format `{"message":"...","code":"...","errors":{...}}` with stable machine-readable codes, a localized message and field errors when applicable. Validate the exact contract in K. API endpoints must omit HTML, redirects and stack traces. Native SPA support endpoints such as CSRF fall outside the v1 contract.
+Collections contain all matching rows. Client applications handle display pagination and CSV from the returned records. The audit list rejects a result over 1,000 candidates. Other collections preserve the complete unpaginated result. Optional table and calendar filters apply only on endpoints that document them.
 
-| HTTP | Use |
-|---|---|
-| 200 | Successful query, update or action with JSON |
-| 201 | Successful creation |
-| 400 | Malformed request |
-| 401 | Unauthenticated |
-| 403 | Unauthorized |
-| 404 | Resource does not exist or is inaccessible under the contract |
-| 409 | State conflict, operational duplicate or exhausted sequence |
-| 419 | Invalid CSRF token where applicable to the SPA flow |
-| 422 | Validation failure |
-| 429 | Request limit reached |
-| 503 | An unavailable external service prevents the operation from completing |
-| 500 | Unexpected error, with sensitive details omitted |
+| HTTP | Meaning |
+| --- | --- |
+| 200 | Successful read, update or action |
+| 201 | Created resource, including a database case whose separate storage outcome may have failed |
+| 400 | Malformed nonempty JSON or other bad request |
+| 401 | Missing, invalid or revoked authentication |
+| 403 | Permission, HTTPS or transport requirement |
+| 404 | Missing record, invalid identifier or wrong scope |
+| 405 | Unsupported method with an `Allow` response header |
+| 409 | Domain or storage state conflict |
+| 413 | Request or upload exceeds the applicable size limit |
+| 419 | Stateful request failed CSRF validation |
+| 422 | Field validation or a documented domain input rule |
+| 429 | Throttling with `Retry-After` |
+| 500 | Unexpected server error |
+| 503 | Service or storage temporarily unavailable |
 
-## Authentication
+Errors include a stable `code`, a localized `message` and optional field `errors`. Specialized storage failures also carry `status` and `incident_id`. Matched routes reject malformed JSON after applicable CSRF, authentication, permission and rate-limit checks. Errors reaching Laravel's v1 handler are safe JSON even when the client omits `Accept`. Limits applied at a reverse proxy or web server can use that server's error format.
 
-Use Sanctum. The first-party SPA uses sessions and CSRF protection. Android uses bearer tokens with defined expiration and revocation. Public registration is disabled. Phase D uses Laravel sessions and the native password broker with Sanctum. Document identity endpoints and prevent account enumeration. `GET /api/v1/me` returns identity, language and the necessary permissions. It omits credentials. Managing users, roles and permissions requires privileges. Policies and middleware are mandatory even when the frontend or token indicates permission.
+Path IDs use canonical positive decimal notation within the signed PHP integer range. JSON IDs are numeric and can exceed JavaScript's exact safe-integer range. Use a lossless JSON parser if a consumer needs to preserve a larger ID. Case code `202600105` and type code `05` are strings. Technical timestamps use UTC ISO 8601. Task dates and times are civil values and require no client timezone conversion.
 
-## Phase D identity contract
+## Identity and accounts
 
 All paths in the table are beneath `/api/v1`. Use HTTPS. First-party browser requests use the same origin as `APP_URL`, with host-only cookies and no cross-origin CORS access. First call the native `GET /sanctum/csrf-cookie`. Send cookies and the decoded `XSRF-TOKEN` cookie value as `X-XSRF-TOKEN` on writes. Keep the session cookie HttpOnly and omit bearer credentials from browser storage. Mobile clients send a single `Authorization: Bearer <token>` header without browser cookies. Browser state takes priority when a request supplies both kinds of credentials.
 
@@ -39,7 +43,7 @@ All paths in the table are beneath `/api/v1`. Use HTTPS. First-party browser req
 | `POST /auth/reset-password` | Public. `email`, `token`, `password`, `password_confirmation`. | 200 `password_reset`, all previous sign-ins revoked |
 | `GET /me` | Active session or bearer. | 200 identity |
 | `PATCH /me/locale` | Active session or bearer. `locale` is `es`, `ca` or `en`. | 200 updated identity |
-| `GET /users` | Active admin session or bearer. | 200 complete array of accounts in ascending ID order |
+| `GET /users` | Active admin session or bearer. | 200 complete array of accounts with [optional table controls](#table-queries) |
 | `POST /users` | Active admin. `name`, `email`, `password`, optional `locale`. | 201 ordinary account, Spanish locale if omitted |
 | `GET /users/{user}` | Active admin. Numeric account ID. | 200 account |
 | `PATCH /users/{user}` | Active admin. Supplied fields can include `name`, `email`, `locale`. | 200 account |
@@ -58,6 +62,7 @@ Identity responses send `Cache-Control: no-store`. Errors return `message`, `cod
 | 403 | `forbidden`, `https_required`, `session_required`, `bearer_required` |
 | 404 | `not_found` |
 | 405 | `method_not_allowed` |
+| 413 | `payload_too_large` |
 | 409 | `email_conflict`, `self_disable`, `last_active_admin` |
 | 419 | `csrf_mismatch` |
 | 422 | `validation_failed`, `invalid_reset_token` |
@@ -66,56 +71,14 @@ Identity responses send `Cache-Control: no-store`. Errors return `message`, `cod
 
 Login and token issuance share one rate-limit bucket. Recovery and reset share a separate bucket. Each defaults to 5 attempts per minute per normalized identity and IP, plus 30 per minute per IP. Recovery uses the native 60-second issuance throttle and 60-minute expiry. The future SPA consumes the token and email from the URL fragment at `/reset-password#token=<token>&email=<email>` and posts both fields with the new password. Fragments stay out of HTTP requests. The SMTP worker builds links from trusted `APP_URL`. The Phase D OpenAPI fixture covers these operations. [Identity OpenAPI](../tests/Fixtures/phase-d-openapi.json)
 
-## Preliminary endpoint map
-
-Phases D–K define the exact routes and schemas for this planned API. CRUD means GET for collections and individual resources, POST, PATCH and DELETE, subject to authorization. Restore and permanent deletion are explicit actions separate from ordinary DELETE.
-
-| Resource | Operations |
-|---|---|
-| `/clients` | List, create, edit and remove subject to references from cases |
-| `/expedient-types` | CRUD for types with immutable codes |
-| `/expedient-types/{id}/task-templates` | Manage the template and checklist |
-| `/statuses` | List statuses, with administration and ordering reserved for administrators |
-| `/expedients` | List, create with an option to copy a template, retrieve, edit and soft delete |
-| `/expedients/{id}/restore`, `/expedients/{id}/force-delete` | Explicit actions subject to permissions |
-| `/expedients/{id}/move` | Update the global status and the actor's position |
-| `/expedients/{id}/preferences` | Manage ordering and visibility for the authenticated user only |
-| `/expedients/{id}/tasks` | List and create tasks |
-| `/tasks/{id}` | Retrieve, edit and soft delete |
-| `/tasks/{id}/restore`, `/tasks/{id}/force-delete`, `/tasks/{id}/move` | Restore, permanently delete and change the global position |
-| `/tasks/{id}/assignees` | Manage multiple assignments and prevent duplicates |
-| `/tasks/{id}/checklist` | CRUD, ordering and completion of checklist items |
-| `/tasks/{id}/comments` | Comment CRUD with auditing of the actor |
-| `/tags`, `/expedients/{id}/tags` | Tag catalog and tag associations |
-| `/calendar/tasks` | Dated tasks assigned to the current user, with an optional date-range filter |
-| `/expedients/{id}/uploads` | Multipart POST to save files to Samba. File GET and DELETE are unavailable |
-| `/incidents` | Retrieve operational incidents |
-| `/roles`, `/permissions` | Authorized administration and assignments in E |
-
-## Dates and codes
-
-Represent case code `202600105` and type code `05` as strings. A task has one functional date, proposed as `scheduled_date: "2026-12-01"` with `scheduled_time: "10:30"` or null. A time without a date is invalid. Treat a date-only value as distinct from midnight. Checklists and templates have no dates. Use ISO 8601 for technical timestamps. The server determines the sequence number and generation year.
-
-## Moves and deletion
-
-The server calculates and validates status and position within a transaction. A client cannot edit another user's preferences by supplying an arbitrary user_id. The ordinary API excludes soft-deleted records and provides an explicit trash view with authorized restoration. Force-delete requires the reserved role and an explicit grant on a trashed record and leaves Samba untouched. Validate child resources against the specified parent and block access to tasks belonging to deleted cases.
-
-## Uploads and Samba errors
-
-Validate the size, name and allowed format. The server resolves the destination from the case and rejects arbitrary paths. Omit physical paths, secrets and file contents from JSON. Return the actual write outcome and record an incident on failure. For case creation when provisioning fails, the proposed response is `201` with an explicit partial-failure or incident indicator and an idempotent retry. Report folder creation only when it occurred. Finalize the contract in I/K. Vue exports CSV from JSON data. API v1 has no CSV endpoints.
-
-## OpenAPI and tests
-
-Generate and validate a reproducible OpenAPI specification with authentication, schemas, synthetic examples and errors. Prefer Scramble if compatible. Contract tests compare actual responses with schemas and verify JSON, status codes, permissions, unpaginated responses and the absence of sensitive fields. Breaking changes require review and a versioning strategy. Keep credentials and real internal URLs out of published documentation.
-
-## Phase E authorization contract
+## Roles and permissions
 
 The existing HTTPS, Sanctum, active-account, real SPA CSRF, locale and `Cache-Control: no-store` rules apply. The endpoints below require both membership in the reserved `web` role `admin` and the listed effective permission. Token abilities cannot satisfy either condition. Only the source-controlled keys in the [permission matrix](SECURITY.md#phase-e-authorization-matrix) can be assigned.
 
 | Method and path | Permission | Request and success |
 |---|---|---|
 | `GET /api/v1/permissions` | `roles.manage` | 200 with `data`, the complete catalog in declaration order. Each item has `key`, `group`, localized `label` and `description`, and boolean `restricted`. |
-| `GET /api/v1/roles` | `roles.manage` | 200 with every web role in ascending ID order in `data`. |
+| `GET /api/v1/roles` | `roles.manage` | 200 with the complete web role list in `data`, ordered by ascending ID by default. |
 | `POST /api/v1/roles` | `roles.manage` | `name` and `permissions` list. 201 with the new role in `data`. |
 | `GET /api/v1/roles/{role}` | `roles.manage` | 200 with the web role in `data`. |
 | `PATCH /api/v1/roles/{role}` | `roles.manage` | `name`. 200 with the renamed custom role in `data`. |
@@ -131,13 +94,13 @@ Missing or non-web resources return `404 not_found`. Conflicts return `409 role_
 | `GET /api/v1/users/{user}/authorization` | `roles.assign` | 200 with the account's `data.roles` and `data.permissions`. |
 | `PUT /api/v1/users/{user}/roles` | `roles.assign` | `role_ids` is the complete list of distinct positive integer web role IDs. 200 with the updated authorization in `data`. |
 
-Assigned roles are objects with `id` and `name` in ascending ID order. `permissions` uses the same sorted effective keys as `/me`. It combines catalog grants from assigned web roles with existing direct web grants, subject to account state and the admin prerequisite for restricted keys. An account with no web role retains identity access only. Its direct grants are dormant until it is assigned a web role. A disabled account has no effective permissions. Assignments preserve existing direct grants and leave other guards outside the web API. There is no direct-grant write endpoint. Future resource checks also enforce parent scope, deletion state and personal ownership where applicable.
+Assigned roles are objects with `id` and `name` in ascending ID order. `permissions` uses the same sorted effective keys as `/me`. It combines catalog grants from assigned web roles with existing direct web grants, subject to account state and the admin prerequisite for restricted keys. An account with no web role retains identity access only. Its direct grants are dormant until it is assigned a web role. A disabled account has no effective permissions. Assignments preserve existing direct grants and leave other guards outside the web API. There is no direct-grant write endpoint. Resource checks also enforce parent scope, deletion state and personal ownership where applicable.
 
 New accounts receive `user` atomically. Profile updates ignore role and permission input. Role replacement accepts an empty list for other accounts, including a disabled target, subject to the administrator membership invariant. Self-demotion and loss of the last active administrator are conflicts (`self_demotion`, `last_active_admin`). Changes apply on subsequent requests using existing SPA sessions and bearer tokens.
 
-The [Phase E OpenAPI fixture](../tests/Fixtures/phase-e-openapi.json) covers the authorization additions. The [Phase D fixture](../tests/Fixtures/phase-d-openapi.json) continues to define the existing identity operations. Phase E uses positive canonical integer path IDs within the server's integer range. Invalid IDs return 404.
+The [Phase E OpenAPI fixture](../tests/Fixtures/phase-e-openapi.json) covers the authorization additions. The [Phase D fixture](../tests/Fixtures/phase-d-openapi.json) retains regression coverage for the existing identity operations. Phase E uses positive canonical integer path IDs within the server's integer range. Invalid IDs return 404.
 
-## Phase F clients, catalogs and cases
+## Clients, catalogs and cases
 
 All routes are under `/api/v1`. They use the existing Sanctum and active-identity requirements, the actor's locale, JSON and `Cache-Control: no-store`. Collections are complete arrays under `data`. There are no pagination parameters, links or totals.
 
@@ -158,15 +121,15 @@ All routes are under `/api/v1`. They use the existing Sanctum and active-identit
 
 Numeric path IDs use the canonical positive server integer range. Authorization precedes resource lookup. Wrong lifecycle scope, repeated actions and missing IDs return 404. Unauthorized callers receive 401 or 403 without confirmation of record existence. Valid session writes require CSRF. The error envelope also retains 419, 422, 429 where limited and safe 500 handling. Conflicts use `client_name_conflict`, `client_referenced`, `annual_sequence_exhausted`, `annual_sequence_inconsistent` or `case_order_exhausted` with localized messages. Invalid references, malformed input and an identical requester and represented client are field validation errors.
 
-Trim Unicode boundary whitespace from names and accept 1–255 characters. Internal spacing, case, accents and authored text are preserved. Client names are unique under the database's case- and accent-insensitive collation. Create requires `name`, `expedient_type_id`, `requester_client_id` and an explicit `status_id`. `description` and `represented_client_id` are optional and nullable. PATCH changes only supplied fields. The resulting client pair must differ, including on a partial update. Write IDs are positive JSON integers. Description is plain text, with a 65,535 UTF-8 byte limit from MySQL TEXT. Technical fields supplied by clients are ignored. Phase F rejects explicit `template_id`, `copy_template`, `tags`, `tag_ids`, `move`, `preferences` and `uploads` fields. Future template, tags, board and upload operations will receive their own contracts.
+Trim Unicode boundary whitespace from names and accept 1–255 characters. Internal spacing, case, accents and authored text are preserved. Client names are unique under the database's case- and accent-insensitive collation. Create requires `name`, `expedient_type_id`, `requester_client_id` and an explicit `status_id`. `description` and `represented_client_id` are optional and nullable. PATCH changes only supplied fields. The resulting client pair must differ, including on a partial update. Write IDs are positive JSON integers. Description is plain text, with a 65,535 UTF-8 byte limit from MySQL TEXT. Technical fields supplied by clients are ignored. Case writes reject `template_id`, `tags`, `tag_ids`, `move`, `preferences` and `uploads`. Use the dedicated tag, board and upload routes. The template-copy fields are available on POST only as documented below.
 
-Case responses contain numeric ID and foreign keys, string `code`, name, description, selected type, requester, represented client and localized status summaries, `column_position`, `column_version` and UTC ISO 8601 timestamps. Only trash includes `deleted_at`. The resource omits the storage path and hidden task markers. Active and trash lists accept ID equality filters for `status_id`, `expedient_type_id`, `requester_client_id` and `represented_client_id`. `q` matches a literal substring of name or code up to 255 characters. Sort by `code` (default), `name`, `created_at` or `column_position`. Use `direction=asc` (default) or `desc`. Ascending ID breaks ties. Personal board visibility has no effect on these lists.
+Case responses contain numeric ID and foreign keys, string `code`, name, description, selected type, requester, represented client and localized status summaries, `column_position`, `column_version` and UTC ISO 8601 timestamps. Only trash includes `deleted_at`. The resource omits the storage path and hidden task markers. Active and trash lists accept ID equality filters for `status_id`, `expedient_type_id`, `requester_client_id` and `represented_client_id`. `q` matches a literal substring of name or code up to 255 characters. Sort by `code` (default), `name`, `created_at` or `column_position`. Use `direction=asc` (default) or `desc`. Ascending ID breaks ties. Both lists also accept [tag filters and projection](#table-queries). Personal board visibility has no effect on these lists.
 
-Install the shared status catalog through the existing seeder. Before H, creating cases requires a type already provisioned in the deployment database under owner control. Phase F exposes read-only lookups and ships no example types or clients. [Verified OpenAPI fixture](../tests/Fixtures/phase-f-openapi.json)
+Install the shared status catalog through the existing seeder. Use the authorized type and client catalog endpoints to prepare values before case creation. The original schemas remain available as regression fixtures. [Phase F fixture](../tests/Fixtures/phase-f-openapi.json)
 
-## Phase G tasks and calendar
+## Tasks and calendar
 
-The [Phase G OpenAPI fixture](../tests/Fixtures/phase-g-openapi.json) describes the request and response shapes. All paths below are relative to `/api/v1`. Lists return all matching data without pagination. Successful resources use the `data` envelope. Creates return 201. Deletion actions return `message` and `code`. Other successful actions return 200.
+The [Phase G OpenAPI fixture](../tests/Fixtures/phase-g-openapi.json) retains the original request and response shapes. All paths below are relative to `/api/v1`. Lists return all matching data without pagination. Successful resources use the `data` envelope. Creates return 201. Deletion actions return `message` and `code`. Other successful actions return 200.
 
 | Method and path | Behavior |
 | --- | --- |
@@ -186,13 +149,13 @@ The [Phase G OpenAPI fixture](../tests/Fixtures/phase-g-openapi.json) describes 
 | PUT `/tasks/{task}/checklist/order` | Replace the order with `item_ids` containing each current item exactly once. A stale set returns 409. |
 | GET `/calendar/tasks` | List the current actor's assigned active dated tasks in active cases, with inclusive optional `from` and `to` filters. Sort by civil date, null time first, then time and ID. |
 
-Task creation requires a trimmed 1–255 character name and an explicit positive JSON integer `status_id`. PATCH applies supplied fields only. It also requires `tasks.reorder` when changing the status. Names preserve internal spacing. Optional description is nullable text up to 65,535 UTF-8 bytes. Civil dates use strict `YYYY-MM-DD` within MySQL DATE range `1000-01-01` to `9999-12-31`. Time accepts `HH:mm` or `HH:mm:ss`, and responses return seconds. Clear a task's date and any existing time in the same PATCH. The calendar exposes `all_day` to distinguish null time from explicit midnight. There are no task-list query filters in this phase.
+Task creation requires a trimmed 1–255 character name and an explicit positive JSON integer `status_id`. PATCH applies supplied fields only. It also requires `tasks.reorder` when changing the status. Names preserve internal spacing. Optional description is nullable text up to 65,535 UTF-8 bytes. Civil dates use strict `YYYY-MM-DD` within MySQL DATE range `1000-01-01` to `9999-12-31`. Time accepts `HH:mm` or `HH:mm:ss`, and responses return seconds. Clear a task's date and any existing time in the same PATCH. The calendar exposes `all_day` to distinguish null time from explicit midnight. Task lists have no query filters.
 
 Comment writes require a nonblank plain-text `body` with the same byte limit and preserve authored spacing. Comment responses expose the original author's ID and name. Checklist items use a trimmed 1–255 character name and a JSON boolean `completed`, default false. Their position is managed by the server, and completion has no effect on the task status.
 
 Write bodies that describe resources or operation parameters use JSON objects. Accepted fields are allowlisted. Technical fields such as task parent, stored position and comment author are ignored. Task create and PATCH reject `assignees`, `user_ids`, `start_date` and `end_date`. Calendar requests use the authenticated actor and reject owner/user override fields. Task responses include a localized status, minimal assigned users and UTC ISO 8601 timestamps. Trash includes `deleted_at`. The database's internal position and case cascade marker stay private. Render authored fields as text.
 
-## Phase H catalogs and personal Kanban
+## Catalogs, templates and personal Kanban
 
 `GET /expedient-types/{type}` uses the existing type projection and view grant. The manage grant permits creation with a boundary-trimmed `name` and a two-digit ASCII string `code`. PATCH accepts only `name`. A duplicate code returns `type_code_conflict`. Deleting a type referenced by a case (including trash) or template returns `type_referenced`. Successful deletion returns `type_deleted`.
 
@@ -200,19 +163,19 @@ Write bodies that describe resources or operation parameters use JSON objects. A
 
 `/expedient-types/{type}/task-templates` and its nested `/{template}/checklist` support list, detail, creation, PATCH, removal and `PUT /order` within their respective scopes. Both require type view plus template view for reads or template management for writes. Templates take `name` and optional plain-text `description` up to 65,535 UTF-8 bytes. Items take `name`. Order payloads contain the complete `template_ids` or `item_ids` in the selected scope. Responses expose IDs, names, positions and UTC timestamps, plus the parent ID and template description where applicable. Deleting a template removes its checklist blueprint only.
 
-Case POST adds optional strict boolean `copy_template` (default false). With true, require an explicit existing `template_status_id`, including when the selected type has no templates. Omit that field otherwise. PATCH accepts neither copy field. Copying requires case creation, case view, task creation, type view and task-template view. If the templates contain checklist items, the existing checklist policy also requires task view and checklist management. The original case resource is returned with 201.
+Case POST adds optional strict boolean `copy_template` (default false). With true, require an explicit existing `template_status_id`, including when the selected type has no templates. Omit that field otherwise. PATCH accepts neither copy field. Copying requires case creation, case view, task creation, type view and task-template view. If the templates contain checklist items, the existing checklist policy also requires task view and checklist management. The case resource and independent storage outcome are returned with 201.
 
-`GET /tags` and `GET /tags/{tag}` require tag view. Tag create, PATCH and removal use tag manage; the fields are a Unicode-boundary-trimmed `name` and `color` in six-digit RGB hex with a leading `#`, preserving hex letter case. MySQL compares names without case or accents. Tag deletion cascades its active and trashed case links. `GET /expedients/{expedient}/tags` requires case and tag view and returns tag resources. PUT requires case view and tag association and returns `data.tag_ids` in ascending ID order. A complete empty list clears links. Unknown IDs fail validation and leave the old membership intact. Standard F case payloads retain their existing fields. Tag filtering of the general case list is deferred to API consolidation in K.
+`GET /tags` and `GET /tags/{tag}` require tag view. Tag create, PATCH and removal use tag manage; the fields are a Unicode-boundary-trimmed `name` and `color` in six-digit RGB hex with a leading `#`, preserving hex letter case. MySQL compares names without case or accents. Tag deletion cascades its active and trashed case links. `GET /expedients/{expedient}/tags` requires case and tag view and returns tag resources. PUT requires case view and tag association and returns `data.tag_ids` in ascending ID order. A complete empty list clears links. Unknown IDs fail validation and leave the old membership intact. Standard F case payloads retain their existing fields. Case list tag filtering and opt-in tag fields are described under [table queries](#table-queries).
 
 `GET /expedients/board` requires case view and personal Kanban management. The complete response contains shared statuses with `id`, localized `name`, catalog `position` and `expedients`, each with `id`, `code`, `name` and the actor's `hidden` flag. The entries include hidden active cases. Valid actor ranks sort first by rank, then by base position and ID. Entries with absent or stale ranks follow by base position and ID. Status columns sort by catalog position and ID. Reads leave preferences unchanged.
 
-`GET|PATCH /expedients/{expedient}/preferences` returns `expedient_id`, the actor's valid `position` or null, and `hidden`. PATCH takes only an explicit boolean `hidden`. `POST /expedients/{expedient}/move` takes a strict integer `status_id` and optional positive integer `position`. The requested index includes hidden entries and is applied after removing the moving case. Omission appends. Same-column moves update personal ranks. Cross-column moves also require case update and use the Phase F global status writer. The response contains the preference projection and `status_id`. The client must convert a visible-only drag position to the full column index.
+`GET|PATCH /expedients/{expedient}/preferences` returns `expedient_id`, the actor's valid `position` or null, and `hidden`. PATCH takes only an explicit boolean `hidden`. `POST /expedients/{expedient}/move` takes a strict integer `status_id` and optional positive integer `position`. The requested index includes hidden entries and is applied after removing the moving case. Omission appends. Same-column moves update personal ranks. Cross-column moves also require case update and use the global case status writer. The response contains the preference projection and `status_id`. The client must convert a visible-only drag position to the full column index.
 
-### G09 combined task and catalog behavior
+### Shared case and task behavior
 
-Tasks copied at case creation are immediately available through the Phase G task and checklist routes. Later template changes affect future copies. Global case moves retain each task's status and order. Personal board visibility applies to the case board, while ordinary task listing and the assigned calendar retain their own access rules.
+Tasks copied at case creation are immediately available through the task and checklist routes. Later template changes affect future copies. Global case moves retain each task's status and order. Personal board visibility applies to the case board, while ordinary task listing and the assigned calendar retain their own access rules.
 
-## Phase I case storage and uploads
+## Case storage and uploads
 
 Case creation returns 201 after the database commit, with the existing data and an additive storage object containing status, code, message and nullable incident_id. A failed storage status retains the case and its number. If the client loses the response, use the case lookup to locate the case and then retry provisioning against that case ID.
 
@@ -222,14 +185,98 @@ POST /api/v1/expedients/{id}/uploads accepts one multipart file field and the sa
 
 A duplicate name, including a Unicode case-folded equivalent, returns 409 upload_name_conflict. A lost response or interrupted upload can leave a file with that name. The API cannot confirm a second request as the same upload. Use a new name or have an operator inspect and resolve the existing content. The storage API reports outcomes without exposing filenames or server paths.
 
-### Phase I incident reads
+### Operational incidents
 
 GET /api/v1/incidents and GET /api/v1/incidents/{id} require incidents.view. The list is unpaginated and ordered newest first, then by descending ID. Optional equality filters are case_code, operation and type. The response contains the incident ID, safe operation and type, a localized message, UTC creation time, case code snapshot and nullable case and actor IDs. Legacy values outside the known reason and operation sets receive generic labels and messages. Cases and actors may be removed while historical incidents remain visible.
 
-## Phase J audit history
+## Audit history
 
-Active administrators with the persisted reserved-role `audit.view` grant can read `GET /api/v1/audit` or `GET /api/v1/audit/{activity}`. Both accept a database-backed SPA session or a bearer token. JSON uses the `data` envelope and `Cache-Control: no-store`. Detail IDs are numeric and authorization precedes lookup. An anonymous client gets 401, an unauthorized identity gets 403, and an authorized lookup of a missing or unsupported historical entry gets 404. Audit history is read-only.
+Active administrators with the persisted reserved-role `audit.view` grant can read `GET /api/v1/audit` or `GET /api/v1/audit/{activity}`. Both accept a database-backed SPA session or a bearer token. JSON uses the `data` envelope and `Cache-Control: no-store`. Detail IDs use canonical positive decimal notation and authorization precedes lookup. An anonymous client gets 401, an unauthorized identity gets 403, and an authorized lookup of a missing or unsupported historical entry gets 404. Audit history is read-only.
 
-The list is newest-first by UTC instant and ID. It accepts `from` and `to` as inclusive UTC calendar dates in `YYYY-MM-DD` format. The end defaults to today and the start defaults to six days before the end. The interval may span up to 31 dates. Other optional filters are `event`, `category`, `actor_id`, `subject_kind` with `subject_id`, and a nine-digit `case_code`. The list returns 422 for an unsupported filter, an invalid range or more than 1,000 matched records. Unsupported historical rows are omitted. The list is unpaginated.
+The list is newest-first by UTC instant and ID. It accepts `from` and `to` as inclusive UTC calendar dates in `YYYY-MM-DD` format. The end defaults to today and the start defaults to six days before the end. The interval may span up to 31 dates. Other optional filters are `event`, `category`, `actor_id`, `subject_kind` with `subject_id`, and a nine-digit `case_code`. The list returns 422 `invalid_filters` for unsupported or invalid filters, `invalid_range` for an invalid range, or `narrow_filters` over 1,000 matched records. Unsupported historical rows are omitted. The list is unpaginated.
 
 An entry includes its ID, stable event and category, UTC creation time, actor kind, ID and origin, subject kind and ID, optional case ID and code, normalized changes, safe metadata and operation UUID. Changes contain either `before` and `after` values or a `changed: true` marker. Use the stable event code for machine interpretation. Audit errors follow the signed-in user's ES/CA/EN locale. The Phase J OpenAPI fixture enumerates event and subject codes. The incident response contract gains `storage_audit_unrecorded` for a confirmed storage operation whose audit entry failed to persist.
+
+## Table queries
+
+Both case lists accept `tag_ids[]=12&tag_ids[]=34`. Send 1–100 distinct positive canonical integer IDs in repeated bracket notation. Results contain every selected tag, and a syntactically valid unknown tag ID yields an empty list. Tag criteria combine with case status, type, requesting client, represented client and literal search using AND. Only case callers with `tags.view` can use this filter.
+
+Both case lists and both case detail reads accept the exact value `include=tags` with the same extra grant. Each case then contains a `tags` array of `id`, `name` and `color`, ordered by name and ascending ID. No membership returns an empty array. Omitting the option preserves the original case fields. Trash reads also require restore or restricted force-delete permission. Only dedicated tag routes change links.
+
+| List | `q` fields | `sort` values | Default |
+| --- | --- | --- | --- |
+| Clients, tags | Name | `name`, `id` | `name asc` |
+| Roles | Name | `name`, `id` | `id asc` |
+| Managed users | Name, email | `name`, `email`, `id` | `id asc` |
+| Case types | Name, code | `name`, `code`, `id` | `code asc` |
+
+Use `direction=asc|desc`. Ascending ID resolves ties in non-ID sorts. Managed users may specify `active=1` or `active=0`. Search matches a literal substring up to 255 characters under MySQL's collation. The characters `%`, `_` and `!` stay literal. Case and type code comparisons use ASCII terms. Unknown query keys in these tables are ignored. Audit rejects unknown keys. Statuses, tasks, checklists, templates and the board keep their domain order.
+
+## Consumer examples
+
+For the browser, load the native CSRF cookie, send its decoded value in the header and keep using the first-party session. Use `/api/v1/me` for effective permission keys and locale. Controls can use those keys for display, while the server enforces access on each request.
+
+```javascript
+await fetch('/sanctum/csrf-cookie', { credentials: 'same-origin' })
+const encoded = document.cookie.split('; ').find(cookie => cookie.startsWith('XSRF-TOKEN='))?.slice(11)
+const login = await fetch('/api/v1/auth/login', {
+  method: 'POST',
+  credentials: 'same-origin',
+  headers: {
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+    'X-XSRF-TOKEN': decodeURIComponent(encoded ?? ''),
+  },
+  body: JSON.stringify({ email: 'sample@example.test', password: 'example input' }),
+})
+```
+
+A mobile client sends its issued token in the Authorization header and keeps it in the platform credential store. Use synthetic hosts and an environment variable when exercising the contract.
+
+```bash
+curl 'https://expedflow.example/api/v1/me' -H "Authorization: Bearer ${EXPEDFLOW_TOKEN}"
+curl -g 'https://expedflow.example/api/v1/expedients?status_id=2&tag_ids[]=12&tag_ids[]=34&include=tags' \
+  -H "Authorization: Bearer ${EXPEDFLOW_TOKEN}"
+```
+
+Read `GET /api/v1/expedients/board` for ordered status columns. Use `PATCH /api/v1/expedients/42/preferences` with `{"hidden":false}` to show a case again. For a timed task use `PATCH /api/v1/tasks/81` with `{"scheduled_date":"2028-02-29","scheduled_time":"00:00"}`. Its time is returned as `00:00:00`. Use a null time for an all-day task.
+
+If `POST /api/v1/expedients` returns 201 with a failed storage outcome, retain the returned `data.id` and `data.code`. The separate `storage` object can look like this.
+
+```json
+{
+  "status": "failed",
+  "code": "storage_template_missing",
+  "message": "The storage template is missing.",
+  "incident_id": 19
+}
+```
+
+For a case with ID 42, issue `POST /api/v1/expedients/42/storage/retry` with no body. After storage is ready, upload one file part.
+
+```bash
+curl 'https://expedflow.example/api/v1/expedients/42/uploads' \
+  -H "Authorization: Bearer ${EXPEDFLOW_TOKEN}" \
+  -F 'file=@sample.pdf;type=application/pdf'
+```
+
+Audit readers can use `GET /api/v1/audit?from=2028-02-01&to=2028-02-29&case_code=202800105`. Handle errors by stable code. For example, `{"message":"Check the highlighted fields.","code":"validation_failed","errors":{"name":["The name field is required."]}}` represents validation. Use server text for localized messages and treat authored values as text. Use the case and upload acknowledgments to report storage state. The API exposes no file browsing, inventory, download or deletion.
+
+## Domain error codes
+
+| Surface | Status | Codes |
+| --- | --- | --- |
+| Accounts and roles | 409 | `email_conflict`, `self_disable`, `self_demotion`, `last_active_admin`, `role_name_conflict`, `system_role`, `role_assigned` |
+| Password recovery | 422 | `invalid_reset_token` |
+| Cases and clients | 409 | `annual_sequence_exhausted`, `annual_sequence_inconsistent`, `case_order_exhausted`, `client_name_conflict`, `client_referenced` |
+| Catalogs and board | 409 | `type_code_conflict`, `type_referenced`, `status_referenced`, `tag_name_conflict`, `order_membership_conflict`, `board_membership_conflict` |
+| Tasks and checklist | 409 | `task_status_changed`, `task_order_exhausted`, `task_checklist_membership_changed` |
+| Storage | 409 | `storage_unsafe`, `storage_template_missing`, `storage_conflict`, `storage_directory_limit`, `storage_copy_limit`, `storage_busy`, `storage_not_ready`, `upload_name_conflict`, `storage_admission_changed` |
+| Storage | 503 | `storage_unavailable`, `storage_configuration_invalid`, `storage_transfer_failed` |
+| Audit | 404, 422 | `entry_missing`, `invalid_filters`, `invalid_range`, `narrow_filters` |
+
+In a case creation response, the independent storage code can report a storage failure with HTTP 201. In retry or upload responses, the HTTP status describes that operation. An incident with `storage_audit_unrecorded` means a confirmed storage operation lacked its post-I/O audit insert. The confirmed operation remains successful.
+
+## Compatibility and validation
+
+Additive v1 fields and options require matching schemas and contract tests. Breaking changes require owner review and an explicit versioning strategy. Validate the canonical document, route parity and real API exchanges with `composer test:contract` after checking the dedicated MySQL connection. The older [B](../tests/Fixtures/phase-b-openapi.json), [D](../tests/Fixtures/phase-d-openapi.json), [E](../tests/Fixtures/phase-e-openapi.json), [F](../tests/Fixtures/phase-f-openapi.json), [G](../tests/Fixtures/phase-g-openapi.json), [H](../tests/Fixtures/phase-h-openapi.json), [I](../tests/Fixtures/phase-i-openapi.json) and [J](../tests/Fixtures/phase-j-openapi.json) fixtures remain regression evidence.

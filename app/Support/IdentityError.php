@@ -46,7 +46,7 @@ final class IdentityError extends HttpException
 
         $locale = $request->attributes->get('identity.locale');
         $group = $exception instanceof self ? $exception->translationGroup : 'identity';
-        $body = ['message' => __($group.'.'.$code, locale: is_string($locale) ? $locale : null), 'code' => $code];
+        $body = ['message' => __($group.'.'.$code, locale: is_string($locale) ? $locale : IdentityInput::preferredLocale($request)), 'code' => $code];
         if ($exception instanceof ValidationException) {
             $body['errors'] = $exception->errors();
         }

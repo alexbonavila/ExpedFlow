@@ -305,3 +305,7 @@ The combined candidate changes the pinned mutation adapter inputs through the co
 Phase J preserves the pinned workflow, execution fingerprint inputs, adapter, provenance verification, 4/8 worker maxima and quality gates. The accepted I13 history is `mutation-history-v2` artifact `15269529171` from run `46157175176`, whose PR head is represented by the accepted main merge tree. Audit crosses shared support services, authorization policy, migrations and the console schedule. Under the existing planner these shared inputs conservatively require fresh execution even if the I13 history is eligible at the hosted runtime. The planner and reconciled result for the exact PR run provide the observed reuse counts.
 
 The automatically triggered PR runs real CIFS and incremental mutation. The I13 performance and passive dynamic-security jobs were skipped on automatic PR CI. Combined manual incremental validation can run after successful history is available for the exact Phase J candidate. Record that run separately.
+
+## Phase K API contract acceptance
+
+The existing `api-contract` job runs the canonical OpenAPI and real HTTP checks through the contract suite. The automatic PR workflow continues to use incremental mutation planning, separate native CIFS and the required `quality-gate`. Candidate-specific combined performance and passive ZAP remain closeout evidence. Use a combined manual incremental run after compatible successful PR history exists, if the exact candidate still needs those checks.

@@ -125,3 +125,7 @@ Review route and documentation overlap during combined integration. Run the comb
 ## Phase J audit and traceability
 
 Phase J starts from protected main `265da153ef545ae0407c6cc8cdb484e3ba692fa2` on `feat/audit-j`. Its eight checkpoints cover the recorder, identity, case lifecycle, task lifecycle, catalogs, storage, retention and read-only API. The final PR requires automatic incremental mutation, real CIFS and the required quality gate on the exact candidate. Combined performance, passive ZAP, the published-release event check, the separate CodeQL alert inventory and the final installation cron remain follow-up evidence. Owner acceptance precedes protected integration.
+
+## Phase K API consolidation
+
+Phase K uses `feat/api-k` from protected main `8226928aef720d17be869f7f51712a3a80e25ae0`. The API v1 candidate covers 107 explicit operations and preserves the existing access, database and storage model. The backend contract, local evidence and hosted acceptance are recorded with the Phase K candidate. Functional frontend work follows owner acceptance. [API consumer guide](API.md) · [Contract coverage](API_V1_COVERAGE.md)

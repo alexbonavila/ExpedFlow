@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Closure;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -15,6 +16,14 @@ final class IdentityInput
     public static function locales(): array
     {
         return ['es', 'ca', 'en'];
+    }
+
+    public static function preferredLocale(Request $request): string
+    {
+        $current = app()->getLocale();
+        $fallback = in_array($current, self::locales(), true) ? $current : 'en';
+
+        return $request->getPreferredLanguage([$fallback, ...self::locales()]) ?? $fallback;
     }
 
     /** @return list<string> */

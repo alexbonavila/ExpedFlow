@@ -13,6 +13,7 @@ use App\Support\Audit\AuditSubject;
 use App\Support\AuthorizationInput;
 use App\Support\BusinessWrite;
 use App\Support\IdentityError;
+use App\Support\ListQuery;
 use App\Support\PermissionKey;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -27,9 +28,9 @@ final class ClientController extends Controller
 {
     public function __construct(private readonly BusinessWrite $write, private readonly AuditRecorder $audit) {}
 
-    public function index(): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection
     {
-        return ClientResource::collection(Client::query()->orderBy('name')->orderBy('id')->get());
+        return ClientResource::collection(ListQuery::catalog(Client::query(), $request, ['name', 'id'])->get());
     }
 
     public function show(string $client): ClientResource

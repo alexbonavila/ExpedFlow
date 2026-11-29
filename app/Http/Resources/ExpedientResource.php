@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Expedient;
+use App\Models\Tag;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use RuntimeException;
@@ -37,6 +38,9 @@ final class ExpedientResource extends JsonResource
             'column_version' => $this->column_version,
             'created_at' => $this->created_at?->toISOString(),
             'updated_at' => $this->updated_at?->toISOString(),
+            'tags' => $this->whenLoaded('tags', fn () => $this->tags->map(
+                fn (Tag $tag): array => ['id' => $tag->id, 'name' => $tag->name, 'color' => $tag->color],
+            )->values()),
             'deleted_at' => $this->whenNotNull($this->deleted_at?->toISOString()),
         ];
     }

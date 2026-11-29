@@ -10,8 +10,10 @@ use App\Support\Audit\AuditContext;
 use App\Support\Audit\AuditEvent;
 use App\Support\Audit\AuditRecorder;
 use App\Support\Audit\AuditSubject;
+use App\Support\AuthorizationInput;
 use App\Support\IdentityError;
 use App\Support\IdentityInput;
+use App\Support\ListQuery;
 use App\Support\PermissionKey;
 use App\Support\RevokeCredentials;
 use App\Support\RoleAssignments;
@@ -28,14 +30,14 @@ final class UserManagementController extends Controller
 {
     public function __construct(private readonly AdministrativeWrite $write, private readonly AuditRecorder $audit) {}
 
-    public function index(): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection
     {
-        return UserResource::collection(User::query()->orderBy('id')->get());
+        return UserResource::collection(ListQuery::catalog(User::query(), $request, ['id', 'name', 'email'], ['name', 'email'], filterActive: true)->get());
     }
 
-    public function show(User $user): UserResource
+    public function show(string $user): UserResource
     {
-        return new UserResource($user);
+        return new UserResource($this->managedUser($user));
     }
 
     public function store(Request $request, RoleAssignments $assignments): JsonResponse
@@ -62,8 +64,9 @@ final class UserManagementController extends Controller
         return (new UserResource($user))->response()->setStatusCode(201);
     }
 
-    public function update(Request $request, User $user): UserResource
+    public function update(Request $request, string $user): UserResource
     {
+        $user = $this->managedUser($user);
         $input = IdentityInput::validate($request->all(), [
             'name' => ['sometimes', ...IdentityInput::nameRules()],
             'email' => ['sometimes', ...IdentityInput::emailRules()],
@@ -88,8 +91,9 @@ final class UserManagementController extends Controller
         return new UserResource($account);
     }
 
-    public function password(Request $request, User $user, RevokeCredentials $credentials): JsonResponse
+    public function password(Request $request, string $user, RevokeCredentials $credentials): JsonResponse
     {
+        $user = $this->managedUser($user);
         $input = IdentityInput::validate($request->all(), [
             'password' => [...IdentityInput::newPassword(), 'confirmed'],
         ]);
@@ -103,20 +107,25 @@ final class UserManagementController extends Controller
         return response()->json(['message' => __('identity.password_replaced'), 'code' => 'password_replaced']);
     }
 
-    public function disable(Request $request, User $user, AccountLifecycle $lifecycle): UserResource
+    public function disable(Request $request, string $user, AccountLifecycle $lifecycle): UserResource
     {
         /** @var User $actor */
         $actor = $request->user();
 
-        return new UserResource($lifecycle->disable($actor, $user));
+        return new UserResource($lifecycle->disable($actor, $this->managedUser($user)));
     }
 
-    public function enable(Request $request, User $user, AccountLifecycle $lifecycle): UserResource
+    public function enable(Request $request, string $user, AccountLifecycle $lifecycle): UserResource
     {
         /** @var User $actor */
         $actor = $request->user();
 
-        return new UserResource($lifecycle->enable($actor, $user));
+        return new UserResource($lifecycle->enable($actor, $this->managedUser($user)));
+    }
+
+    private function managedUser(string $id): User
+    {
+        return User::query()->findOrFail(AuthorizationInput::identifier($id));
     }
 
     /** @param array<string, mixed> $attributes */

@@ -30,7 +30,7 @@ npm test
 
 The [test guide](docs/TESTING.md) also covers coverage, mutation, three-engine Playwright testing, accessibility, performance and the disposable CIFS mount. The [CI guide](docs/CI.md) describes job frequency, gate behavior and the branch rules. The [security guide](docs/SECURITY.md) describes the audits and passive ZAP baseline.
 
-The [security guide](docs/SECURITY.md#initialize-the-first-administrator) covers administrator initialization and the SMTP recovery worker. The [identity contract](docs/API.md#phase-d-identity-contract) describes session and bearer integration.
+The security guide covers administrator initialization and the SMTP recovery worker. The identity contract describes session and bearer integration. [Security guide](docs/SECURITY.md#initialize-the-first-administrator) · [Identity contract](docs/API.md#identity-and-accounts)
 
 ## Project documentation
 

@@ -18,8 +18,7 @@ final class IdentityResponse
         }
 
         $previous = app()->getLocale();
-        $fallback = in_array($previous, IdentityInput::locales(), true) ? $previous : 'en';
-        $locale = $request->getPreferredLanguage([$fallback, ...IdentityInput::locales()]) ?? $fallback;
+        $locale = IdentityInput::preferredLocale($request);
         $request->attributes->set('identity.locale', $locale);
         app()->setLocale($locale);
 

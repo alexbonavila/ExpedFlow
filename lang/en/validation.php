@@ -22,6 +22,13 @@ return [
         'string' => 'The :attribute must not exceed :max characters.',
     ],
     'attributes' => [
+        'q' => 'search',
+        'sort' => 'sort field',
+        'direction' => 'sort direction',
+        'active' => 'active status',
+        'include' => 'included fields',
+        'tag_ids' => 'tag IDs',
+        'tag_ids.*' => 'tag ID',
         'expedient_type_id' => 'case type',
         'status_id' => 'status',
         'requester_client_id' => 'requesting client',

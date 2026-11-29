@@ -46,28 +46,47 @@ test('Phase H authenticated catalog, template, case and board payloads satisfy t
     $type = $run('POST', '/expedient-types', '/expedient-types', ['name' => 'Contract type', 'code' => '01'])
         ->assertCreated()->json('data.id');
     $run('GET', "/expedient-types/$type", '/expedient-types/{type}')->assertOk();
+    $run('PATCH', "/expedient-types/$type", '/expedient-types/{type}', ['name' => 'Renamed type'])->assertOk()
+        ->assertJsonPath('data.code', '01');
+    $unusedType = $run('POST', '/expedient-types', '/expedient-types', ['name' => 'Unused type', 'code' => '02'])
+        ->assertCreated()->json('data.id');
+    $run('DELETE', "/expedient-types/$unusedType", '/expedient-types/{type}')->assertOk();
     $run('GET', '/expedient-types', '/expedient-types')->assertOk();
     $status = $run('POST', '/statuses', '/statuses', ['name' => 'Contract status'])->assertCreated()->json('data.id');
+    $unusedStatus = $run('POST', '/statuses', '/statuses', ['name' => 'Unused status'])->assertCreated()->json('data.id');
+    $run('GET', "/statuses/$unusedStatus", '/statuses/{status}')->assertOk();
+    $run('DELETE', "/statuses/$unusedStatus", '/statuses/{status}')->assertOk();
     $run('PUT', '/statuses/order', '/statuses/order', ['status_ids' => [$status]])->assertOk();
     $run('PATCH', "/statuses/$status", '/statuses/{status}', ['name' => 'Renamed'])->assertOk();
     $templates = "/expedient-types/$type/task-templates";
     $templateRoute = '/expedient-types/{type}/task-templates';
     $template = $run('POST', $templates, $templateRoute, ['name' => 'Contract blueprint'])->assertCreated()->json('data.id');
+    $run('GET', $templates, $templateRoute)->assertOk()->assertJsonCount(1, 'data');
+    $run('GET', "$templates/$template", "$templateRoute/{template}")->assertOk();
+    $run('PATCH', "$templates/$template", "$templateRoute/{template}", ['description' => 'Updated blueprint'])->assertOk();
     $run('PUT', "$templates/order", "$templateRoute/order", ['template_ids' => [$template]])->assertOk();
     $items = "$templates/$template/checklist";
     $itemRoute = $templateRoute.'/{template}/checklist';
     $item = $run('POST', $items, $itemRoute, ['name' => 'Contract item'])->assertCreated()->json('data.id');
+    $run('GET', $items, $itemRoute)->assertOk()->assertJsonCount(1, 'data');
     $run('GET', "$items/$item", "$itemRoute/{item}")->assertOk();
+    $run('PATCH', "$items/$item", "$itemRoute/{item}", ['name' => 'Updated item'])->assertOk();
     $run('PUT', "$items/order", "$itemRoute/order", ['item_ids' => [$item]])->assertOk();
     $tag = $run('POST', '/tags', '/tags', ['name' => 'Contract tag', 'color' => '#DE0123'])->assertCreated()->json('data.id');
+    $otherTag = $run('POST', '/tags', '/tags', ['name' => 'Second contract tag', 'color' => '#889900'])->assertCreated()->json('data.id');
+    $run('GET', "/tags/$tag", '/tags/{tag}')->assertOk();
+    $run('PATCH', "/tags/$tag", '/tags/{tag}', ['color' => '#876543'])->assertOk();
     $run('GET', '/tags', '/tags')->assertOk();
     $id = $run('POST', '/expedients', '/expedients', $this->caseInput([
         'status_id' => $status, 'expedient_type_id' => $type, 'copy_template' => true, 'template_status_id' => $status,
     ]))->assertCreated()->json('data.id');
     $case = "/expedients/$id";
     $caseRoute = '/expedients/{expedient}';
-    $run('PUT', "$case/tags", "$caseRoute/tags", ['tag_ids' => [$tag]])->assertOk();
+    $run('PUT', "$case/tags", "$caseRoute/tags", ['tag_ids' => [$tag, $otherTag]])->assertOk();
     $run('GET', "$case/tags", "$caseRoute/tags")->assertOk();
+    $this->api('GET', "/api/v1/expedients?tag_ids[]=$tag&tag_ids[]=$otherTag&include=tags", headers: $headers)
+        ->assertOk()->assertJsonPath('data.0.tags.0.color', '#876543');
+    $this->api('GET', "/api/v1$case?include=tags", headers: $headers)->assertOk()->assertJsonPath('data.tags.0.id', $tag);
     $run('GET', "$case/preferences", "$caseRoute/preferences")->assertOk()->assertJsonPath('data.position', null);
     $run('PATCH', "$case/preferences", "$caseRoute/preferences", ['hidden' => true])->assertOk();
     $run('POST', "$case/move", "$caseRoute/move", ['status_id' => $status, 'position' => 1])->assertOk();
@@ -75,7 +94,12 @@ test('Phase H authenticated catalog, template, case and board payloads satisfy t
     $run('DELETE', "$items/$item", "$itemRoute/{item}")->assertOk();
     $run('DELETE', "$templates/$template", "$templateRoute/{template}")->assertOk();
     $run('DELETE', "/tags/$tag", '/tags/{tag}')->assertOk();
+    $run('DELETE', "/tags/$otherTag", '/tags/{tag}')->assertOk();
     $run('DELETE', "/expedient-types/$type", '/expedient-types/{type}')->assertConflict();
+    $run('DELETE', "/statuses/$status", '/statuses/{status}')->assertConflict();
+    $this->api('DELETE', "/api/v1$case", headers: $headers)->assertOk();
+    $this->api('GET', "/api/v1/expedients/trash/$id?include=tags", headers: $headers)
+        ->assertOk()->assertJsonPath('data.tags', []);
 
     $validate('PATCH', "$caseRoute/preferences",
         $this->api('PATCH', "/api/v1$case/preferences", ['hidden' => 1], $headers)->assertUnprocessable());
