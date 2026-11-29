@@ -321,3 +321,24 @@ The Phase L pull request automatically runs the existing core jobs and increment
 The first automatic run on `478d0f52815669d7334faa42b94ac8d0d7314a2c` found two regressions. The build-free `backend-tests` job returned HTTP 500 from the `/` CSP test because the SPA Vite manifest was absent. The `accessibility` job reported insufficient contrast on the expanded mobile menu button in Chromium, Firefox and WebKit. The backend failure skipped the mutation plan and shards. Mutation aggregation and `quality-gate` rejected the candidate. All 24 E2E checks passed across the three browser engines. [Initial Phase L workflow](https://github.com/alexbonavila/ExpedFlow/actions/runs/46303704873)
 
 The L09 push to PR #19 starts a fresh automatic incremental workflow. The CSP test now provides its own manifest, so the backend and mutation workers can exercise the real renderer without a frontend build. The mobile menu button uses stable high-contrast colors and the browser suite covers its visual states. [PR #19](https://github.com/alexbonavila/ExpedFlow/pull/19)
+
+## Phase L.1 input audit
+
+The owner merged PR #19 at `10b66449170dd7db1300ab5788221252b33d5028`, tree `0b3bd4a7d40969206829e4f51e29d2ea4c480c90`. Its parents are the protected K baseline and the verified L09 head. All 12 core jobs and `quality-gate` passed on the protected-main push. [Accepted PR](https://github.com/alexbonavila/ExpedFlow/pull/19) · [Main core CI](https://github.com/alexbonavila/ExpedFlow/actions/runs/46317713721)
+
+L09 took 89m 10s. Its planner assigned 4,837 fresh mutations across 137 files and reused zero. Eight workers produced 4,233 detections and an 87.51% aggregate. The successful L09 run published `mutation-history-v2` artifact `15332415301`. The accepted K incremental dispatch took 9m 32s with 4,830 reused and zero fresh. L changed routes, Blade, PHP tests and browser fixtures alongside browser source and tooling. The planner conservatively invalidated the mixed change. A standalone browser change was also treated as unattributed by the existing path policy. [L09 CI](https://github.com/alexbonavila/ExpedFlow/actions/runs/46308221309) · [K incremental CI](https://github.com/alexbonavila/ExpedFlow/actions/runs/46272605066)
+
+| Checks | Effective inputs and evidence |
+| --- | --- |
+| Backend quality | PHP and Composer from the pinned action, lockfile, Pint and Larastan configuration, PHP paths and Python tooling tests. Job success covers Composer validation, lint, analysis and tooling tests. |
+| Backend tests and declaration coverage | Restricted MySQL, pinned image, PHP/Xdebug, lockfile, PHPUnit configuration, routes, views, PHP tests, migrations, locale files and fixtures. Produces JUnit, Clover, type metrics and, for mutation events, a per-test coverage and route snapshot. |
+| Database and API contract | Gate on nonempty passing integration and contract suites in that same JUnit report. Contract tests read canonical OpenAPI and historical JSON fixtures. |
+| Frontend quality, Vitest and build | Pinned Node and lockfile, Vue, test sources, build and lint configuration. The build publishes compiled assets for same-run consumers. |
+| Browser E2E and accessibility | Compiled assets, Chromium/Firefox/WebKit, PHP and MySQL, routes, views, guarded browser fixtures, Playwright and axe. Always current. |
+| Security and CodeQL | Composer/npm advisory streams, Gitleaks history and CodeQL runtime. Always current. |
+| Real CIFS | Host kernel mount behavior, pinned MySQL, synthetic Samba, adapter and fixtures. Fresh evidence required. |
+| Mutation | Exact candidate inventory for `app,routes,bootstrap/app.php`, Pest engine, source fingerprints, PHP/Xdebug/PDO/MySQL, coverage and route evidence, accepted tree ancestry and attempt-specific reports. |
+| k6 and ZAP | Compiled assets and live test server on scheduled, release and manual runs. |
+| Quality gate | Exact required job set and event-defined skip/mutation semantics. |
+
+PHPUnit discovers PHP tests under the explicit suites in `phpunit.xml`. The architecture suites inspect PHP types. The SPA nonce test renders from a private synthetic Vite manifest, and the PHP test jobs do not build or read browser modules. Vue, TypeScript and CSS in the audited SPA and test paths are candidates for independent treatment. Browser fixture PHP, Vite and package configuration, Blade, routes, OpenAPI, and verification recipes can affect backend evidence and require explicit scrutiny.
