@@ -129,3 +129,7 @@ Phase J starts from protected main `265da153ef545ae0407c6cc8cdb484e3ba692fa2` on
 ## Phase K API consolidation
 
 Phase K uses `feat/api-k` from protected main `8226928aef720d17be869f7f51712a3a80e25ae0`. The API v1 candidate covers 107 explicit operations and preserves the existing access, database and storage model. The backend contract, local evidence and hosted acceptance are recorded with the Phase K candidate. Functional frontend work follows owner acceptance. [API consumer guide](API.md) · [Contract coverage](API_V1_COVERAGE.md)
+
+## Phase L frontend foundation
+
+Phase L uses `feat/frontend-l` from protected main `45ec87c79db76df0c09729f77591a9d3c019d8d5`. The candidate covers L01–L08 with an accessible AdminLTE SPA shell, typed identity transport, real session authentication, password recovery, locale preferences, shared UI controls and browser verification. Owner acceptance follows review of the automatic workflow on the exact pull-request candidate. [Frontend architecture](ARCHITECTURE.md#phase-l-frontend-foundation) · [Testing](TESTING.md#phase-l-browser-verification)

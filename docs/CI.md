@@ -309,3 +309,15 @@ The automatically triggered PR runs real CIFS and incremental mutation. The I13 
 ## Phase K API contract acceptance
 
 The existing `api-contract` job runs the canonical OpenAPI and real HTTP checks through the contract suite. The automatic PR workflow continues to use incremental mutation planning, separate native CIFS and the required `quality-gate`. Candidate-specific combined performance and passive ZAP remain closeout evidence. Use a combined manual incremental run after compatible successful PR history exists, if the exact candidate still needs those checks.
+
+The protected K merge `45ec87c79db76df0c09729f77591a9d3c019d8d5` passed manual extended incremental validation on attempt 1 in 9m 32s, including k6, passive ZAP, real CIFS and `quality-gate`. The planner reported 4,830 mutations across 137 files, with zero fresh and 4,830 reused from the successful K pull-request run. The aggregate reconciled the complete inventory and the worker job skipped as designed. [K extended CI](https://github.com/alexbonavila/ExpedFlow/actions/runs/46272605066) · [K pull-request history](https://github.com/alexbonavila/ExpedFlow/actions/runs/46197953594)
+
+## Phase L validation and publication
+
+The Phase L pull request automatically runs the existing core jobs and incremental mutation gate against its exact candidate. The browser jobs use the existing Chromium, Firefox and WebKit matrix to run the Phase B harness and Phase L identity and accessibility specs. The isolated native CIFS stage, API contract checks and security gates stay required. The L workflow's reconciled mutation result and elapsed time are reviewed on the PR, with 15 minutes as the operational target. Preserve the open published-release verification, CodeQL alert inventory, Samba warning investigation, optional workflow filename transition and incident retention decision.
+
+### L09 hosted regressions
+
+The first automatic run on `478d0f52815669d7334faa42b94ac8d0d7314a2c` found two regressions. The build-free `backend-tests` job returned HTTP 500 from the `/` CSP test because the SPA Vite manifest was absent. The `accessibility` job reported insufficient contrast on the expanded mobile menu button in Chromium, Firefox and WebKit. The backend failure skipped the mutation plan and shards. Mutation aggregation and `quality-gate` rejected the candidate. All 24 E2E checks passed across the three browser engines. [Initial Phase L workflow](https://github.com/alexbonavila/ExpedFlow/actions/runs/46303704873)
+
+The L09 push to PR #19 starts a fresh automatic incremental workflow. The CSP test now provides its own manifest, so the backend and mutation workers can exercise the real renderer without a frontend build. The mobile menu button uses stable high-contrast colors and the browser suite covers its visual states. [PR #19](https://github.com/alexbonavila/ExpedFlow/pull/19)

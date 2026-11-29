@@ -25,3 +25,7 @@ Prefer official Laravel mechanisms, then popular maintained packages, then justi
 ## Test quality
 
 Write deterministic, independent tests with explicit data and assertions on observable outcomes, permissions and persistence. Avoid unnecessary tests of private details and keep the operation under test real. Use fakes at external boundaries and real integration tests when appropriate. Fix flaky tests and avoid indiscriminate retries. Add regression coverage for each relevant bug and positive, negative and boundary cases for each feature. See TESTING and CI.
+
+## Vue identity screens
+
+Use the shared SPA shell and auth page layout for application landmarks and headings. Keep each input's label and validation text associated through `FormField`. Use `SubmitButton` with the form's pending state and guard the submit handler against concurrent requests. Use `FeedbackPanel` for localized status and error text. Render account names and API-derived values with Vue text bindings.

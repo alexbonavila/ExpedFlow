@@ -329,6 +329,8 @@ Retention runs at 03:00 UTC. On February 29, the calendar cutoff is February 28 
 
 ## Phase K API v1 verification
 
+The extended incremental workflow for the protected K merge `45ec87c79db76df0c09729f77591a9d3c019d8d5` passed on attempt 1 in 9m 32s. It reconciled 4,830 mutations across 137 files using 4,830 results from run `46197953594`, with zero fresh work. The same workflow passed k6, passive ZAP and real CIFS. [Extended K evidence](https://github.com/alexbonavila/ExpedFlow/actions/runs/46272605066)
+
 Run `APP_ENV=testing php tests/Support/check-database.php` before `composer test:contract`. The contract suite validates the canonical OpenAPI 3.0.3 file offline with the existing League validator. It compares every explicit method and path with Laravel, checks security and permission metadata and validates requests and responses against the running HTTP kernel. The D–J fixtures remain compatibility evidence. The native CSRF endpoint is exercised through first-party sessions. [Coverage matrix and local read measurements](API_V1_COVERAGE.md)
 
 The ordinary suite uses controlled storage fixtures. The missing-mount smoke checks that the local directory stays empty. Native CIFS stages require the isolated hosted runner with sudo and the CIFS mount helper.
@@ -343,4 +345,33 @@ The final guarded local run passed 377 tests and 9,608 assertions. Line coverage
 | Architecture | 4 | 15 |
 | Contract | 22 | 5,572 |
 
-The coverage run used Xdebug and the workflow's 512 MiB PHP memory limit. PHPUnit recorded suppressed PHP warning events in five `SambaMountTest` cases. All five passed. Strict Composer validation, Pint, Larastan level 8, Actionlint, ShellCheck, the missing-mount smoke and 31 mutation-tooling tests passed. The local inventory includes 4,830 mutations across 137 files. The prior GitHub artifact download returned HTTP 403, leaving candidate reuse and execution counts to hosted validation.
+The coverage run used Xdebug and the workflow's 512 MiB PHP memory limit. PHPUnit recorded suppressed PHP warning events in five `SambaMountTest` cases. All five passed. Strict Composer validation, Pint, Larastan level 8, Actionlint, ShellCheck, the missing-mount smoke and 31 mutation-tooling tests passed. The local inventory includes 4,830 mutations across 137 files. The protected K merge reuse counts were confirmed from the extended workflow planner.
+
+## Phase L browser verification
+
+With the isolated MySQL service running, build the production bundle and run the browser suites.
+
+```sh
+APP_ENV=testing php tests/Support/check-database.php
+npm run build
+npm run test:e2e
+npm run test:a11y
+```
+
+Set `EXPEDFLOW_TEST_PORT` to a free loopback port when the default port 8001 is occupied. Playwright provisions uniquely named synthetic accounts through the guarded PHP fixture and removes their database sessions, recovery tokens and accounts after use. The browser runner uses MySQL sessions and a run-specific cache namespace. It raises the test-only shared IP allowance to avoid interference between projects and exercises the real per-account limit.
+
+The browser recovery check verifies the generic HTTP response, then uses a real broker token and the production notification builder for the reset fragment. The browser runner discards outbound email jobs. The existing PHP recovery tests exercise job dispatch and notification delivery with Laravel fakes. The identity specs omit trace and screenshot artifacts because forms hold synthetic passwords and reset tokens during the run. The baseline harness retains its existing diagnostics.
+
+The specs cover protected entry, reload, history, session revocation, actual 403, CSRF rejection and recovery, 422, 429, interrupted transport, absence of external asset requests and credential storage, ES/CA/EN behavior, real reset and axe checks. Unit tests cover server 500 handling and invalidated session responses with controlled inputs. The PHP routing tests preserve API, health, Sanctum, static-path and testing boundaries.
+
+The consolidated local run passed 52 Vitest tests and 384 Pest tests with 9,638 assertions, including 104 integration and 22 contract tests. It measured 97.24% line coverage (4,796 of 4,932) and 100% measurable PHP type coverage. Frontend lint, formatting, strict type checking and the Vite build passed. The existing optional Vite font fallback warning remains. Composer validation, Pint, Larastan, ShellCheck, Actionlint and all 31 mutation tooling tests passed. The guarded missing-mount smoke passed. Native CIFS mounts require the hosted runner.
+
+The consolidated browser run used `EXPEDFLOW_TEST_PORT=8017`. Chromium and WebKit passed all eight E2E and three axe checks per engine. Firefox crashed while creating pages in the local container, including for the existing Phase B harness. Its eight E2E and three axe checks require hosted Firefox evidence. The workflow keeps all three projects as required. The Composer audit and npm runtime audit reported no advisories. The full npm audit passed the high-severity gate and retained five existing moderate test-tooling advisories. The redacted Gitleaks history scan passed.
+
+### L09 nonce and navigation regressions
+
+With the existing build directory set aside, the original CSP test reproduced HTTP 500 and `ViteManifestNotFoundException`. The corrected test uses a temporary Laravel public directory with a small Vite manifest for a script and stylesheet. The real renderer supplies both tags, and the test checks each nonce against the response policy alongside the existing HTML, JSON and CSP assertions. The test restores the public path and deletes the fixture in `finally`. The ten security-header and SPA routing tests passed with no repository build manifest present.
+
+Sampling the original mobile toggle's computed colors at fixed points in the Bootstrap transition showed that the text and background converged during keyboard focus and expansion. The Playwright test now checks the collapsed, keyboard-focused, expanded, hovered and pressed states with the existing axe rules. It verifies the visible focus outline, the absence of transitions, Escape behavior, and responsive layout.
+
+L09 local verification passed ten Pest tests with 75 assertions, three shell component tests, and the production build. The focused Playwright runs passed four accessibility and ten E2E checks across Chromium and WebKit on loopback port 8017. Pint, ESLint, Prettier and strict Vue type checking passed. Firefox remains a hosted verification item for L09.

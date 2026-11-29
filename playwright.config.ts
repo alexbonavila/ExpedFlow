@@ -1,7 +1,9 @@
 import { defineConfig, devices } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 
-const baseURL = 'http://127.0.0.1:8001'
+const testPort = process.env.EXPEDFLOW_TEST_PORT ?? '8001'
+const baseURL = `http://127.0.0.1:${testPort}`
+const runId = randomBytes(12).toString('hex')
 const localChromium = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
 
 export default defineConfig({
@@ -34,7 +36,16 @@ export default defineConfig({
         url: `${baseURL}/up`,
         reuseExistingServer: false,
         timeout: 30_000,
-        env: { APP_KEY: `base64:${randomBytes(32).toString('base64')}` },
+        env: {
+            APP_KEY: `base64:${randomBytes(32).toString('base64')}`,
+            EXPEDFLOW_TEST_PORT: testPort,
+            SESSION_DRIVER: 'database',
+            CACHE_STORE: 'database',
+            CACHE_PREFIX: `phase-l-browser-${runId}:`,
+            AUTH_ATTEMPTS_PER_IP: '200',
+            QUEUE_CONNECTION: 'null',
+            MAIL_MAILER: 'array',
+        },
         gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
     },
 })

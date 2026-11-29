@@ -11,6 +11,7 @@ export default defineConfig({
                 'resources/css/app.css',
                 'resources/js/app.js',
                 'resources/js/testing/main.ts',
+                'resources/js/spa/main.ts',
             ],
             refresh: true,
             fonts: [

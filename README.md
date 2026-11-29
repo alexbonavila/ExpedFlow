@@ -2,9 +2,9 @@
 
 Self-hosted case, task and business workflow management system.
 
-ExpedFlow is an internal Laravel application designed for self-managed Apache, PHP and MySQL installations. It will expose a versioned JSON API shared by its Vue web client and future Android client. The product will use an organization's Samba share for its files.
+ExpedFlow is an internal Laravel application designed for self-managed Apache, PHP and MySQL installations. It exposes a versioned JSON API used by its Vue web client and intended for the future Android client. The product will use an organization's Samba share for its files.
 
-Phase A established the Laravel scaffold. Phase B integrated the test infrastructure and CI on protected `main`. Phase C delivered the functional database and was accepted by the owner. Phase D adds the authentication and account management API for review. The acceptance closeout and outstanding verification items are documented. See the [Phase B verification record](docs/CI.md) for execution results and open criteria.
+Phase K consolidated the versioned backend API on protected `main`. Phase L adds the same-origin Vue application shell, sign-in, sign-out, password recovery and Spanish, Catalan and English language preferences. [Development plan](docs/DEVELOPMENT_PLAN.md) · [Verification record](docs/CI.md)
 
 ## Development setup
 
@@ -29,6 +29,8 @@ npm test
 ```
 
 The [test guide](docs/TESTING.md) also covers coverage, mutation, three-engine Playwright testing, accessibility, performance and the disposable CIFS mount. The [CI guide](docs/CI.md) describes job frequency, gate behavior and the branch rules. The [security guide](docs/SECURITY.md) describes the audits and passive ZAP baseline.
+
+Open the application root on the configured `APP_URL`. Use HTTPS for the real browser session, and keep the SPA and API on the same origin. Run `npm run build` for locally bundled production assets or `npm run dev` alongside Laravel for frontend development. The disposable browser harness serves the compiled bundle on loopback.
 
 The security guide covers administrator initialization and the SMTP recovery worker. The identity contract describes session and bearer integration. [Security guide](docs/SECURITY.md#initialize-the-first-administrator) · [Identity contract](docs/API.md#identity-and-accounts)
 
