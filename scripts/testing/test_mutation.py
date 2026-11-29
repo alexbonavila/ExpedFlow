@@ -545,6 +545,11 @@ function differentLines(): array {
 
 
 class WorkflowGateTest(unittest.TestCase):
+    binding = {"candidate": {"commit": "a" * 40, "tree": "b" * 40}, "run": "68", "attempt": "1"}
+
+    @classmethod
+    def record(cls, mode, **overrides):
+        return json.dumps(cls.binding | {"mode": mode} | overrides)
     def test_event_requirements_and_explicit_zero_work(self):
         core = (
             "backend-quality", "backend-tests", "database-tests", "frontend-quality",
@@ -559,6 +564,11 @@ class WorkflowGateTest(unittest.TestCase):
             outcomes = {name: {"result": "success"} for name in core + mutation + extended}
             mode = "incremental" if event == "pull_request" else "full"
             outcomes["mutation-plan"]["outputs"] = {"work": "yes", "mode": mode}
+            outcomes["backend-quality"]["outputs"] = {"record": self.record("fresh", check="backend-quality")}
+            outcomes["backend-tests"]["outputs"] = {"database": "passed", "contract": "passed"}
+            outcomes["mutation"]["outputs"] = {"record": self.record(
+                mode, total=100, fresh=100, reused=0, detected=83, fresh_detected=83, workers=8
+            )}
             if event in ("pull_request", "push"):
                 outcomes.update({name: {"result": "skipped"} for name in extended})
             if event == "push":
@@ -572,11 +582,15 @@ class WorkflowGateTest(unittest.TestCase):
                     skipped = outcomes | {"mutation-shards": {"result": "skipped"}}
                     self.assertNotEqual(self.run_gate(gate, event, skipped), 0)
                     skipped["mutation-plan"] = {"result": "success", "outputs": {"work": "no", "mode": mode}}
+                    skipped["mutation"] = {"result": "success", "outputs": {"record": self.record(
+                        mode, total=100, fresh=0, reused=100, detected=83, fresh_detected=0, workers=0
+                    )}}
                     self.assertEqual(self.run_gate(gate, event, skipped) == 0, event == "pull_request")
 
     @staticmethod
     def run_gate(gate, event, outcomes):
         return subprocess.run(
-            ["bash", str(gate), event], env=dict(os.environ, NEEDS_RESULTS=json.dumps(outcomes)),
+            ["bash", str(gate), event, "a" * 40, "b" * 40],
+            env=dict(os.environ, GITHUB_RUN_ID="68", GITHUB_RUN_ATTEMPT="1", NEEDS_RESULTS=json.dumps(outcomes)),
             capture_output=True, check=False,
         ).returncode

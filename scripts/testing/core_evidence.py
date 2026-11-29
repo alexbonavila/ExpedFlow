@@ -209,6 +209,7 @@ def fresh(commit, log_path, output):
 
 
 def emit(record):
+    record = record | {'run': os.environ['GITHUB_RUN_ID'], 'attempt': os.environ['GITHUB_RUN_ATTEMPT']}
     with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as stream:
         print('record=' + json.dumps(record, separators=(',', ':')), file=stream)
     if summary := os.environ.get('GITHUB_STEP_SUMMARY'):
@@ -217,8 +218,19 @@ def emit(record):
             print(f"## PHP static quality\n\n{record['mode']} on {candidate['commit']} (tree {candidate['tree']}).",
                   file=stream)
             if source := record.get('provenance'):
-                print(f"Verified protected-main run {source['run']}, attempt {source['attempt']}, "
+                decision = record['decision']
+                print(f"Classification: {decision['classification']} across {decision['changed_count']} changed paths. "
+                      f"Verified protected-main run {source['run']}, attempt {source['attempt']}, "
                       f"artifact {source['artifact']}.\n", file=stream)
+            elif is_object_id(base := os.environ.get('MUTATION_REF_BASE')):
+                try:
+                    scope, changes = classify(tree_files(base), tree_files(candidate['commit']))
+                    print(f"PR base {base}. Classification: {scope} across {len(changes)} changed paths.",
+                          file=stream)
+                except ERRORS:
+                    print('PR base input comparison was unavailable.', file=stream)
+            print('PHP suites, database and API contract evidence, real CIFS, frontend, browser and security checks '
+                  'run fresh under this policy.', file=stream)
 
 
 def main():
@@ -231,7 +243,13 @@ def main():
     producer.add_argument('output', type=Path)
     args = parser.parse_args()
     try:
-        emit(reuse(args.commit) if args.mode == 'reuse' else fresh(args.commit, args.log, args.output))
+        if args.mode == 'reuse':
+            emit(reuse(args.commit))
+        else:
+            emit(fresh(args.commit, args.log, args.output))
+            if args.output.is_file():
+                with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as stream:
+                    print('seed=yes', file=stream)
     except ERRORS:
         sys.exit('Static quality evidence is unavailable or inconsistent.')
 
