@@ -24,14 +24,35 @@ flowchart TD
 | Identity | Laravel 13.44.1 supplies sessions, validation and the password broker. Sanctum 4.5.0 supplies stateful SPA support and personal access tokens |
 | Roles | Spatie Laravel Permission 8.5.1 supplies the reserved web guard `admin` role and effective permission names |
 | Audit | Spatie Laravel Activitylog 5.1.5 supplies polymorphic actor and subject references, attribute changes and timestamped audit entries |
-| Frontend | Vue 3 with the latest compatible stable AdminLTE. TypeScript and Vite are proposed. Use Vue Router or Pinia only when justified |
-| UI | Evaluate SortableJS for dragging, FullCalendar, and Tabulator or a maintained Vue-compatible alternative in L |
+| Frontend | Vue 3, strict TypeScript and Vite. Phase L evaluates and integrates AdminLTE and the SPA routing and localization dependencies |
+| UI | Evaluate drag-and-drop, calendar and table libraries when implementing their respective features |
 | API | REST JSON v1 with OpenAPI. Scramble is a candidate |
 | Tests/CI | Pest/PHPUnit, Vitest, Playwright and GitHub Actions. See TESTING and CI |
 
 Install a package only when it is justified. Check actual compatibility, supported versions, maintenance, vulnerabilities, dependencies and cost. Record exact versions and lockfiles. Verify the Vue variant of AdminLTE in L before relying on any particular version's stability. Limit B frontend work to infrastructure and a minimal page for verifying the test harness.
 
 The Phase C packages support Laravel 13. Activitylog requires PHP 8.4, the runtime already pinned in CI. Permission and Activitylog share the locked Laravel Package Tools 1.93.3 dependency. Activitylog supplies the audit persistence model and structured changes. Phase J will define the business events and retention operation.
+
+## Phase L frontend foundation
+
+Phase L starts on `feat/frontend-l` from protected `main` at `45ec87c79db76df0c09729f77591a9d3c019d8d5`. The checkout was clean and no pull request or published Phase L branch existed. GitHub requires a pull request and a current `quality-gate` for integration. The 12 core jobs and the gate passed on the merged K SHA. The K pull request passed its incremental mutation jobs on its own head. The J scheduled full run covered a different SHA. A manual incremental run was dispatched once on the exact K baseline with a maximum of eight workers for mutation, k6 and passive ZAP. It was in progress when recorded. [K main core](https://github.com/alexbonavila/ExpedFlow/actions/runs/46257325789) · [K pull request CI](https://github.com/alexbonavila/ExpedFlow/actions/runs/46197953594) · [J scheduled CI](https://github.com/alexbonavila/ExpedFlow/actions/runs/46253073031) · [K extended CI](https://github.com/alexbonavila/ExpedFlow/actions/runs/46272605066)
+
+The lockfile resolves Vue 3.5.46, TypeScript 6.0.3, Vite 8.3.8, the Vue Vite plugin 6.0.11 and the Laravel Vite plugin 3.2.1. ESLint 10.15.0, Prettier 3.10.1 and `vue-tsc` 3.3.14 check the frontend. Vitest 5.1.2 and Vue Test Utils 2.6.0 run component tests in jsdom. Playwright 1.65.1 runs Chromium, Firefox and WebKit with `@axe-core/playwright` 4.14.1. The existing Blade welcome assets and the testing-only `/_phase-b` entry have separate Vite inputs. Baseline `npm run typecheck`, `npm test` (one test), `npm run build` and `npm audit --audit-level=high` passed. The build reported the existing optional font fallback warning, and the audit reported five existing moderate issues in the test tooling dependency tree.
+
+| Proposed dependency | Compatibility and rationale |
+|---|---|
+| `admin-lte@4.10.2` | Registry `latest`, MIT, Node 20 or later. Import its compiled CSS into the SPA bundle. Vue owns interactive behavior. AdminLTE 3 would add a jQuery runtime. |
+| `bootstrap@5.3.9` | MIT and satisfies AdminLTE's `^5.3.8` peer. AdminLTE's compiled styles already include Bootstrap. The SPA imports the stylesheet once and leaves Bootstrap JavaScript out of the browser bundle. |
+| `vue-router@4.6.5` | Maintained v4 release, MIT, Vue `^3.5.0`. Supports HTML5 history and guards. v5 adds route generation and dependencies outside this phase's needs. |
+| `vue-i18n@11.4.24` | Registry `latest`, MIT, Node 22 or later, Vue `^3.0.0`. Supplies typed catalogs and Composition API localization. |
+
+The registry advisory endpoint reported no advisories for the four proposed versions and their checked Bootstrap and Intlify peers and direct runtime requirements. A lockfile audit after installation remains required. Dependency installation is pending the separate approval required by the Laravel Boost guidelines in `AGENTS.md`. The proposed transport is native `fetch`, and the session can use a shared Vue reactive store. The existing package set has no HTTP client or application store. Fetch and Vue avoid additional Axios and Pinia dependencies.
+
+- Serve a dedicated Blade/Vite SPA entry on explicit public paths and the `/app` UI namespace. The router manages browser history and its own not-found view. Laravel retains API, Sanctum, health, assets and testing routes. Keep the Phase B entry and all its checks.
+- Keep a typed request module for the consumed OpenAPI operations. Send same-origin session cookies, negotiated language and Laravel's decoded XSRF cookie on writes. Distinguish HTTP errors, malformed responses, aborts and network failures. Preserve stable error codes, field presence and retry timing. Present localized messages from the SPA catalogs. The client never replays an ambiguous write.
+- Resolve `/me` once for concurrent route guards. Identity and UI capabilities share one in-memory session lifecycle and are discarded on definitive invalidation. The API checks authorization on every protected operation. Use recognized internal destinations for returns after login.
+- Initialize the language from installation defaults and any anonymous preference, then honor the authenticated account locale. Persist authenticated changes through `/me/locale`. Capture credentials for the password reset only from the documented fragment and immediately scrub it from browser history.
+- Use semantic landmarks, a skip link, keyboard-operated navigation, destination focus and linked form errors. Verify layout and axe rules on public and authenticated pages. Defer civil date display helpers until a Phase L view actually needs them.
 
 ## Laravel organization
 
