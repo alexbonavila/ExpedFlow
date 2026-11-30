@@ -49,28 +49,24 @@ it.each([true, false])(
 )
 
 it('reads permitted membership without fetching unavailable role options', async () => {
-    const me = vi
-        .fn()
-        .mockResolvedValue({
-            id: 1,
-            name: 'Fixture',
-            email: 'fixture@example.test',
-            active: true,
-            locale: 'en',
-            permissions: ['roles.assign'],
-        })
+    const me = vi.fn().mockResolvedValue({
+        id: 1,
+        name: 'Fixture',
+        email: 'fixture@example.test',
+        active: true,
+        locale: 'en',
+        permissions: ['roles.assign'],
+    })
     const api = {
         me,
         login: vi.fn(),
         logout: vi.fn(),
         updateLocale: vi.fn(),
         roles: vi.fn(),
-        userAuthorization: vi
-            .fn()
-            .mockResolvedValue({
-                roles: [{ id: 3, name: 'Existing' }],
-                permissions: ['statuses.view'],
-            }),
+        userAuthorization: vi.fn().mockResolvedValue({
+            roles: [{ id: 3, name: 'Existing' }],
+            permissions: ['statuses.view'],
+        }),
     }
     const session = createSession(api, vi.fn())
     await session.resolve()
@@ -82,7 +78,7 @@ it('reads permitted membership without fetching unavailable role options', async
         },
     })
     await flushPromises()
-    expect(allowed(['roles.manage', 'roles.assign'], session.can, true)).toBe(
+    expect(allowed([], session.can, ['roles.manage', 'roles.assign'])).toBe(
         true,
     )
     expect(api.roles).not.toHaveBeenCalled()

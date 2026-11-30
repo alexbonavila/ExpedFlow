@@ -29,11 +29,19 @@ const identity = computed(() =>
 const denied = computed(
     () =>
         !!identity.value &&
-        !allowed(route.meta.permissions, session.can, route.meta.anyPermission),
+        !allowed(
+            route.meta.permissions,
+            session.can,
+            route.meta.anyPermissions,
+        ),
 )
 const links = computed(() =>
     administrationRoutes.filter((entry) =>
-        allowed(entry.permissions, session.can, 'any' in entry && entry.any),
+        allowed(
+            entry.permissions,
+            session.can,
+            'anyPermissions' in entry ? entry.anyPermissions : undefined,
+        ),
     ),
 )
 const sessionError = computed(() => {

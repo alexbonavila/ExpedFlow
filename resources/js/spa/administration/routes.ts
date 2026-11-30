@@ -7,8 +7,8 @@ export const administrationRoutes = [
     {
         name: 'roles',
         path: '/app/administration/roles',
-        permissions: ['roles.manage', 'roles.assign'],
-        any: true,
+        permissions: [],
+        anyPermissions: ['roles.manage', 'roles.assign'],
     },
     {
         name: 'statuses',
@@ -18,7 +18,8 @@ export const administrationRoutes = [
     {
         name: 'templates',
         path: '/app/templates',
-        permissions: ['expedient-types.view', 'task-templates.view'],
+        permissions: ['expedient-types.view'],
+        anyPermissions: ['task-templates.view', 'task-templates.manage'],
     },
     {
         name: 'audit',
@@ -32,9 +33,9 @@ export type AdministrationPage = (typeof administrationRoutes)[number]['name']
 export function allowed(
     permissions: readonly string[] | undefined,
     can: (permission: string) => boolean,
-    any = false,
+    anyPermissions?: readonly string[],
 ): boolean {
     return (
-        !permissions || (any ? permissions.some(can) : permissions.every(can))
+        (permissions?.every(can) ?? true) && (anyPermissions?.some(can) ?? true)
     )
 }

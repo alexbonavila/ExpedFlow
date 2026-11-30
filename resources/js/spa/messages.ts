@@ -1,6 +1,19 @@
 import type { Locale } from './locale'
 
 const en = {
+    caseType: 'Case type',
+    chooseType: 'Choose a case type',
+    templateCatalog: 'Templates by case type',
+    createTemplate: 'Create template',
+    description: 'Description',
+    descriptionTooLong: 'The description exceeds 65,535 UTF-8 bytes.',
+    confirmTemplateDelete:
+        'Delete the template {name} and its checklist blueprint? Tasks already copied from it remain unchanged.',
+    checklist: 'Checklist blueprint',
+    createChecklistItem: 'Add checklist item',
+    confirmChecklistDelete: 'Delete {name} from the checklist blueprint?',
+    templateWriteOnly:
+        'You can create templates. Access to existing templates requires the view permission.',
     statusCatalog: 'Status catalog',
     statusUsage: 'Cases and tasks use the same statuses.',
     createStatus: 'Create status',
@@ -144,6 +157,20 @@ const en = {
 type Messages = Record<keyof typeof en, string>
 
 const es: Messages = {
+    caseType: 'Tipo de expediente',
+    chooseType: 'Selecciona un tipo de expediente',
+    templateCatalog: 'Plantillas por tipo de expediente',
+    createTemplate: 'Crear plantilla',
+    description: 'Descripción',
+    descriptionTooLong: 'La descripción supera los 65.535 bytes UTF-8.',
+    confirmTemplateDelete:
+        '¿Eliminar la plantilla {name} y su lista de comprobación? Las tareas ya copiadas se conservarán.',
+    checklist: 'Lista de comprobación de la plantilla',
+    createChecklistItem: 'Añadir elemento a la lista',
+    confirmChecklistDelete:
+        '¿Eliminar {name} de la lista de comprobación de la plantilla?',
+    templateWriteOnly:
+        'Puedes crear plantillas. Para acceder a las existentes necesitas el permiso de consulta.',
     statusCatalog: 'Catálogo de estados',
     statusUsage: 'Los expedientes y las tareas comparten estos estados.',
     createStatus: 'Crear estado',
@@ -290,6 +317,20 @@ const es: Messages = {
 }
 
 const ca: Messages = {
+    caseType: 'Tipus d’expedient',
+    chooseType: 'Tria un tipus d’expedient',
+    templateCatalog: 'Plantilles per tipus d’expedient',
+    createTemplate: 'Crea una plantilla',
+    description: 'Descripció',
+    descriptionTooLong: 'La descripció supera els 65.535 bytes UTF-8.',
+    confirmTemplateDelete:
+        'Vols suprimir la plantilla {name} i la seva llista de comprovació? Les tasques que ja se n’han copiat es conservaran.',
+    checklist: 'Llista de comprovació de la plantilla',
+    createChecklistItem: 'Afegeix un element a la llista',
+    confirmChecklistDelete:
+        'Vols suprimir {name} de la llista de comprovació de la plantilla?',
+    templateWriteOnly:
+        'Pots crear plantilles. Per accedir a les existents cal el permís de consulta.',
     statusCatalog: 'Catàleg d’estats',
     statusUsage: 'Els expedients i les tasques comparteixen aquests estats.',
     createStatus: 'Crea un estat',

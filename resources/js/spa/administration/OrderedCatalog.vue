@@ -1,4 +1,8 @@
-<script setup lang="ts" generic="Record extends OrderedRecord">
+<script
+    setup
+    lang="ts"
+    generic="Record extends OrderedRecord & { description?: string | null }"
+>
 import { computed, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FormField from '../FormField.vue'
@@ -11,19 +15,29 @@ import { moveRecord } from './ordering'
 import { useRead, useWrite } from './requests'
 import type { OrderedRecord } from './transport'
 
-const props = defineProps<{
-    title: MessageKey
-    createLabel: MessageKey
-    deletePrompt: MessageKey
-    canManage: boolean
-    load: (signal: globalThis.AbortSignal) => Promise<Record[]>
-    detail: (id: number, signal: globalThis.AbortSignal) => Promise<Record>
-    create: (name: string) => Promise<Record>
-    update: (id: number, name: string) => Promise<Record>
-    remove: (id: number) => Promise<unknown>
-    reorder: (ids: readonly number[]) => Promise<Record[]>
-}>()
+const props = withDefaults(
+    defineProps<{
+        title: MessageKey
+        createLabel: MessageKey
+        deletePrompt: MessageKey
+        canManage: boolean
+        canRead?: boolean
+        descriptions?: boolean
+        load: (signal: globalThis.AbortSignal) => Promise<Record[]>
+        detail: (id: number, signal: globalThis.AbortSignal) => Promise<Record>
+        create: (name: string, description?: string | null) => Promise<Record>
+        update: (
+            id: number,
+            name: string,
+            description?: string | null,
+        ) => Promise<Record>
+        remove: (id: number) => Promise<unknown>
+        reorder: (ids: readonly number[]) => Promise<Record[]>
+    }>(),
+    { canRead: true },
+)
 
+const emit = defineEmits<{ select: [record: Record | undefined] }>()
 const { t, n, locale } = useI18n()
 const titleId = useId()
 const detailId = useId()
@@ -31,17 +45,22 @@ const detailsHeading = useTemplateRef('detailsHeading')
 const selected = ref<number>()
 const editor = ref<'create' | 'edit' | 'delete'>()
 const name = ref('')
+const description = ref('')
 const attempted = ref(false)
 const announcement = ref('')
 const draftOrder = shallowRef<Record[]>()
-const list = useRead(locale, (signal) => props.load(signal))
+const list = useRead(
+    () => [locale.value, props.canRead],
+    (signal) => props.load(signal),
+    () => props.canRead !== false,
+)
 const details = useRead(
-    () => [selected.value, locale.value],
+    () => [selected.value, locale.value, props.canRead],
     (signal) =>
         selected.value === undefined
             ? Promise.reject(new Error('Missing catalog selection'))
             : props.detail(selected.value, signal),
-    () => selected.value !== undefined,
+    () => selected.value !== undefined && props.canRead !== false,
 )
 const canWrite = computed(() => props.canManage)
 const write = useWrite(() => {
@@ -54,10 +73,21 @@ const { pending, error, success, refreshRequired } = write
 const visible = computed(() => draftOrder.value ?? data.value ?? [])
 const locked = computed(() => pending.value || refreshRequired.value)
 const field = useFieldErrors(() => error.value)
+const tooLong = computed(
+    () =>
+        props.descriptions &&
+        new globalThis.TextEncoder().encode(description.value).length > 65535,
+)
+const descriptionError = computed(() =>
+    attempted.value && tooLong.value
+        ? t('descriptionTooLong')
+        : field('description'),
+)
 const nameError = computed(() =>
     attempted.value && !name.value.trim() ? t('required') : field('name'),
 )
 
+watch(record, (value) => emit('select', value), { flush: 'sync' })
 watch(
     data,
     () => {
@@ -103,6 +133,7 @@ function edit(mode: 'create' | 'edit' | 'delete') {
     if (!canWrite.value || locked.value || draftOrder.value) return
     if (mode === 'create') selected.value = undefined
     name.value = mode === 'edit' ? (record.value?.name ?? '') : ''
+    description.value = mode === 'edit' ? (record.value?.description ?? '') : ''
     attempted.value = false
     error.value = undefined
     success.value = false
@@ -124,7 +155,7 @@ function move(id: number, step: -1 | 1) {
     })
 }
 async function refresh() {
-    const refreshed = await list.reload()
+    const refreshed = props.canRead === false || (await list.reload())
     if (refreshed && selected.value !== undefined) {
         if (!data.value?.some(({ id }) => id === selected.value)) close()
         else return details.reload()
@@ -135,14 +166,19 @@ async function saveName() {
     if (!canWrite.value) return
     attempted.value = true
     const value = name.value.trim()
-    if (!value) return
+    if (!value || tooLong.value) return
     const id = record.value?.id
+    const currentDescription = record.value?.description ?? ''
+    const nextDescription =
+        props.descriptions && description.value !== currentDescription
+            ? description.value || null
+            : undefined
     if (editor.value === 'create') {
         if (
             await write.run(
-                () => props.create(value),
+                () => props.create(value, nextDescription),
                 (result) => {
-                    selected.value = result.id
+                    if (props.canRead !== false) selected.value = result.id
                 },
             )
         ) {
@@ -152,7 +188,7 @@ async function saveName() {
     } else if (editor.value === 'edit' && id !== undefined) {
         if (
             await write.run(
-                () => props.update(id, value),
+                () => props.update(id, value, nextDescription),
                 (result) => {
                     record.value = result
                 },
@@ -191,7 +227,7 @@ async function saveOrder() {
         >
             <h2 :id="titleId" class="h4">{{ t(title) }}</h2>
             <button
-                v-if="canManage && data"
+                v-if="canManage && (data || canRead === false)"
                 type="button"
                 class="btn btn-primary"
                 :disabled="locked || !!draftOrder"
@@ -211,6 +247,7 @@ async function saveOrder() {
             :refresh-required="refreshRequired"
             :retry="refreshRequired ? () => write.refresh(refresh) : undefined"
         />
+        <p v-if="canRead === false">{{ t('templateWriteOnly') }}</p>
         <p v-if="data?.length === 0">{{ t('noRecords') }}</p>
         <ol v-if="visible.length" class="list-group list-group-numbered mb-3">
             <li
@@ -314,6 +351,20 @@ async function saveOrder() {
                         :disabled="locked"
                     />
                 </FormField>
+                <FormField
+                    v-if="descriptions"
+                    v-slot="{ attributes }"
+                    :label="t('description')"
+                    :error="descriptionError"
+                >
+                    <textarea
+                        v-bind="attributes"
+                        v-model="description"
+                        class="form-control"
+                        rows="4"
+                        :disabled="locked"
+                    />
+                </FormField>
                 <div class="d-flex flex-wrap gap-2">
                     <SubmitButton
                         :label="t(editor === 'create' ? createLabel : 'save')"
@@ -339,24 +390,38 @@ async function saveOrder() {
                 @confirm="deleteRecord"
                 @cancel="editor = undefined"
             />
-            <div v-else-if="record && canManage" class="d-flex flex-wrap gap-2">
-                <button
-                    type="button"
-                    class="btn btn-outline-primary"
-                    :disabled="locked || !!draftOrder"
-                    @click="edit('edit')"
+            <template v-else-if="record">
+                <p
+                    v-if="record.description"
+                    class="expedflow-description text-break"
                 >
-                    {{ t('edit') }}
-                </button>
-                <button
-                    type="button"
-                    class="btn btn-outline-danger"
-                    :disabled="locked || !!draftOrder"
-                    @click="edit('delete')"
-                >
-                    {{ t('delete') }}
-                </button>
-            </div>
+                    {{ record.description }}
+                </p>
+                <div v-if="canManage" class="d-flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        class="btn btn-outline-primary"
+                        :disabled="locked || !!draftOrder"
+                        @click="edit('edit')"
+                    >
+                        {{ t('edit') }}
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-outline-danger"
+                        :disabled="locked || !!draftOrder"
+                        @click="edit('delete')"
+                    >
+                        {{ t('delete') }}
+                    </button>
+                </div>
+            </template>
         </section>
     </section>
 </template>
+
+<style scoped>
+.expedflow-description {
+    white-space: pre-wrap;
+}
+</style>

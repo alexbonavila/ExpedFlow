@@ -9,13 +9,14 @@ const pages = {
     users: () => import('./administration/UsersPage.vue'),
     roles: () => import('./administration/RolesPage.vue'),
     statuses: () => import('./administration/StatusesPage.vue'),
+    templates: () => import('./administration/TemplatesPage.vue'),
 } as const
 
 declare module 'vue-router' {
     interface RouteMeta {
         requiresSession?: boolean
         permissions?: readonly string[]
-        anyPermission?: boolean
+        anyPermissions?: readonly string[]
     }
 }
 
@@ -33,10 +34,7 @@ export function createAppRouter(history: RouterHistory) {
             },
             ...administrationRoutes.map((entry) => {
                 const { name, path, permissions } = entry
-                const component =
-                    name === 'users' || name === 'roles' || name === 'statuses'
-                        ? pages[name]
-                        : undefined
+                const component = name !== 'audit' ? pages[name] : undefined
                 return {
                     path,
                     name,
@@ -45,7 +43,10 @@ export function createAppRouter(history: RouterHistory) {
                     meta: {
                         requiresSession: true,
                         permissions,
-                        anyPermission: 'any' in entry && entry.any,
+                        anyPermissions:
+                            'anyPermissions' in entry
+                                ? entry.anyPermissions
+                                : undefined,
                     },
                     strict: true,
                     sensitive: true,
