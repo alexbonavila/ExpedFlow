@@ -5,6 +5,7 @@
 >
 import { computed, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { ApiError } from '../api'
 import FormField from '../FormField.vue'
 import SubmitButton from '../SubmitButton.vue'
 import type { MessageKey } from '../messages'
@@ -63,10 +64,13 @@ const details = useRead(
     () => selected.value !== undefined && props.canRead !== false,
 )
 const canWrite = computed(() => props.canManage)
-const write = useWrite(() => {
-    list.clear()
-    close()
-}, canWrite)
+const write = useWrite(
+    () => {
+        list.clear()
+        close()
+    },
+    () => [canWrite.value, props.canRead],
+)
 const { data, pending: loading, error: listError } = list
 const { data: record, pending: loadingDetails, error: detailError } = details
 const { pending, error, success, refreshRequired } = write
@@ -87,6 +91,20 @@ const nameError = computed(() =>
     attempted.value && !name.value.trim() ? t('required') : field('name'),
 )
 
+watch(
+    listError,
+    (failure) => {
+        if (failure instanceof ApiError && failure.status === 403) close()
+    },
+    { flush: 'sync' },
+)
+watch(
+    detailError,
+    (failure) => {
+        if (failure instanceof ApiError && failure.status === 403) list.clear()
+    },
+    { flush: 'sync' },
+)
 watch(record, (value) => emit('select', value), { flush: 'sync' })
 watch(
     data,
@@ -249,7 +267,10 @@ async function saveOrder() {
         />
         <p v-if="canRead === false">{{ t('templateWriteOnly') }}</p>
         <p v-if="data?.length === 0">{{ t('noRecords') }}</p>
-        <ol v-if="visible.length" class="list-group list-group-numbered mb-3">
+        <ol
+            v-if="canRead && visible.length"
+            class="list-group list-group-numbered mb-3"
+        >
             <li
                 v-for="(entry, index) in visible"
                 :key="entry.id"

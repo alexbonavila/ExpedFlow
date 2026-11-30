@@ -9,7 +9,7 @@ import RequestFeedback from './RequestFeedback.vue'
 import { useFieldErrors } from './feedback'
 import { useRead, useWrite } from './requests'
 
-const props = defineProps<{ accountId: number }>()
+const props = defineProps<{ accountId: number; catalogRevision?: number }>()
 const { t } = useI18n()
 const api = useApi()
 const session = useSession()
@@ -17,14 +17,14 @@ const canAssign = computed(() => session.can('roles.assign'))
 const canReadOptions = computed(
     () => session.can('roles.manage') && canAssign.value,
 )
-const scope = () => [props.accountId, canAssign.value]
+const scope = () => [props.accountId, canAssign.value, props.catalogRevision]
 const grants = useRead(
     scope,
     (signal) => api.userAuthorization(props.accountId, signal),
     () => canAssign.value,
 )
 const roles = useRead(
-    canReadOptions,
+    () => [canReadOptions.value, props.catalogRevision],
     (signal) => api.roles(signal),
     () => canReadOptions.value,
 )
@@ -136,7 +136,7 @@ async function save() {
                 </li>
             </ul>
             <p v-else>{{ t('noPermissions') }}</p>
-            <p v-if="!canReadOptions || (options && !complete)">
+            <p v-if="!canReadOptions || roleError || (options && !complete)">
                 {{ t('roleOptionsUnavailable') }}
             </p>
             <template v-else-if="options">

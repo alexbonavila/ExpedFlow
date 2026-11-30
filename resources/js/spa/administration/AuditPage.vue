@@ -74,6 +74,15 @@ watch(
     { flush: 'sync' },
 )
 
+watch(
+    error,
+    (failure) => {
+        if (failure instanceof ApiError && failure.status === 403)
+            selected.value = undefined
+    },
+    { flush: 'sync' },
+)
+
 function errorFor(key: keyof AuditFilters) {
     const error = validated.value.errors[key]
     return attempted.value && error ? t(error) : undefined

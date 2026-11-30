@@ -1,8 +1,21 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { once } from 'node:events'
 import { test as base, expect, type Page } from '@playwright/test'
 
-type FixtureAction = 'create' | 'expire' | 'delete' | 'reset-link'
+type AccountKind = 'admin' | 'ordinary' | 'reader'
+type FixtureAction =
+    | 'create'
+    | `create-${AccountKind}`
+    | 'expire'
+    | 'delete'
+    | 'reset-link'
+    | 'type'
+    | 'type-blueprint'
+    | 'type-checklist'
+    | 'catalog-add'
+    | 'catalog-clean'
+    | 'revoke-reader'
 
 function command(action: FixtureAction, id: string, input?: string): string {
     try {
@@ -21,15 +34,52 @@ function command(action: FixtureAction, id: string, input?: string): string {
     }
 }
 
+async function withStatusCatalog(
+    id: string,
+    work: () => Promise<void>,
+): Promise<void> {
+    const lock = spawn(
+        'php',
+        ['tests/Support/spa-browser-fixture.php', 'catalog-lock', id],
+        {
+            env: { ...process.env, APP_ENV: 'testing' },
+            stdio: ['pipe', 'pipe', 'ignore'],
+        },
+    )
+    const exit = once(lock, 'close')
+    try {
+        const ready = once(lock.stdout, 'data')
+        const [message] = await Promise.race([ready, exit])
+        if (!Buffer.isBuffer(message) || message.toString() !== 'ready') {
+            throw new Error(
+                'Could not acquire the isolated status catalog lock.',
+            )
+        }
+        await work()
+    } finally {
+        lock.stdin.end()
+        await exit
+    }
+}
+
 export interface Account {
+    id: number
     name: string
     email: string
     password: string
+    scope: string
+    createType: (kind?: 'blueprint' | 'checklist') => void
+    changeStatusCatalog: () => void
+    clearStatusCatalog: () => void
+    withStatusCatalog: (work: () => Promise<void>) => Promise<void>
+    revokeReader: () => void
     expire: () => void
     resetFragment: () => string
 }
 
-export const test = base.extend<{ createAccount: () => Account }>({
+export const test = base.extend<{
+    createAccount: (kind?: AccountKind) => Account
+}>({
     createAccount: async ({ baseURL }, use) => {
         if (!baseURL?.startsWith('http://127.0.0.1:')) {
             throw new Error(
@@ -37,17 +87,39 @@ export const test = base.extend<{ createAccount: () => Account }>({
             )
         }
         const identifiers: string[] = []
+        let cleanupFailed = false
         try {
-            await use(() => {
+            await use((kind) => {
                 const id = randomBytes(12).toString('hex')
                 const password = randomBytes(24).toString('base64url')
-                command('create', id, password)
+                const accountId = Number(
+                    command(kind ? `create-${kind}` : 'create', id, password),
+                )
                 identifiers.push(id)
+                if (!Number.isSafeInteger(accountId) || accountId <= 0)
+                    throw new Error(
+                        'The synthetic account identifier was invalid.',
+                    )
 
                 return {
+                    id: accountId,
                     name: `Browser ${id.slice(0, 8)}`,
                     email: `phase-l-${id}@example.test`,
                     password,
+                    scope: `phase-m-${id}`,
+                    createType: (catalog) => {
+                        command(catalog ? `type-${catalog}` : 'type', id)
+                    },
+                    changeStatusCatalog: () => {
+                        command('catalog-add', id)
+                    },
+                    clearStatusCatalog: () => {
+                        command('catalog-clean', id)
+                    },
+                    withStatusCatalog: (work) => withStatusCatalog(id, work),
+                    revokeReader: () => {
+                        command('revoke-reader', id)
+                    },
                     expire: () => {
                         command('expire', id)
                     },
@@ -55,8 +127,16 @@ export const test = base.extend<{ createAccount: () => Account }>({
                 }
             })
         } finally {
-            for (const id of identifiers) command('delete', id)
+            for (const id of identifiers) {
+                try {
+                    command('delete', id)
+                } catch {
+                    cleanupFailed = true
+                }
+            }
         }
+        if (cleanupFailed)
+            throw new Error('Guarded browser fixture cleanup failed.')
     },
 })
 

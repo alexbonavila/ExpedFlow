@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useApi } from '../api'
+import { ApiError, useApi } from '../api'
 import FormField from '../FormField.vue'
 import { useSession } from '../session'
 import ConfirmAction from './ConfirmAction.vue'
@@ -57,6 +57,21 @@ watch(
         if (mode.value) heading.value?.focus()
     },
     { flush: 'post' },
+)
+
+watch(
+    listError,
+    (failure) => {
+        if (failure instanceof ApiError && failure.status === 403) close()
+    },
+    { flush: 'sync' },
+)
+watch(
+    userError,
+    (failure) => {
+        if (failure instanceof ApiError && failure.status === 403) users.clear()
+    },
+    { flush: 'sync' },
 )
 
 function applyFilters() {

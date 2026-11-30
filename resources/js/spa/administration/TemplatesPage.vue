@@ -94,7 +94,7 @@ function templateSelected(record?: TemplateRecord) {
     <OrderedCatalog
         v-if="templateCatalog"
         v-bind="templateCatalog"
-        :key="typeId"
+        :key="`templates-${typeId}`"
         title="templateCatalog"
         create-label="createTemplate"
         delete-prompt="confirmTemplateDelete"
@@ -106,7 +106,7 @@ function templateSelected(record?: TemplateRecord) {
     <OrderedCatalog
         v-if="checklistCatalog"
         v-bind="checklistCatalog"
-        :key="selected?.id"
+        :key="`checklist-${selected?.id}`"
         title="checklist"
         create-label="createChecklistItem"
         delete-prompt="confirmChecklistDelete"

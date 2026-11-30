@@ -29,6 +29,7 @@ const heading = useTemplateRef('heading')
 const search = ref('')
 const memberInput = ref('')
 const memberId = ref<number>()
+const catalogRevision = ref(0)
 const invalidId = ref(false)
 const list = useRead(
     canManage,
@@ -151,6 +152,7 @@ async function rename() {
             },
         )
     ) {
+        catalogRevision.value++
         await list.reload()
     }
 }
@@ -182,6 +184,7 @@ async function confirm() {
         saved = await write.run(() => api.deleteRole(id))
     }
     if (saved) {
+        catalogRevision.value++
         confirmation.value = undefined
         if (
             !role.value ||
@@ -406,6 +409,7 @@ async function confirm() {
             v-if="memberId"
             :key="memberId"
             :account-id="memberId"
+            :catalog-revision="catalogRevision"
         />
     </section>
 </template>
