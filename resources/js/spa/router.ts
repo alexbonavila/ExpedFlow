@@ -5,6 +5,7 @@ import { caseRouteRecords } from './cases/routes'
 import ForgotPasswordPage from './ForgotPasswordPage.vue'
 import LoginPage from './LoginPage.vue'
 import ResetPasswordPage from './ResetPasswordPage.vue'
+import { taskRoutes } from './tasks/routes'
 import SimplePage from './SimplePage.vue'
 
 const pages = {
@@ -37,6 +38,7 @@ export function createAppRouter(history: RouterHistory) {
             },
             ...caseRouteRecords,
             caseBoardRoute,
+            ...taskRoutes,
             ...administrationRoutes.map((entry) => {
                 const { name, path, permissions } = entry
                 return {

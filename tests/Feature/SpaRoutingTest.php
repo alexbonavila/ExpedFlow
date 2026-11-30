@@ -12,12 +12,15 @@ test('serves the application shell on direct navigation to a recognized UI path'
     '/app/administration/users', '/app/administration/roles', '/app/administration/statuses',
     '/app/templates', '/app/administration/audit',
     '/app/clients', '/app/case-types', '/app/tags', '/app/cases', '/app/cases/new', '/app/cases/1',
+    '/app/board', '/app/cases/1/tasks', '/app/cases/1/tasks/new', '/app/tasks/1',
     '/app/cases/1/edit', '/app/cases/trash', '/app/cases/trash/1', '/app/incidents', '/app/incidents/1',
 ]);
 
 test('serves the UI not-found view with HTTP 404 within the application namespace', function () {
     $this->withoutVite();
 
+    $this->get('/app/tasks/01')->assertNotFound()->assertViewIs('app');
+    $this->get('/app/cases/1/tasks/unknown')->assertNotFound()->assertViewIs('app');
     $this->get('/app/cases/01')->assertNotFound()->assertViewIs('app');
     $this->get('/app/cases/trash/invalid')->assertNotFound()->assertViewIs('app');
     $this->get('/app/incidents/0')->assertNotFound()->assertViewIs('app');

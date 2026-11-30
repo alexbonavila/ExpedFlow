@@ -1,4 +1,17 @@
 const en = {
+    taskBoard: 'Task board',
+    taskDetail: 'Task details',
+    createTask: 'Create task',
+    editTask: 'Edit task',
+    description: 'Description',
+    chooseStatus: 'Choose a status',
+    date: 'Scheduled date',
+    time: 'Scheduled time',
+    allDay: 'All day',
+    observedStatuses:
+        'The full status catalog is unavailable for this account.',
+    verifyCreation:
+        'Check whether the task was created before submitting another task.',
     caseBoard: 'Case board',
     move: 'Move {name}',
     position: 'Position',
@@ -10,6 +23,18 @@ const en = {
 }
 type Messages = Record<keyof typeof en, string>
 const es: Messages = {
+    taskBoard: 'Tablero de tareas',
+    taskDetail: 'Detalle de la tarea',
+    createTask: 'Crear tarea',
+    editTask: 'Editar tarea',
+    description: 'Descripción',
+    chooseStatus: 'Selecciona un estado',
+    date: 'Fecha programada',
+    time: 'Hora programada',
+    allDay: 'Todo el día',
+    observedStatuses:
+        'El catálogo completo de estados no está disponible para esta cuenta.',
+    verifyCreation: 'Comprueba si la tarea se creó antes de enviar otra.',
     caseBoard: 'Tablero de expedientes',
     move: 'Mover {name}',
     position: 'Posición',
@@ -20,6 +45,19 @@ const es: Messages = {
     closeHidden: 'Cerrar expedientes ocultos ({count})',
 }
 const ca: Messages = {
+    taskBoard: 'Tauler de tasques',
+    taskDetail: 'Detall de la tasca',
+    createTask: 'Crea una tasca',
+    editTask: 'Edita la tasca',
+    description: 'Descripció',
+    chooseStatus: 'Tria un estat',
+    date: 'Data programada',
+    time: 'Hora programada',
+    allDay: 'Tot el dia',
+    observedStatuses:
+        'El catàleg complet d’estats no està disponible per a aquest compte.',
+    verifyCreation:
+        'Comprova si s’ha creat la tasca abans d’enviar-ne una altra.',
     caseBoard: 'Tauler d’expedients',
     move: 'Mou {name}',
     position: 'Posició',

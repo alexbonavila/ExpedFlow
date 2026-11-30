@@ -30,9 +30,12 @@ export function useBoardState<T>(
             !write.refreshRequired.value,
     )
 
-    async function persist(request: () => Promise<unknown>) {
+    async function persist<Result>(
+        request: () => Promise<Result>,
+        apply?: (result: Result) => void,
+    ) {
         if (!enabled.value) return
-        if (await write.run(request)) {
+        if (await write.run(request, apply)) {
             await read.reload()
         } else if (
             write.error.value instanceof ApiError &&

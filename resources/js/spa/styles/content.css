@@ -50,3 +50,7 @@
     cursor: grab;
     touch-action: none;
 }
+
+.expedflow-authored-text {
+    white-space: pre-wrap;
+}
