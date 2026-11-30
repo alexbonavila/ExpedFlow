@@ -5,6 +5,12 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../resources/js/spa/api'
 import CaseDetailPage from '../resources/js/spa/cases/CaseDetailPage.vue'
+import CaseFormPage from '../resources/js/spa/cases/CaseFormPage.vue'
+import {
+    draftFrom,
+    updatePayload,
+    validateDraft,
+} from '../resources/js/spa/cases/case-form'
 import CaseListPage from '../resources/js/spa/cases/CaseListPage.vue'
 import {
     caseRouteNames,
@@ -243,6 +249,222 @@ describe('Phase N active case views', () => {
         expect(wrapper.text()).not.toContain('Requester summary')
         expect(wrapper.text()).toContain('You do not have permission')
         expect(calls).toHaveLength(2)
+        wrapper.unmount()
+    })
+})
+
+const createGrants = [
+    'expedients.create',
+    'clients.view',
+    'expedient-types.view',
+    'statuses.view',
+]
+const copyGrants = [
+    ...createGrants,
+    'expedients.view',
+    'task-templates.view',
+    'tasks.create',
+]
+const storageFailure = {
+    status: 'failed',
+    code: 'storage_unavailable',
+    message: 'Storage unavailable.',
+    incident_id: 7,
+}
+
+function options(path: CaseEndpoint) {
+    if (path === '/expedient-types')
+        return {
+            data: [
+                { id: 2, name: 'Type', code: '05' },
+                { id: 6, name: 'Other', code: '06' },
+            ],
+        }
+    if (path === '/clients')
+        return {
+            data: [3, 5].map((id) => ({
+                id,
+                name: `Client ${id}`,
+                created_at: null,
+                updated_at: null,
+            })),
+        }
+    if (path === '/statuses')
+        return { data: [{ id: 4, name: 'Status', position: 0 }] }
+    return { data: [] }
+}
+
+describe('Phase N case editing and membership', () => {
+    it('requires explicit statuses, copies an empty template set and preserves a committed creation with failed storage', async () => {
+        const { calls, open } = await setup(copyGrants, (path, request) =>
+            request.method === 'POST'
+                ? { data: entry(1), storage: storageFailure }
+                : options(path),
+        )
+        const wrapper = await open(CaseFormPage)
+        await wrapper.get('#case-name').setValue('Case 1')
+        await wrapper.get('#case-form-expedient_type_id').setValue('2')
+        await wrapper.get('#case-form-requester_client_id').setValue('3')
+        await wrapper.get('form').trigger('submit')
+        expect(wrapper.get('#case-status_id-issues').text()).toContain(
+            'Select a value',
+        )
+        expect(calls.every(({ options }) => options.method === 'GET')).toBe(
+            true,
+        )
+        await wrapper.get('#case-form-status_id').setValue('4')
+        await wrapper.get('#case-copy-template').setValue(true)
+        await flushPromises()
+        expect(wrapper.text()).toContain('currently has no task templates')
+        await wrapper.get('form').trigger('submit')
+        expect(wrapper.get('#case-template-status-issues').text()).toContain(
+            'Select a value',
+        )
+        await wrapper.get('#case-template-status').setValue('4')
+        await wrapper.get('form').trigger('submit')
+        await flushPromises()
+        expect(
+            calls.filter(({ options }) => options.method === 'POST'),
+        ).toMatchObject([
+            {
+                path: '/expedients',
+                options: {
+                    body: {
+                        copy_template: true,
+                        template_status_id: 4,
+                        status_id: 4,
+                    },
+                },
+            },
+        ])
+        expect(wrapper.text()).toContain('Case created · 202600105')
+        expect(wrapper.text()).toContain('The case was saved.')
+        expect(wrapper.find('a[href^="/app/incidents"]').exists()).toBe(false)
+        expect(wrapper.find('form').exists()).toBe(false)
+        wrapper.unmount()
+    })
+
+    it('blocks duplicate unconfirmed saves and preserves input after a lost response', async () => {
+        let fail: (error: unknown) => void = vi.fn()
+        const pending = new Promise((_, reject) => {
+            fail = reject
+        })
+        const { open, calls } = await setup(createGrants, (path, request) =>
+            request.method === 'POST' ? pending : options(path),
+        )
+        const wrapper = await open(CaseFormPage)
+        await wrapper.get('#case-name').setValue('Case draft')
+        await wrapper.get('#case-form-expedient_type_id').setValue('2')
+        await wrapper.get('#case-form-requester_client_id').setValue('3')
+        await wrapper.get('#case-form-status_id').setValue('4')
+        await wrapper.get('form').trigger('submit')
+        await wrapper.get('form').trigger('submit')
+        fail(new ApiError('network'))
+        await flushPromises()
+        await wrapper.get('form').trigger('submit')
+        expect(
+            calls.filter(({ options }) => options.method === 'POST'),
+        ).toHaveLength(1)
+        expect(wrapper.text()).toContain('Creation could have completed')
+        expect(wrapper.get<HTMLInputElement>('#case-name').element.value).toBe(
+            'Case draft',
+        )
+        wrapper.unmount()
+    })
+
+    it('uses the returned summaries when editing without catalog access and sends only the changed nullable field', async () => {
+        const { open, calls } = await setup(
+            ['expedients.view', 'expedients.update'],
+            (_path, request) => ({
+                data: entry(1, {
+                    description: request.method === 'GET' ? 'Earlier' : null,
+                }),
+            }),
+        )
+        const wrapper = await open(CaseFormPage, { id: '1' })
+        expect(wrapper.text()).toContain(
+            'Some choices require additional catalog access',
+        )
+        expect(wrapper.text()).toContain('202600105')
+        expect(wrapper.get('#case-form-status_id').text()).toContain(
+            'Status summary',
+        )
+        await wrapper.get('#case-description').setValue('')
+        await wrapper.get('form').trigger('submit')
+        await flushPromises()
+        expect(calls.map(({ path }) => path)).toEqual([
+            '/expedients/1',
+            '/expedients/1',
+        ])
+        expect(calls[1].options.body).toMatchObject({ description: null })
+        expect(JSON.parse(JSON.stringify(calls[1].options.body))).toEqual({
+            description: null,
+        })
+        expect(wrapper.text()).toContain('Case updated.')
+        wrapper.unmount()
+    })
+
+    it('checks UTF-8 bytes and distinct clients while preserving omitted fields', () => {
+        const existing = entry(8)
+        const draft = {
+            ...draftFrom(existing),
+            description: '🙂'.repeat(16_384),
+            represented_client_id: existing.requester_client_id,
+        }
+        expect(validateDraft(draft, true)).toEqual({
+            description: 'descriptionLimit',
+            represented_client_id: 'distinctClients',
+        })
+        expect(updatePayload(draftFrom(existing), existing)).toEqual({})
+        expect(
+            updatePayload(
+                { ...draftFrom(existing), name: 'New name' },
+                existing,
+            ),
+        ).toEqual({ name: 'New name' })
+    })
+
+    it('saves tag membership separately and retains selection after a conflict', async () => {
+        const tag = {
+            id: 5,
+            name: 'Selected tag',
+            color: '#789ABC',
+            created_at: null,
+            updated_at: null,
+        }
+        let denied = true
+        const { calls, open } = await setup(
+            ['expedients.view', 'tags.view', 'tags.associate'],
+            (path, request) => {
+                if (path === '/expedients/1')
+                    return { data: entry(1, { tags: [tag] }) }
+                if (request.method === 'PUT') {
+                    if (denied) throw new ApiError('conflict', 409)
+                    return { data: { tag_ids: [] } }
+                }
+                return { data: [tag] }
+            },
+        )
+        const wrapper = await open(CaseDetailPage, { id: '1' })
+        await wrapper.get('input[type="checkbox"]').setValue(false)
+        await wrapper.get('form').trigger('submit')
+        await flushPromises()
+        expect(
+            wrapper.get<HTMLInputElement>('input[type="checkbox"]').element
+                .checked,
+        ).toBe(false)
+        expect(
+            calls.filter(({ options }) => options.method === 'PUT'),
+        ).toHaveLength(1)
+        denied = false
+        await wrapper.get('form').trigger('submit')
+        await flushPromises()
+        expect(wrapper.text()).toContain('Tag membership saved.')
+        expect(calls.at(-1)).toMatchObject({
+            path: '/expedients/1/tags',
+            options: { body: { tag_ids: [] } },
+        })
+        expect(wrapper.get('dl').text()).not.toContain('Selected tag')
         wrapper.unmount()
     })
 })

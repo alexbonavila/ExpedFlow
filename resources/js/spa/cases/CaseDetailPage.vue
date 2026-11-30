@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useSession } from '../session'
 import { useErrorText } from '../use-error-text'
 import CaseTags from './CaseTags.vue'
+import CaseMembership from './CaseMembership.vue'
 import CaseTimestamp from './CaseTimestamp.vue'
 import { access, caseRouteNames, parseId } from './contracts'
 import { useCaseAccess, useCasesApi, useScopedRead } from './scope'
@@ -106,6 +107,31 @@ const {
                     <dd class="col-sm-9"><CaseTags :tags="entry.tags" /></dd>
                 </template>
             </dl>
+            <template v-if="entry">
+                <RouterLink
+                    v-if="session.can(access.update)"
+                    :to="{
+                        name: caseRouteNames.edit,
+                        params: { id: entry.id },
+                    }"
+                    class="btn btn-outline-primary mb-3"
+                    >{{ t('phaseN.editCase') }}</RouterLink
+                >
+                <CaseMembership
+                    v-if="
+                        session.can(access.tags[0]) &&
+                        session.can(access.tagAssociation)
+                    "
+                    :id="entry.id"
+                    :scope="scope"
+                    :reject="reject"
+                    @updated="
+                        (tags) => {
+                            if (entry) entry = { ...entry, tags }
+                        }
+                    "
+                />
+            </template>
         </template>
     </section>
 </template>

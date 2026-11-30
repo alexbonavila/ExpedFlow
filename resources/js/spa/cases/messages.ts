@@ -1,4 +1,42 @@
 const en = {
+    editCase: 'Edit case',
+    caseSaved: 'Case updated.',
+    caseCreated: 'Case created',
+    choose: 'Select an option',
+    caseOptionsUnavailable:
+        'Creating a case requires access to clients, case types and statuses.',
+    limitedEdit:
+        'Some choices require additional catalog access. Their current values are shown.',
+    requiredChoice: 'Select a value.',
+    distinctClients:
+        'Choose a represented client different from the requesting client.',
+    descriptionLimit: 'Use at most 65,535 UTF-8 bytes.',
+    copyTemplate: 'Copy the task templates for this case type',
+    copyUnavailable:
+        'Copying templates requires additional case, type and task permissions.',
+    templateStatus: 'Initial status of copied tasks',
+    previewUnavailable:
+        'The template preview is unavailable. The server will verify whether copying is allowed.',
+    noTemplates: 'This type currently has no task templates.',
+    checklistCount: 'Checklist items: {count}',
+    checklistPermissions:
+        'Copying these checklists requires permission to view tasks and manage task checklists.',
+    caseCreateUnknown:
+        'Creation could have completed. Check the case list for the assigned code or ask someone with access to verify the result before creating again.',
+    confirmCreateAgain: 'I checked the result. Allow another attempt',
+    storageReady: 'Case storage is ready.',
+    caseStorageFailed:
+        'The case was saved. Open it to review or retry the storage operation.',
+    viewIncident: 'View incident {id}',
+    viewCase: 'View case',
+    noChanges: 'There are no changes to save.',
+    tagMembership: 'Tag membership',
+    saveTags: 'Save tags',
+    tagsSaved: 'Tag membership saved.',
+    annual_sequence_exhausted: 'This year’s case numbers have been used up.',
+    annual_sequence_inconsistent:
+        'The server could not assign a case number. Ask the installation administrator to check the annual sequence.',
+    case_order_exhausted: 'No more cases can be added to the selected status.',
     cases: 'Cases',
     status: 'Status',
     requester: 'Requesting client',
@@ -66,6 +104,46 @@ const en = {
 type Messages = Record<keyof typeof en, string>
 
 const es: Messages = {
+    editCase: 'Editar expediente',
+    caseSaved: 'Expediente actualizado.',
+    caseCreated: 'Expediente creado',
+    choose: 'Selecciona una opción',
+    caseOptionsUnavailable:
+        'Para crear un expediente necesitas acceso a clientes, tipos y estados.',
+    limitedEdit:
+        'Algunas opciones requieren acceso a otros catálogos. Se muestran sus valores actuales.',
+    requiredChoice: 'Selecciona un valor.',
+    distinctClients:
+        'El cliente representado debe ser distinto del solicitante.',
+    descriptionLimit: 'Usa un máximo de 65.535 bytes en UTF-8.',
+    copyTemplate: 'Copiar las plantillas de tareas de este tipo de expediente',
+    copyUnavailable:
+        'Para copiar plantillas necesitas permisos adicionales de expedientes, tipos y tareas.',
+    templateStatus: 'Estado inicial de las tareas copiadas',
+    previewUnavailable:
+        'La vista previa no está disponible. El servidor comprobará si se permite la copia.',
+    noTemplates: 'Este tipo no tiene plantillas de tareas.',
+    checklistCount: 'Elementos de la lista de comprobación: {count}',
+    checklistPermissions:
+        'Para copiar estas listas necesitas permiso para ver tareas y gestionar sus listas de comprobación.',
+    caseCreateUnknown:
+        'Es posible que el expediente se haya creado. Busca el código asignado en la lista o pide a alguien con acceso que compruebe el resultado antes de volver a crearlo.',
+    confirmCreateAgain: 'He comprobado el resultado. Permitir otro intento',
+    storageReady: 'El almacenamiento del expediente está listo.',
+    caseStorageFailed:
+        'El expediente se ha guardado. Ábrelo para revisar o reintentar la operación de almacenamiento.',
+    viewIncident: 'Ver incidencia {id}',
+    viewCase: 'Ver expediente',
+    noChanges: 'No hay cambios que guardar.',
+    tagMembership: 'Etiquetas asignadas',
+    saveTags: 'Guardar etiquetas',
+    tagsSaved: 'Se han guardado las etiquetas asignadas.',
+    annual_sequence_exhausted:
+        'Se han agotado los números de expediente de este año.',
+    annual_sequence_inconsistent:
+        'El servidor no pudo asignar un número de expediente. Pide al administrador de la instalación que compruebe la secuencia anual.',
+    case_order_exhausted:
+        'No se pueden añadir más expedientes al estado seleccionado.',
     cases: 'Expedientes',
     status: 'Estado',
     requester: 'Cliente solicitante',
@@ -133,6 +211,46 @@ const es: Messages = {
 }
 
 const ca: Messages = {
+    editCase: 'Edita l’expedient',
+    caseSaved: 'Expedient actualitzat.',
+    caseCreated: 'Expedient creat',
+    choose: 'Tria una opció',
+    caseOptionsUnavailable:
+        'Per crear un expedient necessites accés a clients, tipus i estats.',
+    limitedEdit:
+        'Algunes opcions requereixen accés a altres catàlegs. Se’n mostren els valors actuals.',
+    requiredChoice: 'Tria un valor.',
+    distinctClients:
+        'El client representat ha de ser diferent del sol·licitant.',
+    descriptionLimit: 'Fes servir com a màxim 65.535 bytes en UTF-8.',
+    copyTemplate: 'Copia les plantilles de tasques d’aquest tipus d’expedient',
+    copyUnavailable:
+        'Per copiar plantilles necessites permisos addicionals d’expedients, tipus i tasques.',
+    templateStatus: 'Estat inicial de les tasques copiades',
+    previewUnavailable:
+        'La previsualització no està disponible. El servidor comprovarà si es permet la còpia.',
+    noTemplates: 'Aquest tipus no té plantilles de tasques.',
+    checklistCount: 'Elements de la llista de comprovació: {count}',
+    checklistPermissions:
+        'Per copiar aquestes llistes necessites permís per veure tasques i gestionar-ne les llistes de comprovació.',
+    caseCreateUnknown:
+        'És possible que l’expedient s’hagi creat. Cerca el codi assignat a la llista o demana a algú amb accés que comprovi el resultat abans de tornar-lo a crear.',
+    confirmCreateAgain: 'He comprovat el resultat. Permet un altre intent',
+    storageReady: 'L’emmagatzematge de l’expedient està preparat.',
+    caseStorageFailed:
+        'L’expedient s’ha desat. Obre’l per revisar o tornar a provar l’operació d’emmagatzematge.',
+    viewIncident: 'Mostra la incidència {id}',
+    viewCase: 'Mostra l’expedient',
+    noChanges: 'No hi ha canvis per desar.',
+    tagMembership: 'Etiquetes assignades',
+    saveTags: 'Desa les etiquetes',
+    tagsSaved: 'S’han desat les etiquetes assignades.',
+    annual_sequence_exhausted:
+        'S’han esgotat els números d’expedient d’aquest any.',
+    annual_sequence_inconsistent:
+        'El servidor no ha pogut assignar un número d’expedient. Demana a l’administrador de la instal·lació que comprovi la seqüència anual.',
+    case_order_exhausted:
+        'No es poden afegir més expedients a l’estat seleccionat.',
     cases: 'Expedients',
     status: 'Estat',
     requester: 'Client sol·licitant',
