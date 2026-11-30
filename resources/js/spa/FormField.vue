@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 
-const props = defineProps<{ label: string; error?: string }>()
-const id = useId()
+const props = defineProps<{ label: string; error?: string; inputId?: string }>()
+const fallbackId = useId()
+const id = computed(() => props.inputId ?? fallbackId)
 const attributes = computed(() => ({
-    id,
+    id: id.value,
     'aria-invalid': props.error ? true : undefined,
-    'aria-describedby': props.error ? `${id}-error` : undefined,
+    'aria-describedby': props.error ? `${id.value}-error` : undefined,
 }))
 </script>
 

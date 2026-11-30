@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError } from '../api'
+import ConfirmAction from '../administration/ConfirmAction.vue'
 import { useSession } from '../session'
 import { useErrorText } from '../use-error-text'
 import { access, type CaseRecord } from './contracts'
@@ -20,7 +21,6 @@ const api = useCasesApi()
 const session = useSession()
 const errorText = useErrorText()
 const selected = ref<Operation>()
-const cancelButton = useTemplateRef('cancel')
 const actions = useTemplateRef('actions')
 const write = useScopedWrite(
     computed(() => props.scope),
@@ -51,12 +51,10 @@ const error = computed(() => {
     return errorText(failure)
 })
 
-async function ask(operation: Operation) {
+function ask(operation: Operation) {
     if (!available.value.includes(operation) || write.pending.value) return
     selected.value = operation
     write.reset()
-    await nextTick()
-    cancelButton.value?.focus()
 }
 
 async function cancel() {
@@ -88,7 +86,7 @@ function confirm() {
 
 <template>
     <div v-if="available.length" class="mb-3">
-        <div v-if="!selected" ref="actions" class="d-flex flex-wrap gap-2">
+        <div v-if="!selected" ref="actions" class="expedflow-actions">
             <button
                 v-for="operation in available"
                 :key="operation"
@@ -105,49 +103,21 @@ function confirm() {
                 {{ t(`phaseN.${operation}`) }}
             </button>
         </div>
-        <div
+        <ConfirmAction
             v-else
-            class="alert alert-warning"
-            role="group"
-            aria-labelledby="case-lifecycle-confirmation"
+            :prompt="
+                t(`phaseN.${confirmation[selected]}`, {
+                    code: entry.code,
+                    name: entry.name,
+                })
+            "
+            :pending="write.pending.value"
+            :label="t(`phaseN.${selected}`)"
+            :destructive="selected !== 'restore'"
+            @cancel="cancel"
+            @confirm="confirm"
         >
-            <p id="case-lifecycle-confirmation">
-                {{
-                    t(`phaseN.${confirmation[selected]}`, {
-                        code: entry.code,
-                        name: entry.name,
-                    })
-                }}
-            </p>
-            <div class="d-flex flex-wrap gap-2">
-                <button
-                    ref="cancel"
-                    type="button"
-                    class="btn btn-outline-secondary"
-                    :disabled="write.pending.value"
-                    @click="cancel"
-                >
-                    {{ t('phaseN.cancel') }}
-                </button>
-                <button
-                    type="button"
-                    class="btn"
-                    :class="
-                        selected === 'restore' ? 'btn-primary' : 'btn-danger'
-                    "
-                    :disabled="write.pending.value"
-                    @click="confirm"
-                >
-                    {{
-                        t(
-                            write.pending.value
-                                ? 'phaseN.pending'
-                                : `phaseN.${selected}`,
-                        )
-                    }}
-                </button>
-            </div>
             <p v-if="error" class="mb-0 mt-2" role="alert">{{ error }}</p>
-        </div>
+        </ConfirmAction>
     </div>
 </template>

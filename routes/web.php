@@ -12,6 +12,15 @@ Route::view('/app/administration/roles', 'app')->name('spa.roles');
 Route::view('/app/administration/statuses', 'app')->name('spa.statuses');
 Route::view('/app/templates', 'app')->name('spa.templates');
 Route::view('/app/administration/audit', 'app')->name('spa.audit');
+Route::prefix('/app')->group(function () {
+    foreach (['clients', 'case-types', 'tags', 'cases', 'cases/new', 'cases/trash', 'incidents'] as $path) {
+        Route::view($path, 'app');
+    }
+
+    foreach (['cases/{id}/edit', 'cases/{id}', 'cases/trash/{id}', 'incidents/{id}'] as $path) {
+        Route::view($path, 'app')->where('id', '[1-9][0-9]*');
+    }
+});
 Route::view('/app/{path}', 'app', status: 404)->where('path', '.+');
 
 if (app()->environment('testing')) {

@@ -177,7 +177,7 @@ function storageMessage(value: StorageOutcome) {
 </script>
 
 <template>
-    <section aria-labelledby="case-storage">
+    <section :aria-label="t('phaseN.storage')">
         <h2 id="case-storage">{{ t('phaseN.storage') }}</h2>
         <div
             v-if="result"

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { ApiError } from '../resources/js/spa/api'
+import { describe, expect, it, vi } from 'vitest'
+import { ApiError, createApiClient } from '../resources/js/spa/api'
 import {
     caseRecord,
     trashedCase,
@@ -233,4 +233,55 @@ describe('Phase N case endpoints', () => {
             expect(calls).toHaveLength(1)
         },
     )
+})
+
+it('uses the shared session transport for a multipart write and typed storage errors', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>()
+    const api = createApiClient(
+        () => 'ca',
+        fetch,
+        () => 'XSRF-TOKEN=synthetic%3D',
+    )
+    const file = new File(['sample'], 'sample.pdf', { type: 'application/pdf' })
+    fetch.mockResolvedValueOnce(
+        Response.json(
+            { code: 'upload_saved', message: 'Saved', case_id: 5 },
+            { status: 201 },
+        ),
+    )
+    await expect(api.cases.upload(5, file)).resolves.toMatchObject({
+        code: 'upload_saved',
+        case_id: 5,
+    })
+    const [path, init] = fetch.mock.calls[0]
+    expect(path).toBe('/api/v1/expedients/5/uploads')
+    expect(init).toMatchObject({
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+    })
+    const headers = new Headers(init?.headers)
+    expect(headers.get('Content-Type')).toBeNull()
+    expect(headers.get('Accept-Language')).toBe('ca')
+    expect(headers.get('X-XSRF-TOKEN')).toBe('synthetic=')
+    expect(init?.body).toBeInstanceOf(FormData)
+    expect((init?.body as FormData).get('file')).toEqual(file)
+    fetch.mockResolvedValueOnce(Response.json(failure, { status: 503 }))
+    await expect(api.cases.retryStorage(5)).resolves.toEqual(failure)
+    fetch.mockResolvedValueOnce(
+        Response.json(
+            { code: 'service_unavailable', message: 'Unavailable' },
+            { status: 503 },
+        ),
+    )
+    await expect(api.cases.retryStorage(5)).rejects.toMatchObject({
+        kind: 'server',
+        status: 503,
+    })
+    fetch.mockResolvedValueOnce(new Response('too large', { status: 413 }))
+    await expect(api.cases.upload(5, file)).rejects.toMatchObject({
+        kind: 'payloadTooLarge',
+        status: 413,
+    })
+    expect(fetch).toHaveBeenCalledTimes(4)
 })

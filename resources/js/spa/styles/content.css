@@ -12,3 +12,9 @@
     border: 1px solid var(--expedflow-muted-ink);
     border-radius: var(--bs-border-radius);
 }
+
+.expedflow-tag-swatch {
+    display: inline-block;
+    inline-size: 0.875em;
+    block-size: 0.875em;
+}

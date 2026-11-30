@@ -12,11 +12,9 @@ const { t } = useI18n()
             <span
                 v-if="isTagColor(tag.color)"
                 aria-hidden="true"
-                class="d-inline-block rounded border me-1"
+                class="expedflow-tag-swatch rounded border me-1"
                 :style="{
                     backgroundColor: tag.color,
-                    width: '.75em',
-                    height: '.75em',
                 }"
             ></span
             >{{ tag.name }}

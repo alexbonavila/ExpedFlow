@@ -27,12 +27,14 @@ import {
     type CaseDraft,
     type CaseIssues,
 } from './case-form'
-import CaseFieldIssues from './CaseFieldIssues.vue'
+import FormField from '../FormField.vue'
+import TextField from '../TextField.vue'
+import SubmitButton from '../SubmitButton.vue'
+import { useFieldErrors } from '../use-field-errors'
 import CaseStoragePanel from './CaseStoragePanel.vue'
 import type { CreatedCase } from './decoders'
 import {
     ambiguousWrite,
-    fieldErrors,
     useCaseAccess,
     useCasesApi,
     useScopedRead,
@@ -262,11 +264,10 @@ function submit() {
     }
 }
 
-function issue(field: keyof CaseDraft): readonly string[] {
+const serverIssue = useFieldErrors(() => write.error.value)
+function issue(field: keyof CaseDraft): string | undefined {
     const local = localIssues.value[field]
-    return local
-        ? [t(`phaseN.${local}`)]
-        : fieldErrors(write.error.value, field)
+    return local ? t(`phaseN.${local}`) : serverIssue(field)
 }
 
 const codes = [
@@ -401,113 +402,89 @@ function writeError(error: unknown) {
                     <fieldset
                         :disabled="write.pending.value || creationUnconfirmed"
                     >
-                        <div class="mb-3">
-                            <label for="case-name" class="form-label">{{
-                                t('phaseN.name')
-                            }}</label>
-                            <input
-                                id="case-name"
-                                v-model="draft.name"
-                                required
-                                class="form-control"
-                                :aria-invalid="!!issue('name').length"
-                                :aria-describedby="
-                                    issue('name').length
-                                        ? 'case-name-issues'
-                                        : undefined
-                                "
-                            />
-                            <CaseFieldIssues
-                                id="case-name-issues"
-                                :items="issue('name')"
-                            />
-                        </div>
-                        <div class="mb-3">
-                            <label for="case-description" class="form-label">{{
-                                t('phaseN.description')
-                            }}</label>
+                        <TextField
+                            v-model="draft.name"
+                            input-id="case-name"
+                            :label="t('phaseN.name')"
+                            :error="issue('name')"
+                            required
+                        />
+                        <FormField
+                            v-slot="{ attributes }"
+                            input-id="case-description"
+                            :label="t('phaseN.description')"
+                            :error="issue('description')"
+                        >
                             <textarea
-                                id="case-description"
+                                v-bind="attributes"
                                 v-model="draft.description"
                                 rows="4"
                                 class="form-control"
-                                :aria-invalid="!!issue('description').length"
-                                :aria-describedby="
-                                    issue('description').length
-                                        ? 'case-description-issues'
-                                        : undefined
-                                "
                             ></textarea>
-                            <CaseFieldIssues
-                                id="case-description-issues"
-                                :items="issue('description')"
-                            />
-                        </div>
+                        </FormField>
                         <div class="row">
                             <div
                                 v-for="choice in choices"
                                 :key="choice.field"
                                 class="col-sm-6 mb-3"
                             >
-                                <label
-                                    :for="`case-form-${choice.field}`"
-                                    class="form-label"
-                                    >{{ t(`phaseN.${choice.label}`) }}</label
+                                <FormField
+                                    v-slot="{ attributes }"
+                                    :label="t(`phaseN.${choice.label}`)"
+                                    :input-id="`case-form-${choice.field}`"
+                                    :error="issue(choice.field)"
                                 >
-                                <select
-                                    :id="`case-form-${choice.field}`"
-                                    v-model="draft[choice.field]"
-                                    class="form-select"
-                                    :required="
-                                        choice.field !== 'represented_client_id'
-                                    "
-                                    :disabled="
-                                        !choice.allowed ||
-                                        !choice.options?.length
-                                    "
-                                    :aria-invalid="!!issue(choice.field).length"
-                                    :aria-describedby="
-                                        issue(choice.field).length
-                                            ? `case-${choice.field}-issues`
-                                            : undefined
-                                    "
-                                >
-                                    <option
-                                        v-if="
-                                            choice.field ===
+                                    <select
+                                        v-bind="attributes"
+                                        v-model="draft[choice.field]"
+                                        class="form-select"
+                                        :required="
+                                            choice.field !==
                                             'represented_client_id'
                                         "
-                                        :value="null"
-                                    >
-                                        {{ t('phaseN.none') }}
-                                    </option>
-                                    <option v-else :value="undefined" disabled>
-                                        {{ t('phaseN.choose') }}
-                                    </option>
-                                    <option
-                                        v-if="
-                                            choice.current &&
-                                            !choice.options?.some(
-                                                ({ id }) =>
-                                                    id === choice.current?.id,
-                                            )
+                                        :disabled="
+                                            !choice.allowed ||
+                                            !choice.options?.length
                                         "
-                                        :value="choice.current.id"
                                     >
-                                        {{ choice.current.name }}
-                                    </option>
-                                    <option
-                                        v-for="option in choice.options"
-                                        :key="option.id"
-                                        :value="option.id"
-                                    >
-                                        {{ option.name }}
-                                    </option>
-                                </select>
-                                <CaseFieldIssues
-                                    :id="`case-${choice.field}-issues`"
-                                    :items="issue(choice.field)"
-                                />
+                                        <option
+                                            v-if="
+                                                choice.field ===
+                                                'represented_client_id'
+                                            "
+                                            :value="null"
+                                        >
+                                            {{ t('phaseN.none') }}
+                                        </option>
+                                        <option
+                                            v-else
+                                            :value="undefined"
+                                            disabled
+                                        >
+                                            {{ t('phaseN.choose') }}
+                                        </option>
+                                        <option
+                                            v-if="
+                                                choice.current &&
+                                                !choice.options?.some(
+                                                    ({ id }) =>
+                                                        id ===
+                                                        choice.current?.id,
+                                                )
+                                            "
+                                            :value="choice.current.id"
+                                        >
+                                            {{ choice.current.name }}
+                                        </option>
+                                        <option
+                                            v-for="option in choice.options"
+                                            :key="option.id"
+                                            :value="option.id"
+                                        >
+                                            {{ option.name }}
+                                        </option>
+                                    </select>
+                                </FormField>
                             </div>
                         </div>
                         <div v-if="!editing" class="mb-3">
@@ -518,11 +495,9 @@ function writeError(error: unknown) {
                                     type="checkbox"
                                     class="form-check-input"
                                     :disabled="!draft.expedient_type_id"
-                                    :aria-invalid="
-                                        issue('copy_template').length > 0
-                                    "
+                                    :aria-invalid="!!issue('copy_template')"
                                     :aria-describedby="
-                                        issue('copy_template').length
+                                        issue('copy_template')
                                             ? 'case-copy-issues'
                                             : undefined
                                     "
@@ -532,45 +507,38 @@ function writeError(error: unknown) {
                                 }}</span>
                             </label>
                             <p v-else>{{ t('phaseN.copyUnavailable') }}</p>
-                            <CaseFieldIssues
+                            <p
+                                v-if="issue('copy_template')"
                                 id="case-copy-issues"
-                                :items="issue('copy_template')"
-                            />
+                                class="invalid-feedback d-block"
+                            >
+                                {{ issue('copy_template') }}
+                            </p>
                             <div v-if="draft.copy_template" class="mt-2">
-                                <label
-                                    for="case-template-status"
-                                    class="form-label"
-                                    >{{ t('phaseN.templateStatus') }}</label
+                                <FormField
+                                    v-slot="{ attributes }"
+                                    input-id="case-template-status"
+                                    :label="t('phaseN.templateStatus')"
+                                    :error="issue('template_status_id')"
                                 >
-                                <select
-                                    id="case-template-status"
-                                    v-model="draft.template_status_id"
-                                    required
-                                    class="form-select"
-                                    :aria-invalid="
-                                        !!issue('template_status_id').length
-                                    "
-                                    :aria-describedby="
-                                        issue('template_status_id').length
-                                            ? 'case-template-status-issues'
-                                            : undefined
-                                    "
-                                >
-                                    <option :value="undefined" disabled>
-                                        {{ t('phaseN.choose') }}
-                                    </option>
-                                    <option
-                                        v-for="option in catalogs?.statuses"
-                                        :key="option.id"
-                                        :value="option.id"
+                                    <select
+                                        v-bind="attributes"
+                                        v-model="draft.template_status_id"
+                                        required
+                                        class="form-select"
                                     >
-                                        {{ option.name }}
-                                    </option>
-                                </select>
-                                <CaseFieldIssues
-                                    id="case-template-status-issues"
-                                    :items="issue('template_status_id')"
-                                />
+                                        <option :value="undefined" disabled>
+                                            {{ t('phaseN.choose') }}
+                                        </option>
+                                        <option
+                                            v-for="option in catalogs?.statuses"
+                                            :key="option.id"
+                                            :value="option.id"
+                                        >
+                                            {{ option.name }}
+                                        </option>
+                                    </select>
+                                </FormField>
                                 <p v-if="previewPending" role="status">
                                     {{ t('phaseN.loading') }}
                                 </p>
@@ -608,19 +576,12 @@ function writeError(error: unknown) {
                                 </p>
                             </div>
                         </div>
-                        <button
-                            type="submit"
-                            class="btn btn-primary"
+                        <SubmitButton
+                            :label="t('phaseN.save')"
+                            :pending-label="t('phaseN.pending')"
+                            :pending="write.pending.value"
                             :disabled="copyBlocked || previewPending"
-                        >
-                            {{
-                                t(
-                                    write.pending.value
-                                        ? 'phaseN.pending'
-                                        : 'phaseN.save',
-                                )
-                            }}
-                        </button>
+                        />
                     </fieldset>
                 </form>
             </template>

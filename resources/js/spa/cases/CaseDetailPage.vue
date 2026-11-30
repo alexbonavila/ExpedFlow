@@ -133,10 +133,7 @@ function complete(operation: keyof typeof messages) {
                     {{ entry.represented_client?.name ?? t('phaseN.none') }}
                 </dd>
                 <dt class="col-sm-3">{{ t('phaseN.description') }}</dt>
-                <dd
-                    class="col-sm-9"
-                    style="white-space: pre-wrap; overflow-wrap: anywhere"
-                >
+                <dd class="col-sm-9 expedflow-preformatted text-break">
                     {{ entry.description ?? t('phaseN.none') }}
                 </dd>
                 <dt class="col-sm-3">{{ t('phaseN.created') }}</dt>

@@ -173,7 +173,7 @@ describe('Phase N catalogs', () => {
                 throw new ApiError('conflict', 409, 'client_name_conflict')
             },
         )
-        expect(wrapper.text()).toContain('No results found.')
+        expect(wrapper.text()).toContain('No records found.')
         await wrapper.get('button.btn-primary').trigger('click')
         await wrapper.get('form.card').trigger('submit')
         expect(wrapper.text()).toContain('between 1 and 255')

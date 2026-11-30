@@ -62,3 +62,14 @@ test.each([
     const { router } = fixture()
     expect(safeReturn(router, value)).toBe('/app')
 })
+
+test('restores an exact Phase N dynamic route after authentication', async () => {
+    const { api, router } = fixture()
+    api.me.mockRejectedValueOnce(new ApiError('unauthenticated', 401))
+    await router.push('/app/cases/trash/42')
+    expect(router.currentRoute.value.fullPath).toBe(
+        '/login?return=/app/cases/trash/42',
+    )
+    expect(safeReturn(router, '/app/cases/042')).toBe('/app')
+    expect(safeReturn(router, '/app/cases/42/')).toBe('/app')
+})

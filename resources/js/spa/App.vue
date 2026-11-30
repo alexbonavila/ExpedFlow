@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { administrationRoutes, allowed } from './administration/routes'
 import { ApiError } from './api'
+import { caseNavigation } from './cases/routes'
 import AppShell from './AppShell.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
 import LanguagePicker from './LanguagePicker.vue'
@@ -36,7 +37,7 @@ const denied = computed(
         ),
 )
 const links = computed(() =>
-    administrationRoutes.filter((entry) =>
+    [...administrationRoutes, ...caseNavigation].filter((entry) =>
         allowed(
             entry.permissions,
             session.can,
@@ -111,7 +112,7 @@ async function logout(): Promise<void> {
                 class="nav-link px-3 py-2 rounded expedflow-home-link"
                 :to="{ name: entry.name }"
             >
-                {{ t(entry.name) }}
+                {{ t('label' in entry ? entry.label : entry.name) }}
             </RouterLink>
         </template>
         <template #controls>

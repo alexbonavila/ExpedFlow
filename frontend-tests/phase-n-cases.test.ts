@@ -319,7 +319,7 @@ describe('Phase N case editing and membership', () => {
         await wrapper.get('#case-form-expedient_type_id').setValue('2')
         await wrapper.get('#case-form-requester_client_id').setValue('3')
         await wrapper.get('form').trigger('submit')
-        expect(wrapper.get('#case-status_id-issues').text()).toContain(
+        expect(wrapper.get('#case-form-status_id-error').text()).toContain(
             'Select a value',
         )
         expect(calls.every(({ options }) => options.method === 'GET')).toBe(
@@ -330,7 +330,7 @@ describe('Phase N case editing and membership', () => {
         await flushPromises()
         expect(wrapper.text()).toContain('currently has no task templates')
         await wrapper.get('form').trigger('submit')
-        expect(wrapper.get('#case-template-status-issues').text()).toContain(
+        expect(wrapper.get('#case-template-status-error').text()).toContain(
             'Select a value',
         )
         await wrapper.get('#case-template-status').setValue('4')
@@ -613,7 +613,7 @@ describe('Phase N storage, incidents and CSV', () => {
         const wrapper = await open(CaseDetailPage, { id: '1' })
         expect(wrapper.text()).toContain('Storage status has not been verified')
         await wrapper
-            .get('section[aria-labelledby="case-storage"] button')
+            .get('section[aria-label="Case storage"] button')
             .trigger('click')
         await flushPromises()
         expect(wrapper.text()).toContain('Please wait.')
@@ -624,13 +624,13 @@ describe('Phase N storage, incidents and CSV', () => {
         ])
         ready = true
         await wrapper
-            .get('section[aria-labelledby="case-storage"] button')
+            .get('section[aria-label="Case storage"] button')
             .trigger('click')
         await flushPromises()
         expect(wrapper.text()).toContain('Case storage is ready.')
         unconfirmed = true
         await wrapper
-            .get('section[aria-labelledby="case-storage"] button')
+            .get('section[aria-label="Case storage"] button')
             .trigger('click')
         await flushPromises()
         expect(wrapper.text()).toContain('Storage status has not been verified')

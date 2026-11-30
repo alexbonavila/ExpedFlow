@@ -3,7 +3,10 @@ import { computed, reactive, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../session'
 import { useErrorText } from '../use-error-text'
-import CasePagination from './CasePagination.vue'
+import PageControls from '../administration/PageControls.vue'
+import { usePagination } from '../administration/pagination'
+import RecordTable from '../RecordTable.vue'
+import RequestFeedback from '../administration/RequestFeedback.vue'
 import CaseTags from './CaseTags.vue'
 import CaseTimestamp from './CaseTimestamp.vue'
 import { buildCaseCsv, downloadCaseCsv } from './csv'
@@ -15,7 +18,6 @@ import {
     type CaseRecord,
     type TrashedCase,
 } from './contracts'
-import { paginate } from './pagination'
 import { useCaseAccess, useCasesApi, useScopedRead } from './scope'
 import { useCasesWorkspace } from './workspace'
 
@@ -133,7 +135,7 @@ const selectors = computed(
         ] as const,
 )
 const rows = computed(() => data.value ?? [])
-const { page, pages, visibleRows } = paginate(() => rows.value)
+const { page, pages, visible: visibleRows } = usePagination(data, 10)
 watch(
     listScope,
     () => {
@@ -178,7 +180,33 @@ function exportCases() {
 
 <template>
     <section>
-        <h1>{{ t(trashed ? 'phaseN.trash' : 'phaseN.cases') }}</h1>
+        <div class="expedflow-page-heading">
+            <h1>{{ t(trashed ? 'phaseN.trash' : 'phaseN.cases') }}</h1>
+            <div v-if="scope" class="expedflow-actions">
+                <RouterLink
+                    v-if="
+                        trashed
+                            ? session.can(access.cases)
+                            : canReadTrash(session.can)
+                    "
+                    :to="{
+                        name: trashed
+                            ? caseRouteNames.cases
+                            : caseRouteNames.trash,
+                    }"
+                    class="btn btn-outline-secondary me-2 mb-3"
+                >
+                    {{ t(trashed ? 'phaseN.returnToCases' : 'phaseN.trash') }}
+                </RouterLink>
+                <RouterLink
+                    v-if="!trashed && session.can(access.create)"
+                    :to="{ name: caseRouteNames.create }"
+                    class="btn btn-primary mb-3"
+                >
+                    {{ t('phaseN.createCase') }}
+                </RouterLink>
+            </div>
+        </div>
         <div v-if="denied" class="alert alert-warning" role="alert">
             {{ t('forbidden') }}
             <button
@@ -193,26 +221,6 @@ function exportCases() {
             <p v-if="notice" class="alert alert-success" role="status">
                 {{ t(`phaseN.${notice}`) }}
             </p>
-            <RouterLink
-                v-if="
-                    trashed
-                        ? session.can(access.cases)
-                        : canReadTrash(session.can)
-                "
-                :to="{
-                    name: trashed ? caseRouteNames.cases : caseRouteNames.trash,
-                }"
-                class="btn btn-outline-secondary me-2 mb-3"
-            >
-                {{ t(trashed ? 'phaseN.returnToCases' : 'phaseN.trash') }}
-            </RouterLink>
-            <RouterLink
-                v-if="!trashed && session.can(access.create)"
-                :to="{ name: caseRouteNames.create }"
-                class="btn btn-primary mb-3"
-            >
-                {{ t('phaseN.createCase') }}
-            </RouterLink>
             <form class="row g-2 mb-3" @submit.prevent="apply">
                 <div class="col-12 col-md-6">
                     <label class="form-label" for="case-search">{{
@@ -343,7 +351,7 @@ function exportCases() {
                         {{ t('retry') }}
                     </button>
                 </div>
-                <div class="col-12 d-flex flex-wrap gap-2">
+                <div class="col-12 expedflow-actions">
                     <button type="submit" class="btn btn-outline-primary">
                         {{ t('phaseN.filter') }}
                     </button>
@@ -356,20 +364,13 @@ function exportCases() {
                     </button>
                 </div>
             </form>
-            <p v-if="pending" role="status">{{ t('phaseN.loading') }}</p>
-            <div v-else-if="error" class="alert alert-danger" role="alert">
-                {{ errorText(error) }}
-                <button
-                    type="button"
-                    class="btn btn-outline-secondary"
-                    @click="reload"
-                >
-                    {{ t('retry') }}
-                </button>
-            </div>
-            <p v-else-if="rows.length === 0" role="status">
-                {{ t('phaseN.empty') }}
-            </p>
+            <RequestFeedback
+                v-if="pending || error || rows.length === 0"
+                :pending="pending"
+                :error="error"
+                :empty="rows.length === 0"
+                :retry="reload"
+            />
             <template v-else>
                 <button
                     v-if="!trashed"
@@ -379,87 +380,69 @@ function exportCases() {
                 >
                     {{ t('phaseN.exportCsv') }}
                 </button>
-                <div
-                    class="table-responsive"
-                    tabindex="0"
-                    role="region"
-                    :aria-label="t(trashed ? 'phaseN.trash' : 'phaseN.cases')"
-                >
-                    <table class="table table-striped align-middle">
-                        <thead>
-                            <tr>
-                                <th
-                                    v-for="column in [
-                                        'code',
-                                        'name',
-                                        'type',
-                                        'requester',
-                                        'represented',
-                                        'status',
-                                        'created',
-                                    ]"
-                                    :key="column"
-                                    scope="col"
-                                >
-                                    {{ t(`phaseN.${column}`) }}
-                                </th>
-                                <th v-if="canViewTags" scope="col">
-                                    {{ t('phaseN.tags') }}
-                                </th>
-                                <th v-if="trashed" scope="col">
-                                    {{ t('phaseN.trashedAt') }}
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="row in visibleRows" :key="row.id">
-                                <th scope="row">
-                                    <RouterLink
-                                        :to="{
-                                            name: trashed
-                                                ? caseRouteNames.trashed
-                                                : caseRouteNames.detail,
-                                            params: { id: row.id },
-                                        }"
-                                        :aria-label="
-                                            t('phaseN.openCase', {
-                                                code: row.code,
-                                            })
-                                        "
-                                        >{{ row.code }}</RouterLink
-                                    >
-                                </th>
-                                <td>{{ row.name }}</td>
-                                <td>{{ row.type.name }}</td>
-                                <td>{{ row.requester.name }}</td>
-                                <td>
-                                    {{
-                                        row.represented_client?.name ??
-                                        t('phaseN.none')
-                                    }}
-                                </td>
-                                <td>{{ row.status.name }}</td>
-                                <td>
-                                    <CaseTimestamp :value="row.created_at" />
-                                </td>
-                                <td v-if="canViewTags">
-                                    <CaseTags
-                                        v-if="row.tags"
-                                        :tags="row.tags"
-                                    />
-                                </td>
-                                <td v-if="trashed && 'deleted_at' in row">
-                                    <CaseTimestamp :value="row.deleted_at" />
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-                <CasePagination
-                    v-model="page"
-                    :pages="pages"
-                    :count="rows.length"
-                />
+                <RecordTable
+                    :caption="t(trashed ? 'phaseN.trash' : 'phaseN.cases')"
+                    ><template #head>
+                        <th
+                            v-for="column in [
+                                'code',
+                                'name',
+                                'type',
+                                'requester',
+                                'represented',
+                                'status',
+                                'created',
+                            ]"
+                            :key="column"
+                            scope="col"
+                        >
+                            {{ t(`phaseN.${column}`) }}
+                        </th>
+                        <th v-if="canViewTags" scope="col">
+                            {{ t('phaseN.tags') }}
+                        </th>
+                        <th v-if="trashed" scope="col">
+                            {{ t('phaseN.trashedAt') }}
+                        </th>
+                    </template>
+                    <tr v-for="row in visibleRows" :key="row.id">
+                        <th scope="row">
+                            <RouterLink
+                                :to="{
+                                    name: trashed
+                                        ? caseRouteNames.trashed
+                                        : caseRouteNames.detail,
+                                    params: { id: row.id },
+                                }"
+                                :aria-label="
+                                    t('phaseN.openCase', {
+                                        code: row.code,
+                                    })
+                                "
+                                >{{ row.code }}</RouterLink
+                            >
+                        </th>
+                        <td>{{ row.name }}</td>
+                        <td>{{ row.type.name }}</td>
+                        <td>{{ row.requester.name }}</td>
+                        <td>
+                            {{
+                                row.represented_client?.name ?? t('phaseN.none')
+                            }}
+                        </td>
+                        <td>{{ row.status.name }}</td>
+                        <td>
+                            <CaseTimestamp :value="row.created_at" />
+                        </td>
+                        <td v-if="canViewTags">
+                            <CaseTags v-if="row.tags" :tags="row.tags" />
+                        </td>
+                        <td v-if="trashed && 'deleted_at' in row">
+                            <CaseTimestamp :value="row.deleted_at" />
+                        </td>
+                    </tr>
+                </RecordTable>
+                <PageControls v-model="page" :pages="pages" />
             </template>
         </template>
     </section>

@@ -10,6 +10,11 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError } from '../api'
+import ConfirmAction from '../administration/ConfirmAction.vue'
+import RequestFeedback from '../administration/RequestFeedback.vue'
+import FormActions from '../FormActions.vue'
+import TextField from '../TextField.vue'
+import { useFieldErrors } from '../use-field-errors'
 import { useSession } from '../session'
 import { useErrorText } from '../use-error-text'
 import {
@@ -20,11 +25,11 @@ import {
     type CatalogQuery,
     type NamedRecord,
 } from './contracts'
-import CasePagination from './CasePagination.vue'
-import { paginate } from './pagination'
+import PageControls from '../administration/PageControls.vue'
+import { usePagination } from '../administration/pagination'
+import RecordTable from '../RecordTable.vue'
 import {
     ambiguousWrite,
-    fieldErrors,
     useCaseAccess,
     useCasesApi,
     useScopedRead,
@@ -62,8 +67,7 @@ const target = shallowRef<CatalogRow>()
 const fields = reactive({ name: '', code: '', color: '' })
 const localErrors = ref<Record<string, string>>({})
 const notice = ref('')
-const nameInput = useTemplateRef('nameInput')
-const cancelDelete = useTemplateRef('cancelDelete')
+const editorForm = useTemplateRef('editor-form')
 const conflictCodes = [
     'client_name_conflict',
     'client_referenced',
@@ -106,7 +110,7 @@ const {
     reject,
 )
 const rows = computed(() => data.value ?? [])
-const { page, pages, visibleRows } = paginate(() => rows.value)
+const { page, pages, visible: visibleRows } = usePagination(data, 10)
 
 watch(
     scope,
@@ -134,7 +138,7 @@ async function edit(entry: 'new' | CatalogRow) {
             color: entry.color ?? '',
         })
     await nextTick()
-    nameInput.value?.focus()
+    editorForm.value?.querySelector('input')?.focus()
 }
 
 function finish(message: string) {
@@ -179,13 +183,11 @@ function submit() {
     void write.run(save, () => finish('saved'))
 }
 
-async function confirm(entry: CatalogRow) {
+function confirm(entry: CatalogRow) {
     if (!canManage.value || !scope.value || write.pending.value) return
     resetEditor()
     notice.value = ''
     target.value = entry
-    await nextTick()
-    cancelDelete.value?.focus()
 }
 
 function remove() {
@@ -208,17 +210,26 @@ function errorFor(error: unknown, mutation = false): string {
     return errorText(error)
 }
 
-function issues(field: string): readonly string[] {
+const serverIssue = useFieldErrors(() => write.error.value)
+function issue(field: string): string | undefined {
     const local = localErrors.value[field]
-    return local
-        ? [t(`phaseN.${local}`)]
-        : fieldErrors(write.error.value, field)
+    return local ? t(`phaseN.${local}`) : serverIssue(field)
 }
 </script>
 
 <template>
     <section>
-        <h1>{{ t(`phaseN.${catalog}`) }}</h1>
+        <div class="expedflow-page-heading">
+            <h1>{{ t(`phaseN.${catalog}`) }}</h1>
+            <button
+                v-if="scope && canManage"
+                type="button"
+                class="btn btn-primary"
+                @click="edit('new')"
+            >
+                {{ t('phaseN.add') }}
+            </button>
+        </div>
         <div v-if="denied" class="alert alert-warning" role="alert">
             {{ t('forbidden') }}
             <button
@@ -230,14 +241,6 @@ function issues(field: string): readonly string[] {
             </button>
         </div>
         <template v-else-if="scope">
-            <button
-                v-if="canManage"
-                type="button"
-                class="btn btn-primary mb-3"
-                @click="edit('new')"
-            >
-                {{ t('phaseN.add') }}
-            </button>
             <p v-if="notice" class="alert alert-success" role="status">
                 {{ t(`phaseN.${notice}`) }}
             </p>
@@ -247,6 +250,7 @@ function issues(field: string): readonly string[] {
 
             <form
                 v-if="editor"
+                ref="editor-form"
                 class="card card-body mb-3"
                 novalidate
                 @submit.prevent="submit"
@@ -259,155 +263,57 @@ function issues(field: string): readonly string[] {
                                 : t('phaseN.editRecord', { name: editor.name })
                         }}
                     </legend>
-                    <div class="mb-3">
-                        <label class="form-label" for="catalog-name">{{
-                            t('phaseN.name')
-                        }}</label>
-                        <input
-                            id="catalog-name"
-                            ref="nameInput"
-                            v-model="fields.name"
-                            class="form-control"
-                            required
-                            :aria-invalid="issues('name').length > 0"
-                            :aria-describedby="
-                                issues('name').length
-                                    ? 'catalog-name-errors'
-                                    : undefined
-                            "
-                        />
-                        <ul
-                            v-if="issues('name').length"
-                            id="catalog-name-errors"
-                            class="text-danger mb-0"
-                        >
-                            <li
-                                v-for="message in issues('name')"
-                                :key="message"
-                            >
-                                {{ message }}
-                            </li>
-                        </ul>
-                    </div>
-                    <div v-if="catalog === 'types'" class="mb-3">
-                        <label class="form-label" for="catalog-code">{{
-                            t('phaseN.code')
-                        }}</label>
-                        <input
-                            id="catalog-code"
-                            v-model="fields.code"
-                            class="form-control"
-                            inputmode="numeric"
-                            maxlength="2"
-                            required
-                            :readonly="editor !== 'new'"
-                            :aria-invalid="issues('code').length > 0"
-                            :aria-describedby="
-                                issues('code').length
-                                    ? 'catalog-code-errors'
-                                    : undefined
-                            "
-                        />
-                        <ul
-                            v-if="issues('code').length"
-                            id="catalog-code-errors"
-                            class="text-danger mb-0"
-                        >
-                            <li
-                                v-for="message in issues('code')"
-                                :key="message"
-                            >
-                                {{ message }}
-                            </li>
-                        </ul>
-                    </div>
-                    <div v-if="catalog === 'tags'" class="mb-3">
-                        <label class="form-label" for="catalog-color"
-                            >{{ t('phaseN.color') }} (#RRGGBB)</label
-                        >
-                        <input
-                            id="catalog-color"
-                            v-model="fields.color"
-                            class="form-control"
-                            maxlength="7"
-                            required
-                            :aria-invalid="issues('color').length > 0"
-                            :aria-describedby="
-                                issues('color').length
-                                    ? 'catalog-color-errors'
-                                    : undefined
-                            "
-                        />
-                        <ul
-                            v-if="issues('color').length"
-                            id="catalog-color-errors"
-                            class="text-danger mb-0"
-                        >
-                            <li
-                                v-for="message in issues('color')"
-                                :key="message"
-                            >
-                                {{ message }}
-                            </li>
-                        </ul>
-                    </div>
-                    <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary">
-                            {{
-                                t(
-                                    write.pending.value
-                                        ? 'phaseN.pending'
-                                        : 'phaseN.save',
-                                )
-                            }}
-                        </button>
-                        <button
-                            type="button"
-                            class="btn btn-outline-secondary"
-                            @click="resetEditor"
-                        >
-                            {{ t('phaseN.cancel') }}
-                        </button>
-                    </div>
+                    <TextField
+                        v-model="fields.name"
+                        input-id="catalog-name"
+                        :label="t('phaseN.name')"
+                        :error="issue('name')"
+                        required
+                    />
+                    <TextField
+                        v-if="catalog === 'types'"
+                        v-model="fields.code"
+                        input-id="catalog-code"
+                        :label="t('phaseN.code')"
+                        :error="issue('code')"
+                        inputmode="numeric"
+                        maxlength="2"
+                        required
+                        :readonly="editor !== 'new'"
+                    />
+                    <TextField
+                        v-if="catalog === 'tags'"
+                        v-model="fields.color"
+                        input-id="catalog-color"
+                        :label="`${t('phaseN.color')} (#RRGGBB)`"
+                        :error="issue('color')"
+                        maxlength="7"
+                        required
+                    />
+                    <FormActions
+                        :pending="write.pending.value"
+                        :label="t('phaseN.save')"
+                        @cancel="resetEditor"
+                    />
                 </fieldset>
             </form>
 
-            <div
+            <ConfirmAction
                 v-if="target"
-                class="alert alert-warning"
-                role="group"
-                aria-labelledby="catalog-remove"
-            >
-                <p id="catalog-remove">
-                    {{
-                        t(
-                            catalog === 'tags'
-                                ? 'phaseN.confirmRemoveTag'
-                                : 'phaseN.confirmRemove',
-                            { name: target.name },
-                        )
-                    }}
-                </p>
-                <div class="d-flex gap-2">
-                    <button
-                        ref="cancelDelete"
-                        type="button"
-                        class="btn btn-outline-secondary"
-                        :disabled="write.pending.value"
-                        @click="resetEditor"
-                    >
-                        {{ t('phaseN.cancel') }}
-                    </button>
-                    <button
-                        type="button"
-                        class="btn btn-danger"
-                        :disabled="write.pending.value"
-                        @click="remove"
-                    >
-                        {{ t('phaseN.remove') }}
-                    </button>
-                </div>
-            </div>
+                :prompt="
+                    t(
+                        catalog === 'tags'
+                            ? 'phaseN.confirmRemoveTag'
+                            : 'phaseN.confirmRemove',
+                        { name: target.name },
+                    )
+                "
+                :pending="write.pending.value"
+                :label="t('phaseN.remove')"
+                destructive
+                @cancel="resetEditor"
+                @confirm="remove"
+            />
 
             <template v-if="canView">
                 <form
@@ -471,105 +377,74 @@ function issues(field: string): readonly string[] {
                         </button>
                     </div>
                 </form>
-                <p v-if="loading" role="status">{{ t('phaseN.loading') }}</p>
-                <div
-                    v-else-if="readError"
-                    class="alert alert-danger"
-                    role="alert"
-                >
-                    {{ errorFor(readError) }}
-                    <button
-                        type="button"
-                        class="btn btn-outline-secondary ms-2"
-                        @click="reload"
-                    >
-                        {{ t('retry') }}
-                    </button>
-                </div>
-                <p v-else-if="rows.length === 0" role="status">
-                    {{ t('phaseN.empty') }}
-                </p>
+                <RequestFeedback
+                    v-if="loading || readError || rows.length === 0"
+                    :pending="loading"
+                    :error="readError"
+                    :empty="rows.length === 0"
+                    :retry="reload"
+                />
                 <template v-else>
-                    <div
-                        class="table-responsive"
-                        tabindex="0"
-                        role="region"
-                        :aria-label="t(`phaseN.${catalog}`)"
-                    >
-                        <table class="table table-striped align-middle">
-                            <thead>
-                                <tr>
-                                    <th scope="col">{{ t('phaseN.name') }}</th>
-                                    <th v-if="catalog === 'types'" scope="col">
-                                        {{ t('phaseN.code') }}
-                                    </th>
-                                    <th v-if="catalog === 'tags'" scope="col">
-                                        {{ t('phaseN.color') }}
-                                    </th>
-                                    <th v-if="canManage" scope="col">
-                                        {{ t('phaseN.actions') }}
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr
-                                    v-for="entry in visibleRows"
-                                    :key="entry.id"
+                    <RecordTable :caption="t(`phaseN.${catalog}`)"
+                        ><template #head>
+                            <th scope="col">{{ t('phaseN.name') }}</th>
+                            <th v-if="catalog === 'types'" scope="col">
+                                {{ t('phaseN.code') }}
+                            </th>
+                            <th v-if="catalog === 'tags'" scope="col">
+                                {{ t('phaseN.color') }}
+                            </th>
+                            <th v-if="canManage" scope="col">
+                                {{ t('phaseN.actions') }}
+                            </th>
+                        </template>
+                        <tr v-for="entry in visibleRows" :key="entry.id">
+                            <th scope="row">{{ entry.name }}</th>
+                            <td v-if="catalog === 'types'">
+                                {{ entry.code }}
+                            </td>
+                            <td v-if="catalog === 'tags'">
+                                <span
+                                    v-if="isTagColor(entry.color)"
+                                    aria-hidden="true"
+                                    class="expedflow-tag-swatch rounded border me-1"
+                                    :style="{
+                                        backgroundColor: entry.color,
+                                    }"
+                                ></span>
+                                {{ entry.color }}
+                            </td>
+                            <td v-if="canManage">
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-primary me-2"
+                                    :disabled="write.pending.value"
+                                    :aria-label="
+                                        t('phaseN.editRecord', {
+                                            name: entry.name,
+                                        })
+                                    "
+                                    @click="edit(entry)"
                                 >
-                                    <th scope="row">{{ entry.name }}</th>
-                                    <td v-if="catalog === 'types'">
-                                        {{ entry.code }}
-                                    </td>
-                                    <td v-if="catalog === 'tags'">
-                                        <span
-                                            v-if="isTagColor(entry.color)"
-                                            aria-hidden="true"
-                                            class="d-inline-block rounded border me-1"
-                                            :style="{
-                                                backgroundColor: entry.color,
-                                                width: '1em',
-                                                height: '1em',
-                                            }"
-                                        ></span>
-                                        {{ entry.color }}
-                                    </td>
-                                    <td v-if="canManage">
-                                        <button
-                                            type="button"
-                                            class="btn btn-sm btn-outline-primary me-2"
-                                            :disabled="write.pending.value"
-                                            :aria-label="
-                                                t('phaseN.editRecord', {
-                                                    name: entry.name,
-                                                })
-                                            "
-                                            @click="edit(entry)"
-                                        >
-                                            {{ t('phaseN.edit') }}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            class="btn btn-sm btn-outline-danger"
-                                            :disabled="write.pending.value"
-                                            :aria-label="
-                                                t('phaseN.removeRecord', {
-                                                    name: entry.name,
-                                                })
-                                            "
-                                            @click="confirm(entry)"
-                                        >
-                                            {{ t('phaseN.remove') }}
-                                        </button>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <CasePagination
-                        v-model="page"
-                        :pages="pages"
-                        :count="rows.length"
-                    />
+                                    {{ t('phaseN.edit') }}
+                                </button>
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-danger"
+                                    :disabled="write.pending.value"
+                                    :aria-label="
+                                        t('phaseN.removeRecord', {
+                                            name: entry.name,
+                                        })
+                                    "
+                                    @click="confirm(entry)"
+                                >
+                                    {{ t('phaseN.remove') }}
+                                </button>
+                            </td>
+                        </tr>
+                    </RecordTable>
+                    <PageControls v-model="page" :pages="pages" />
                 </template>
             </template>
             <p v-else>{{ t('phaseN.restrictedRead') }}</p>

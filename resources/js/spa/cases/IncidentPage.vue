@@ -2,7 +2,6 @@
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../session'
-import { useErrorText } from '../use-error-text'
 import { access, caseRouteNames, isCaseCode, parseId } from './contracts'
 import {
     incidentFilterOperations,
@@ -10,14 +9,15 @@ import {
     type Incident,
     type IncidentQuery,
 } from './decoders'
-import CasePagination from './CasePagination.vue'
+import PageControls from '../administration/PageControls.vue'
+import { usePagination } from '../administration/pagination'
+import RecordTable from '../RecordTable.vue'
+import RequestFeedback from '../administration/RequestFeedback.vue'
 import CaseTimestamp from './CaseTimestamp.vue'
-import { paginate } from './pagination'
 import { useCaseAccess, useCasesApi, useScopedRead } from './scope'
 
 const props = defineProps<{ id?: string }>()
 const { t, locale } = useI18n()
-const errorText = useErrorText()
 const api = useCasesApi()
 const session = useSession()
 const detail = computed(() => props.id !== undefined)
@@ -62,7 +62,7 @@ watch(locale, () => {
 
 const rows = computed(() => data.value ?? [])
 const incident = computed(() => (detail.value ? rows.value[0] : undefined))
-const { page, pages, visibleRows } = paginate(() => rows.value)
+const { page, pages, visible: visibleRows } = usePagination(data, 10)
 
 function applyFilters() {
     const { case_code, operation, type } = draft
@@ -175,17 +175,12 @@ function applyFilters() {
                 </div>
             </form>
             <p v-if="detail && !id" role="status">{{ t('notFound') }}</p>
-            <p v-else-if="pending" role="status">{{ t('phaseN.loading') }}</p>
-            <div v-else-if="error" class="alert alert-danger" role="alert">
-                {{ errorText(error) }}
-                <button
-                    type="button"
-                    class="btn btn-outline-secondary"
-                    @click="reload"
-                >
-                    {{ t('retry') }}
-                </button>
-            </div>
+            <RequestFeedback
+                v-else-if="pending || error"
+                :pending="pending"
+                :error="error"
+                :retry="reload"
+            />
             <dl v-else-if="incident" class="row">
                 <dt class="col-sm-3">{{ t('phaseN.operation') }}</dt>
                 <dd class="col-sm-9">
@@ -212,67 +207,50 @@ function applyFilters() {
                     {{ incident.actor_id ?? t('phaseN.none') }}
                 </dd>
             </dl>
-            <p v-else-if="rows.length === 0" role="status">
-                {{ t('phaseN.empty') }}
-            </p>
+            <RequestFeedback v-else-if="rows.length === 0" empty />
             <template v-else>
-                <div
-                    class="table-responsive"
-                    tabindex="0"
-                    role="region"
-                    :aria-label="t('phaseN.incidents')"
-                >
-                    <table class="table table-striped">
-                        <thead>
-                            <tr>
-                                <th
-                                    v-for="column in [
-                                        'id',
-                                        'operation',
-                                        'incidentType',
-                                        'message',
-                                        'caseCodeSnapshot',
-                                        'created',
-                                    ]"
-                                    :key="column"
-                                    scope="col"
-                                >
-                                    {{ t(`phaseN.${column}`) }}
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="row in visibleRows" :key="row.id">
-                                <th scope="row">
-                                    <RouterLink
-                                        :to="{
-                                            name: caseRouteNames.incident,
-                                            params: { id: row.id },
-                                        }"
-                                        :aria-label="
-                                            t('phaseN.viewIncident', {
-                                                id: row.id,
-                                            })
-                                        "
-                                        >{{ row.id }}</RouterLink
-                                    >
-                                </th>
-                                <td>{{ t(`phaseN.${row.operation}`) }}</td>
-                                <td>{{ t(`phaseN.${row.type}`) }}</td>
-                                <td>{{ row.message }}</td>
-                                <td>{{ row.case_code ?? t('phaseN.none') }}</td>
-                                <td>
-                                    <CaseTimestamp :value="row.created_at" />
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-                <CasePagination
-                    v-model="page"
-                    :pages="pages"
-                    :count="rows.length"
-                />
+                <RecordTable :caption="t('phaseN.incidents')"
+                    ><template #head>
+                        <th
+                            v-for="column in [
+                                'id',
+                                'operation',
+                                'incidentType',
+                                'message',
+                                'caseCodeSnapshot',
+                                'created',
+                            ]"
+                            :key="column"
+                            scope="col"
+                        >
+                            {{ t(`phaseN.${column}`) }}
+                        </th>
+                    </template>
+                    <tr v-for="row in visibleRows" :key="row.id">
+                        <th scope="row">
+                            <RouterLink
+                                :to="{
+                                    name: caseRouteNames.incident,
+                                    params: { id: row.id },
+                                }"
+                                :aria-label="
+                                    t('phaseN.viewIncident', {
+                                        id: row.id,
+                                    })
+                                "
+                                >{{ row.id }}</RouterLink
+                            >
+                        </th>
+                        <td>{{ t(`phaseN.${row.operation}`) }}</td>
+                        <td>{{ t(`phaseN.${row.type}`) }}</td>
+                        <td>{{ row.message }}</td>
+                        <td>{{ row.case_code ?? t('phaseN.none') }}</td>
+                        <td>
+                            <CaseTimestamp :value="row.created_at" />
+                        </td>
+                    </tr>
+                </RecordTable>
+                <PageControls v-model="page" :pages="pages" />
             </template>
         </template>
     </section>

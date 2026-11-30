@@ -5,6 +5,9 @@ import { createI18n } from 'vue-i18n'
 import { createWebHistory } from 'vue-router'
 import { apiKey, createApiClient } from './api'
 import App from './App.vue'
+import { casesMessages } from './cases/messages'
+import { casesApiKey } from './cases/scope'
+import { casesWorkspaceKey, createCasesWorkspace } from './cases/workspace'
 import { isLocale, type Locale } from './locale'
 import {
     anonymousLocaleKey,
@@ -35,7 +38,11 @@ const i18n = createI18n({
     legacy: false,
     locale: readAnonymousLocale(defaultLocale),
     fallbackLocale: 'en',
-    messages,
+    messages: {
+        en: { ...messages.en, ...casesMessages.en },
+        es: { ...messages.es, ...casesMessages.es },
+        ca: { ...messages.ca, ...casesMessages.ca },
+    },
 })
 
 const api = createApiClient(() => i18n.global.locale.value)
@@ -69,6 +76,8 @@ protectRoutes(router, session)
 createApp(App)
     .provide(sessionKey, session)
     .provide(apiKey, api)
+    .provide(casesApiKey, api.cases)
+    .provide(casesWorkspaceKey, createCasesWorkspace(session))
     .provide(anonymousLocaleKey, (locale) => {
         setLocale(locale)
         rememberAnonymousLocale(locale)
