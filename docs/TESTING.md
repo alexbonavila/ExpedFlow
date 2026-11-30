@@ -436,3 +436,41 @@ The new N10 local run passed 116 Vitest tests, ESLint, Prettier, strict Vue type
 The consolidated run passed 74 of 75 end-to-end cases and all 27 axe cases, including all 18 Phase N cases across Chromium, Firefox and WebKit. Firefox timed out in the Phase M role-membership case. A focused diagnostic showed that the timed-out pointer interaction dispatched neither pointer events nor a submit event to the page. The scenario now submits from the account ID field with Enter and still exercises assignment, deletion conflict and removal through the real API. The corrected scenario passed on all three engines. Together, the consolidated and targeted runs cover all 102 cases. The run-specific synthetic storage directories were removed on shutdown.
 
 Local runs used managed Chromium 156, pinned Firefox 159 and pinned WebKit 27.2. Firefox needed writable profile directories and the local content-sandbox override. WebKit used workspace-scoped libraries and a local override for the host library cache check. Hosted Playwright retains its standard settings and requires all three engines. Hosted quality-gate and real CIFS evidence are required for acceptance.
+
+## Phase P independent verification through P07
+
+The standalone calendar tests mount the pinned FullCalendar Vue connector with a memory router and a typed injected API. They check a 42-day month grid, inclusive range conversion, leap and year boundaries, null time and explicit midnight, civil wall time at DST changes, and whole-response rejection for invalid records, duplicate IDs and dates outside the query. They exercise task and case links, locale changes, each missing calendar grant, aborted range and account transitions, and 401/403 clearing. The application registers the production calendar route after the accepted Phase O integration.
+
+The table tests cover the complete pre-pagination row model, deterministic ties, code strings, locale-sensitive search, scoped state reset and protection against downloads during a reload. Real browser table scenarios verify server search, header sorting, page-size changes, page navigation without an API request, disabled export on no matches, and the downloaded case and case type CSV bytes. The browser uses the existing guarded synthetic fixtures.
+
+The independent verification passed all 128 Vitest tests, lint, formatting, strict Vue type checking and the production build. The eight calendar cases also passed with `TZ=Europe/Madrid` and `TZ=America/Los_Angeles` in the JavaScript test process. Guarded PHP feature and contract verification passed 92 tests with 6,465 assertions. The existing calendar API tests exercised two authenticated accounts, an assignment shared by both accounts, midnight, all-day dates, deleted tasks and cases, and a personally hidden case. Consolidated PHP line and type coverage are part of P10.
+
+```sh
+npm ci
+npm ls @fullcalendar/vue3 temporal-polyfill @tanstack/vue-table vue
+npm audit --audit-level=high
+npm audit --omit=dev --audit-level=high
+npm run lint
+npm run format:check
+npm run typecheck
+npm test
+npm run build
+TZ=Europe/Madrid npm test -- frontend-tests/phase-p-calendar.test.ts
+TZ=America/Los_Angeles npm test -- frontend-tests/phase-p-calendar.test.ts
+APP_ENV=testing php tests/Support/check-database.php
+APP_ENV=testing php artisan test --compact tests/Feature/{TaskCalendar,ExpedientApi,ExpedientLifecycle,TagCatalog,ClientCatalog,ExpedientTypeCatalog,UserManagement,RoleManagement,SpaRouting,SecurityHeaders}Test.php tests/Contract
+composer validate --strict --no-check-publish
+composer audit --locked --no-interaction
+```
+
+The two targeted end-to-end scenarios passed on Chromium, Firefox and WebKit, for six browser passes. The case and administration accessibility suites covered 18 scenarios across the same three engines. The initial run passed 15 scenarios. A locator in the new keyboard sort assertion was scoped twice, so it could not find the correctly updated header. The corrected test passed on all three engines with the original focus, `aria-sort` and axe assertions.
+
+```sh
+EXPEDFLOW_TEST_PORT=8017 npm run test:e2e -- e2e/spa-phase-p-tables.spec.ts e2e/spa-cases.spec.ts --grep 'sorts all applied|filters the complete' --workers=1
+EXPEDFLOW_TEST_PORT=8017 npm run test:a11y -- e2e/spa-cases-accessibility.spec.ts e2e/spa-administration-accessibility.spec.ts --workers=1
+EXPEDFLOW_TEST_PORT=8017 npm run test:a11y -- e2e/spa-cases-accessibility.spec.ts --grep 'supports keyboard case actions' --workers=1
+```
+
+Local Firefox needed writable cache and profile paths and the documented content-sandbox override. Local WebKit used the pinned browser with its required Debian libraries in the workspace. Its host preflight could only find libraries in the system cache, so the local run used the host preflight override after resolving the libraries and verifying the browser executable's dynamic links. Hosted browser settings and axe tags remain in effect. Composer validation passed and Composer reported no advisories.
+
+For the combined browser check, create two synthetic accounts with distinct browser sessions and owned cases and tasks. Include a shared assignment, one private assignment per user, and unassigned, undated, independently deleted and deleted-parent tasks. Hide an active case for its assigned user through the accepted Phase O interface and verify that the calendar still shows the task. Exercise ordinary and restricted grants, a revoked or expired session, UTC and two non-UTC browser contexts, the actual Phase O task link, and rescheduling or clearing a date from task detail. Run browser and guarded PHP suites sequentially on the isolated MySQL instance. Mutation execution remains suspended until Phase Q.

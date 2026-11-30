@@ -120,84 +120,128 @@ describe('calendar civil values and transport', () => {
     })
 })
 
-describe('standalone calendar', () => {
-    it('renders the graphical calendar and agenda, forwards navigation, and aborts stale ranges', async () => {
-        const permissions: string[] = [...calendarPermissions]
-        const identity = {
-            id: 1,
-            name: 'Calendar tester',
-            email: 'test@example.test',
-            locale: 'en' as const,
-            active: true,
-            permissions,
-        }
-        const session = createSession(
+type CalendarList = ReturnType<typeof createCalendarApi>['list']
+
+async function mountCalendar(permissions: string[], list: CalendarList) {
+    let identity = {
+        id: 1,
+        name: 'Calendar tester',
+        email: 'test@example.test',
+        locale: 'en' as const,
+        active: true,
+        permissions,
+    }
+    const session = createSession(
+        {
+            me: async () => identity,
+            login: async () => identity,
+            logout: async () => 'logged_out',
+            updateLocale: async () => identity,
+        },
+        () => {},
+    )
+    await session.resolve()
+    const blank = defineComponent({ template: '<div />' })
+    const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+            { path: '/', component: blank },
+            { path: '/test-task/:id', name: 'test-task', component: blank },
             {
-                me: async () => identity,
-                login: async () => identity,
-                logout: async () => 'logged_out',
-                updateLocale: async () => identity,
+                path: '/test-case/:id',
+                name: caseRouteNames.detail,
+                component: blank,
             },
-            () => {},
-        )
-        await session.resolve()
+        ],
+    })
+    await router.push('/')
+    const i18n = createI18n({
+        legacy: false,
+        locale: 'en',
+        messages: {
+            en: { ...messages.en, ...calendarMessages.en },
+            es: { ...messages.es, ...calendarMessages.es },
+            ca: { ...messages.ca, ...calendarMessages.ca },
+        },
+    })
+    const wrapper = mount(CalendarPage, {
+        props: {
+            taskLocation: ({ id }) => ({ name: 'test-task', params: { id } }),
+        },
+        global: {
+            plugins: [router, i18n],
+            provide: { [sessionKey]: session, [calendarApiKey]: { list } },
+        },
+    })
+    await flushPromises()
+    return {
+        session,
+        router,
+        i18n,
+        wrapper,
+        async changeAccount(id: number) {
+            identity = { ...identity, id }
+            await session.resolve(true)
+            await flushPromises()
+        },
+    }
+}
+
+describe('standalone calendar', () => {
+    it.each(calendarPermissions)(
+        'omits the calendar and makes no request without %s',
+        async (missing) => {
+            const list = vi.fn<CalendarList>(async () => [])
+            const { wrapper } = await mountCalendar(
+                calendarPermissions.filter((grant) => grant !== missing),
+                list,
+            )
+            try {
+                expect(list).not.toHaveBeenCalled()
+                expect(wrapper.find('[aria-pressed]').exists()).toBe(false)
+            } finally {
+                wrapper.unmount()
+            }
+        },
+    )
+
+    it('renders the graphical calendar and agenda, forwards navigation, and aborts stale ranges and accounts', async () => {
         const pending: {
             range: { from: string; to: string }
             signal?: AbortSignal
             resolve: (tasks: CalendarTask[]) => void
         }[] = []
-        const load = vi.fn(
-            (range: { from: string; to: string }, signal?: AbortSignal) =>
+        const load = vi.fn<CalendarList>(
+            (range, signal) =>
                 new Promise<CalendarTask[]>((resolve) =>
                     pending.push({ range, signal, resolve }),
                 ),
         )
-        const blank = defineComponent({ template: '<div />' })
-        const router = createRouter({
-            history: createMemoryHistory(),
-            routes: [
-                { path: '/', component: blank },
-                { path: '/test-task/:id', name: 'test-task', component: blank },
-                {
-                    path: '/test-case/:id',
-                    name: caseRouteNames.detail,
-                    component: blank,
-                },
-            ],
-        })
-        await router.push('/')
-        const i18n = createI18n({
-            legacy: false,
-            locale: 'en',
-            messages: {
-                en: { ...messages.en, ...calendarMessages.en },
-                es: { ...messages.es, ...calendarMessages.es },
-                ca: { ...messages.ca, ...calendarMessages.ca },
-            },
-        })
-        const wrapper = mount(CalendarPage, {
-            props: {
-                taskLocation: ({ id }) => ({
-                    name: 'test-task',
-                    params: { id },
-                }),
-            },
-            global: {
-                plugins: [router, i18n],
-                provide: {
-                    [sessionKey]: session,
-                    [calendarApiKey]: { list: load },
-                },
-            },
-        })
+        const { wrapper, session, router, i18n, changeAccount } =
+            await mountCalendar([...calendarPermissions], load)
+        const button = (label: string) =>
+            wrapper.findAll('button').find((entry) => entry.text() === label)!
         try {
-            await flushPromises()
             expect(load).toHaveBeenCalledTimes(1)
-            const first = pending[0]!
-            expect(first.range.from).toMatch(/-\d{2}-\d{2}$/)
-            await wrapper
-                .get('button[aria-pressed="false"]:last-child')
-                .trigger('click')
+            const month = pending[0]!
+            const elapsed =
+                Date.parse(month.range.to) - Date.parse(month.range.from)
+            expect(elapsed / 86_400_000 + 1).toBe(42)
+            month.resolve([{ ...task, scheduled_date: month.range.from }])
+            await flushPromises()
+            expect(wrapper.get('a[href="/test-task/3"]').text()).toContain(
+                '00:00',
+            )
+            expect(wrapper.get('a[href="/test-task/3"]').text()).toContain(
+                task.name,
+            )
+            await wrapper.get('a[href="/test-task/3"]').trigger('click')
+            await flushPromises()
+            expect(router.currentRoute.value.path).toBe('/test-task/3')
+
+            await button('Refresh records').trigger('click')
+            const first = pending.at(-1)!
+            await button('Agenda').trigger('click')
             await flushPromises()
             expect(first.signal?.aborted).toBe(true)
             const latest = pending.at(-1)!
@@ -215,10 +259,47 @@ describe('standalone calendar', () => {
             i18n.global.locale.value = 'ca'
             await flushPromises()
             expect(wrapper.text()).toContain(calendarMessages.ca.phasePCalendar)
-            expect(load).toHaveBeenCalledTimes(2)
-            session.invalidate()
-            await flushPromises()
+            expect(load).toHaveBeenCalledTimes(3)
+            await changeAccount(2)
+            expect(load).toHaveBeenCalledTimes(4)
             expect(wrapper.find('a[href="/test-task/3"]').exists()).toBe(false)
+            session.invalidate()
+            expect(pending.at(-1)?.signal?.aborted).toBe(true)
+            await flushPromises()
+            expect(wrapper.find('[aria-pressed]').exists()).toBe(false)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('clears calendar data on forbidden refresh without replaying, then invalidates an expired session', async () => {
+        let failure: ApiError | undefined
+        const list = vi.fn<CalendarList>(async ({ from }) => {
+            if (failure) throw failure
+            return [{ ...task, scheduled_date: from }]
+        })
+        const { wrapper, session } = await mountCalendar(
+            [...calendarPermissions],
+            list,
+        )
+        const button = (label: string) =>
+            wrapper.findAll('button').find((entry) => entry.text() === label)!
+        try {
+            expect(wrapper.find('a[href="/test-task/3"]').exists()).toBe(true)
+            failure = new ApiError('forbidden', 403)
+            await button('Refresh records').trigger('click')
+            await flushPromises()
+            expect(wrapper.get('[role="alert"]').text()).toContain(
+                'You do not have permission',
+            )
+            expect(wrapper.find('a[href="/test-task/3"]').exists()).toBe(false)
+            expect(list).toHaveBeenCalledTimes(2)
+            failure = new ApiError('unauthenticated', 401)
+            await button('Try again').trigger('click')
+            await flushPromises()
+            expect(session.state.value.status).toBe('anonymous')
+            expect(list).toHaveBeenCalledTimes(3)
+            expect(wrapper.find('[aria-pressed]').exists()).toBe(false)
         } finally {
             wrapper.unmount()
         }

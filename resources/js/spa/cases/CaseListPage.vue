@@ -145,7 +145,11 @@ const columns = computed<readonly RecordColumn<Row>[]>(() => [
     { id: 'requester', value: (row) => row.requester.name },
     { id: 'represented', value: (row) => row.represented_client?.name },
     { id: 'status', value: (row) => row.status.name },
-    { id: 'created', value: (row) => row.created_at, search: false },
+    {
+        id: 'created',
+        value: (row) => (row.created_at ? Date.parse(row.created_at) : null),
+        search: false,
+    },
     ...(canViewTags.value
         ? [
               {
@@ -160,7 +164,9 @@ const columns = computed<readonly RecordColumn<Row>[]>(() => [
               {
                   id: 'trashedAt',
                   value: (row: Row) =>
-                      'deleted_at' in row ? row.deleted_at : undefined,
+                      'deleted_at' in row && row.deleted_at
+                          ? Date.parse(row.deleted_at)
+                          : undefined,
                   search: false,
               },
           ]

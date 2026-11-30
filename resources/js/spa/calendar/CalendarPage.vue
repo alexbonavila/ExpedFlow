@@ -12,6 +12,7 @@ import classicThemePlugin from '@fullcalendar/vue3/themes/classic'
 import '@fullcalendar/vue3/skeleton.css'
 import '@fullcalendar/vue3/themes/classic/theme.css'
 import '@fullcalendar/vue3/themes/classic/palette.css'
+import { Temporal } from 'temporal-polyfill'
 import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -36,7 +37,11 @@ const { locale, t } = useI18n()
 const { scope, denied, reject, retry } = useCaseAccess(() =>
     calendarPermissions.every(session.can),
 )
-const range = shallowRef<CalendarRange>()
+const visibleRange = shallowRef<{ owner: string; range: CalendarRange }>()
+const range = computed(() => {
+    const current = visibleRange.value
+    return current?.owner === scope.value ? current?.range : undefined
+})
 const calendar = useTemplateRef<InstanceType<typeof FullCalendar>>('calendar')
 const views = {
     Month: 'dayGridMonth',
@@ -67,13 +72,11 @@ function taskTime(id: string): string {
     const time = byId.value.get(id)?.scheduled_time
     return time ? calendarTimeLabel(time) : t('phasePCalendarAllDay')
 }
-const dateFormat = computed(
-    () =>
-        new Intl.DateTimeFormat(locale.value, {
-            dateStyle: 'full',
-            timeZone: 'UTC',
-        }),
-)
+function formatCivilDate(date: string): string {
+    return Temporal.PlainDate.from(date).toLocaleString(locale.value, {
+        dateStyle: 'full',
+    })
+}
 const monthFormat = computed(
     () =>
         new Intl.DateTimeFormat(locale.value, {
@@ -86,27 +89,27 @@ const period = computed(() => {
     if (view.value === 'Month' && month.value)
         return monthFormat.value.format(month.value)
     if (!range.value) return ''
-    return dateFormat.value.formatRange(
-        new Date(`${range.value.from}T00:00:00Z`),
-        new Date(`${range.value.to}T00:00:00Z`),
-    )
+    const start = formatCivilDate(range.value.from)
+    return range.value.from === range.value.to
+        ? start
+        : `${start} – ${formatCivilDate(range.value.to)}`
 })
 
 watch(
     scope,
     () => {
-        range.value = undefined
+        visibleRange.value = undefined
         month.value = undefined
         view.value = 'Month'
     },
     { flush: 'sync' },
 )
 
-function datesSet(info: DatesSetInfo) {
-    if (!scope.value) return
+function datesSet(info: DatesSetInfo, owner: string | undefined) {
+    if (!owner || owner !== scope.value) return
     const visible = inclusiveVisibleRange(info.startStr, info.endStr)
     if (visible?.from !== range.value?.from || visible?.to !== range.value?.to)
-        range.value = visible
+        visibleRange.value = visible ? { owner, range: visible } : undefined
     month.value = info.view.currentStart
 }
 
@@ -133,36 +136,50 @@ function openEvent({ event, jsEvent }: EventClickInfo) {
     void router.push(props.taskLocation(task))
 }
 
-const options = computed<CalendarOptions>(() => ({
-    plugins,
-    locales,
-    locale: locale.value,
-    initialView: views.Month,
-    initialDate,
-    now: localCivilToday,
-    firstDay: 1,
-    timeZone: 'UTC',
-    headerToolbar: false,
-    height: 'auto',
-    scrollTime: '00:00:00',
-    editable: false,
-    selectable: false,
-    forceEventDuration: false,
-    defaultTimedEventDuration: '00:15:00',
-    displayEventEnd: false,
-    eventInteractive: true,
-    eventTimeFormat: { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
-    slotLabelFormat: { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
-    allDayText: t('phasePCalendarAllDay'),
-    eventOrder: 'start,-allDay,calendarTaskOrder',
-    eventOrderStrict: true,
-    datesSet,
-    eventClick: openEvent,
-    events: tasks.value.map((task) => ({
-        ...calendarEvent(task, router.resolve(props.taskLocation(task)).href),
-        extendedProps: { calendarTaskOrder: task.id },
-    })),
-}))
+const options = computed<CalendarOptions>(() => {
+    const owner = scope.value
+    return {
+        plugins,
+        locales,
+        locale: locale.value,
+        initialView: views.Month,
+        initialDate,
+        now: localCivilToday,
+        firstDay: 1,
+        timeZone: 'UTC',
+        headerToolbar: false,
+        height: 'auto',
+        scrollTime: '00:00:00',
+        editable: false,
+        selectable: false,
+        forceEventDuration: false,
+        defaultTimedEventDuration: '00:15:00',
+        displayEventEnd: false,
+        eventInteractive: true,
+        eventTimeFormat: {
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23',
+        },
+        slotLabelFormat: {
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23',
+        },
+        allDayText: t('phasePCalendarAllDay'),
+        eventOrder: 'start,-allDay,calendarTaskOrder',
+        eventOrderStrict: true,
+        datesSet: (info) => datesSet(info, owner),
+        eventClick: openEvent,
+        events: tasks.value.map((task) => ({
+            ...calendarEvent(
+                task,
+                router.resolve(props.taskLocation(task)).href,
+            ),
+            extendedProps: { calendarTaskOrder: task.id },
+        })),
+    }
+})
 </script>
 
 <template>
@@ -262,9 +279,7 @@ const options = computed<CalendarOptions>(() => ({
                     class="list-group-item"
                 >
                     <time :datetime="task.scheduled_date">{{
-                        dateFormat.format(
-                            new Date(`${task.scheduled_date}T00:00:00Z`),
-                        )
+                        formatCivilDate(task.scheduled_date)
                     }}</time>
                     ·
                     <time
