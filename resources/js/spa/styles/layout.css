@@ -1,0 +1,109 @@
+.expedflow-shell {
+    display: grid;
+    grid-template:
+        'header header' auto 'sidebar main' 1fr / minmax(12rem, 15rem)
+        minmax(0, 1fr);
+    min-height: 100vh;
+    background: var(--expedflow-page);
+    color: var(--expedflow-ink);
+}
+
+.expedflow-shell--public {
+    grid-template: 'header' auto 'main' 1fr / minmax(0, 1fr);
+}
+
+.expedflow-header {
+    grid-area: header;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--expedflow-gap) 1rem;
+    min-width: 0;
+    padding: 0.875rem clamp(1rem, 3vw, 2rem);
+    background: var(--expedflow-surface);
+    border-bottom: 1px solid var(--expedflow-border);
+}
+
+.expedflow-brand {
+    font-size: var(--expedflow-brand-size);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+}
+
+.expedflow-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--expedflow-gap);
+    margin-inline-start: auto;
+}
+
+.expedflow-sidebar {
+    position: static;
+    grid-area: sidebar;
+    width: auto;
+    padding: 1.25rem 1rem;
+    background: var(--expedflow-nav);
+    color: var(--expedflow-surface);
+}
+
+.expedflow-main {
+    grid-area: main;
+    min-width: 0;
+    padding: var(--expedflow-page-padding);
+}
+
+.expedflow-nav-toggle {
+    display: none;
+}
+
+.expedflow-skip-link {
+    position: absolute;
+    z-index: 10;
+    inset: 0.5rem auto auto 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background: var(--expedflow-surface);
+    color: var(--expedflow-nav);
+}
+
+.expedflow-skip-link:not(:focus) {
+    clip-path: inset(50%);
+}
+
+@media (max-width: 47.99rem) {
+    .expedflow-shell {
+        grid-template: 'header' auto 'sidebar' auto 'main' 1fr / minmax(0, 1fr);
+    }
+
+    .expedflow-shell--public {
+        grid-template: 'header' auto 'main' 1fr / minmax(0, 1fr);
+    }
+
+    .expedflow-nav-toggle {
+        display: inline-block;
+    }
+
+    .expedflow-sidebar[data-open='false'] {
+        display: none;
+    }
+}
+
+.expedflow-home-link {
+    color: var(--expedflow-surface);
+}
+
+.expedflow-home-link:hover,
+.expedflow-home-link.router-link-exact-active {
+    background: var(--expedflow-nav-hover);
+}
+
+.expedflow-auth {
+    max-width: 30rem;
+    margin: clamp(0rem, 5vw, 3rem) auto 0;
+    border-color: var(--expedflow-border);
+    box-shadow: var(--expedflow-card-shadow);
+}
+
+.expedflow-auth .card-body {
+    padding: clamp(1.25rem, 5vw, 2rem);
+}

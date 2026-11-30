@@ -117,6 +117,8 @@ The B02 cloud run passed all 27 tests with 94 assertions, including a real InnoD
 
 ### Mutation scope and acceptance
 
+M10 suspends mutation execution until Phase Q. The commands and measurements below describe the retained scope and earlier evidence. Keep testing the CI infrastructure during the suspension. [Active CI policy](CI.md#active-mutation-policy)
+
 `composer test:mutation` applies the 80% gate to all of `app/`, all of `routes/` and executable application bootstrap in `bootstrap/app.php`. New application classes and routes enter this scope automatically. The command uses the default mutators and reports uncovered mutations. The user model and console route remain in scope alongside custom application behavior.
 
 The excluded paths are declarative `config/` settings, `lang/` dictionaries, the scaffold migrations, factories and seeder under `database/`, and the provider registration list in `bootstrap/providers.php`. The project-specific public storage URL computation now lives under `app/` and is mutated. Keep new executable application behavior under the measured paths or extend the scope when adding a new application entry point. The test runner and fixtures under `scripts/testing/` and `tests/` serve as verification tooling. The existing full-suite, line, type, MySQL integration, concurrency and OpenAPI checks retain their original scope and thresholds.
@@ -381,3 +383,33 @@ L09 local verification passed ten Pest tests with 75 assertions, three shell com
 Run `python3 -B -m unittest discover -s scripts/testing -p 'test_*.py'` from the activated runtime. The suite exercises real Git tree comparisons, classifier boundaries, artifact and provenance fixtures, current inventory reconciliation and event-specific gate decisions. The deliberate below-threshold fixture exercises rejection. Local unit success is evidence about the implementation, and the protected-main evidence seed is required for a hosted warm benchmark.
 
 The consolidated pass ran 51 tooling tests, Bash syntax checking on `scripts/testing/quality-gate.sh`, ShellCheck, Actionlint, strict Composer validation, Pint and Larastan. All passed. The guarded build-free security-header and SPA routing run passed ten tests with 75 assertions. The guarded contract suite passed 22 tests with 5,572 assertions. After restoring the existing compiled assets, the baseline Chromium harness passed on loopback port 8017. The hosting workflow retains fresh browser and real CIFS verification. L.1 ran no local full mutation suite.
+
+## Phase M administration verification
+
+The Playwright specifications exercise the compiled application through the real Sanctum session, CSRF and MySQL APIs. They cover account changes and credential revocation, role grant replacement and assignment conflicts, shared status ordering and referenced deletion, template and checklist scope, audit detail and denial, locale persistence, and 401/403 state clearing. Axe covers mobile navigation and account errors, the permission editor and inline confirmation, keyboard ordering, audit filters and the ordinary template management form.
+
+The guarded fixture owns each synthetic account and its test-specific records. The status scenarios serialize changes to the shared catalog using a MySQL advisory lock. The role and checklist scenarios use separate short tests to keep the existing timeout and leave the hosted projects and axe rules intact.
+
+The consolidated local checks include frontend lint, formatting, strict type checking, 77 Vitest tests and a Vite build. The build emitted the existing optional font fallback warning. Guarded routing, security, account, role, catalog, audit and API contract regression tests passed 77 tests with 6,282 assertions. Composer validation, Pint, Larastan, Actionlint and 52 CI tooling tests passed. Composer reported no security advisories. npm passed the high-severity gate and reported five moderate test-tooling advisories.
+
+```sh
+npm run lint
+npm run format:check
+npm run typecheck
+npm test
+npm run build
+APP_ENV=testing php tests/Support/check-database.php
+php artisan test --compact tests/Feature/{SpaRouting,SecurityHeaders,UserManagement,UserAuthorization,RoleManagement,StatusCatalog,TaskTemplateCatalog,TemplateCopy,IdentityAudit,CatalogAudit}Test.php tests/Contract
+EXPEDFLOW_TEST_PORT=8017 npm run test:e2e -- --project=chromium --workers=1
+EXPEDFLOW_TEST_PORT=8017 npm run test:a11y -- --project=chromium --workers=1
+```
+
+The consolidated Chromium run passed 21 end-to-end and seven axe scenarios, including the Phase B and L regressions. Targeted WebKit runs covered the administration scenarios using the existing local browser libraries. The local environment reproduced Firefox's page-creation crash on a blank page. Hosted CI retains all three browser projects. Full mutation testing and real CIFS evidence remain with the hosted workflow.
+
+### M10 contrast and Firefox accessibility regression
+
+Hosted run `46385018785` measured a 4.35:1 Chromium contrast ratio while the Bootstrap secondary button changed colors. M10 shares accessible button states across the SPA. The browser checks measure the computed foreground and background in normal, hover, keyboard-focus, active and expanded states and verify that the color pair has no transition. The suite continues to scan all existing WCAG A and AA tags on Chromium, Firefox and WebKit. [Hosted accessibility job](https://github.com/alexbonavila/ExpedFlow/actions/runs/46385018785/job/141792174063)
+
+The same run's four Firefox administration failures reached axe's `runPartial` in the content process. The original tests reproduced all four crashes locally. Direct axe execution reproduced them too. The pinned Playwright Firefox build 1572 has an upstream ARIA reflection bug when the page and Playwright's isolated selector context both read `ariaLabelledByElements`. The affected named sections and confirmation groups now derive their accessible names from the same localized text as their visible headings and prompts. [Playwright diagnosis](https://github.com/microsoft/playwright/issues/43967) · [Mozilla bug](https://bugzilla.mozilla.org/show_bug.cgi?id=2090055)
+
+Local M10 verification passed formatting, lint, strict type checking, 79 Vitest cases, the production build, 21 Chromium end-to-end cases, and all 21 axe cases across the three engines. Actionlint, ShellCheck and the 53 infrastructure tests passed. The managed local environment required a Firefox content-sandbox launch override after Firefox reported a read-only `/proc/self/uid_map`. The hosted browser configuration retains its normal launch settings.

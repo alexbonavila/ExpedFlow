@@ -1,4 +1,8 @@
-import type { InjectionKey } from 'vue'
+import { inject, type InjectionKey } from 'vue'
+import {
+    administration,
+    type AdministrationPath,
+} from './administration/transport'
 import { isLocale, type Locale } from './locale'
 
 export { isLocale, locales, type Locale } from './locale'
@@ -54,11 +58,11 @@ export class ApiError extends Error {
     }
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
+export function isObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function isStringList(value: unknown): value is string[] {
+export function isStringList(value: unknown): value is string[] {
     return (
         Array.isArray(value) && value.every((item) => typeof item === 'string')
     )
@@ -81,7 +85,7 @@ function identity(value: unknown): Identity | undefined {
     }
 }
 
-function action<Code extends string>(code: Code) {
+export function action<Code extends string>(code: Code) {
     return (value: unknown): Code | undefined => {
         if (
             isObject(value) &&
@@ -152,13 +156,19 @@ type Endpoint =
     | '/auth/reset-password'
     | '/me'
     | '/me/locale'
+    | AdministrationPath
 
-type RequestPath = `/api/v1${Endpoint}` | '/sanctum/csrf-cookie'
+type RequestPath =
+    | `/api/v1${Endpoint}`
+    | `/api/v1${Endpoint}?${string}`
+    | '/sanctum/csrf-cookie'
 
-interface RequestOptions {
-    method: 'GET' | 'POST' | 'PATCH'
+export interface RequestOptions {
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
     signal?: AbortSignal
-    body?: Credentials | PasswordReset | { email: string } | { locale: Locale }
+    body?: object
+    query?: URLSearchParams
+    status?: 200 | 201
 }
 
 export function createApiClient(
@@ -277,9 +287,12 @@ export function createApiClient(
             method === 'GET'
                 ? undefined
                 : await xsrfToken(endpoint === '/auth/login', signal)
-        const response = await send(`/api/v1${endpoint}`, options, token)
+        const path = options.query?.size
+            ? (`/api/v1${endpoint}?${options.query}` as const)
+            : (`/api/v1${endpoint}` as const)
+        const response = await send(path, options, token)
         if (!response.ok) throw await httpError(response, signal)
-        if (response.status !== 200)
+        if (response.status !== (options.status ?? 200))
             throw new ApiError('malformed', response.status)
 
         const result = decode(await json(response, signal))
@@ -289,6 +302,7 @@ export function createApiClient(
     }
 
     return {
+        ...administration(request),
         me: (signal?: AbortSignal) =>
             request('/me', { method: 'GET', signal }, identity),
         login: (body: Credentials, signal?: AbortSignal) =>
@@ -323,3 +337,9 @@ export function createApiClient(
 export type ApiClient = ReturnType<typeof createApiClient>
 
 export const apiKey: InjectionKey<ApiClient> = Symbol('API client')
+
+export function useApi(): ApiClient {
+    const api = inject(apiKey)
+    if (!api) throw new Error('API client was not provided')
+    return api
+}

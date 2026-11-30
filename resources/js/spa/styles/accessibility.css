@@ -1,0 +1,24 @@
+.expedflow-shell :focus-visible,
+.expedflow-shell .btn:focus {
+    outline: 3px solid var(--expedflow-focus);
+    outline-offset: 3px;
+}
+
+.expedflow-sidebar :focus-visible,
+.expedflow-sidebar .btn:focus {
+    outline-color: var(--expedflow-surface);
+}
+
+.expedflow-table-scroll:focus-visible {
+    outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .expedflow-shell *,
+    .expedflow-shell *::before,
+    .expedflow-shell *::after {
+        animation-duration: 0s !important;
+        transition-duration: 0s !important;
+        scroll-behavior: auto !important;
+    }
+}

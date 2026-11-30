@@ -1,4 +1,5 @@
 import { ApiError } from './api'
+import { administrationError } from './administration/feedback'
 import type { MessageKey } from './messages'
 
 export type ErrorMessage =
@@ -7,6 +8,8 @@ export type ErrorMessage =
 
 export function errorMessage(error: unknown): ErrorMessage {
     if (!(error instanceof ApiError)) return { key: 'requestFailed' }
+    const specific = administrationError(error)
+    if (specific && specific !== 'rateLimitedFor') return { key: specific }
 
     if (
         error.kind === 'unauthenticated' &&

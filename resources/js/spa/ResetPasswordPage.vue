@@ -1,18 +1,19 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { ApiError, apiKey } from './api'
+import { ApiError, useApi } from './api'
 import AuthPage from './AuthPage.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
-import FormField from './FormField.vue'
+import TextField from './TextField.vue'
 import { resetLinkKey, type ResetLink } from './reset-link'
 import { useSession } from './session'
 import SubmitButton from './SubmitButton.vue'
 import { useErrorText } from './use-error-text'
+import { useFieldErrors } from './use-field-errors'
+import { useSubmission } from './use-submission'
 
-const api = inject(apiKey)
-if (!api) throw new Error('API service was not provided')
+const api = useApi()
 const { t } = useI18n()
 const errorText = useErrorText()
 const route = useRoute()
@@ -24,16 +25,11 @@ const validLink = ref(false)
 const password = ref('')
 const confirmation = ref('')
 const attempted = ref(false)
-const pending = ref(false)
-const failure = shallowRef<unknown>()
+const { pending, failure, run } = useSubmission()
+const field = useFieldErrors(() => failure.value)
 const passwordError = computed(() => {
     if (attempted.value && !password.value) return t('required')
-    if (
-        failure.value instanceof ApiError &&
-        failure.value.fieldErrors?.has('password')
-    )
-        return t('passwordInvalid')
-    return undefined
+    return field('password', 'passwordInvalid')
 })
 const confirmationError = computed(() => {
     if (!attempted.value) return undefined
@@ -71,32 +67,35 @@ onBeforeUnmount(() => {
 })
 
 async function submit(): Promise<void> {
-    if (pending.value || !link || !api) return
+    if (pending.value || !link) return
     attempted.value = true
     failure.value = undefined
     if (passwordError.value || confirmationError.value) return
 
-    pending.value = true
-    try {
-        await api.resetPassword({
-            ...link,
-            password: password.value,
-            password_confirmation: confirmation.value,
-        })
-        clearLink()
-        session.invalidate()
-        if (route.name === 'reset')
-            await router.replace({
-                name: 'login',
-                state: { passwordReset: true },
+    const credentials = link
+    await run(
+        async () => {
+            await api.resetPassword({
+                ...credentials,
+                password: password.value,
+                password_confirmation: confirmation.value,
             })
-    } catch (error) {
-        if (error instanceof ApiError && error.code === 'invalid_reset_token')
             clearLink()
-        failure.value = error
-    } finally {
-        pending.value = false
-    }
+            session.invalidate()
+            if (route.name === 'reset')
+                await router.replace({
+                    name: 'login',
+                    state: { passwordReset: true },
+                })
+        },
+        (error) => {
+            if (
+                error instanceof ApiError &&
+                error.code === 'invalid_reset_token'
+            )
+                clearLink()
+        },
+    )
 }
 </script>
 
@@ -109,36 +108,24 @@ async function submit(): Promise<void> {
                 :message="errorText(failure)"
             />
             <form novalidate @submit.prevent="submit">
-                <FormField
-                    v-slot="{ attributes }"
+                <TextField
                     :label="t('newPassword')"
                     :error="passwordError"
-                >
-                    <input
-                        v-bind="attributes"
-                        v-model="password"
-                        class="form-control"
-                        type="password"
-                        name="password"
-                        autocomplete="new-password"
-                        required
-                    />
-                </FormField>
-                <FormField
-                    v-slot="{ attributes }"
+                    v-model="password"
+                    type="password"
+                    name="password"
+                    autocomplete="new-password"
+                    required
+                />
+                <TextField
                     :label="t('confirmPassword')"
                     :error="confirmationError"
-                >
-                    <input
-                        v-bind="attributes"
-                        v-model="confirmation"
-                        class="form-control"
-                        type="password"
-                        name="password_confirmation"
-                        autocomplete="new-password"
-                        required
-                    />
-                </FormField>
+                    v-model="confirmation"
+                    type="password"
+                    name="password_confirmation"
+                    autocomplete="new-password"
+                    required
+                />
                 <SubmitButton
                     :label="t('savePassword')"
                     :pending-label="t('savingPassword')"

@@ -1,0 +1,14 @@
+.expedflow-preformatted {
+    white-space: pre-wrap;
+}
+
+.expedflow-permissions {
+    max-height: min(50vh, 28rem);
+    overflow: auto;
+}
+
+.expedflow-confirmation {
+    padding: 1rem;
+    border: 1px solid var(--expedflow-muted-ink);
+    border-radius: var(--bs-border-radius);
+}

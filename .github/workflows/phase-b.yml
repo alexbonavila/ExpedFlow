@@ -9,22 +9,13 @@ on:
   release:
     types: [published]
   workflow_dispatch:
-    inputs:
-      mutation_mode:
-        description: Mutation validation mode
-        type: choice
-        options: [incremental, full]
-        default: full
-      mutation_shards:
-        description: Maximum number of isolated mutation runners
-        type: choice
-        options: ['4', '8']
-        default: '8'
 
 permissions:
   contents: read
 
 env:
+  # Owner-authorized through Phase Q. The gate reads this same policy.
+  EXPEDFLOW_MUTATION_POLICY: suspended-until-q
   MUTATION_REF_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
   MUTATION_REF_BASE: ${{ github.event.pull_request.base.sha || '' }}
   MUTATION_TRUSTED_BRANCH: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.head_ref || github.ref_name) || '' }}
@@ -98,6 +89,7 @@ jobs:
     outputs:
       database: ${{ steps.suites.outputs.integration }}
       contract: ${{ steps.suites.outputs.contract }}
+      mutation_policy: ${{ steps.mutation-policy.outputs.mode }}
     services:
       mysql:
         image: mysql@sha256:8c233bad33d520a7aae1c1e619c3a9775f4a1ba2d463d692fada04ec7f40be00
@@ -124,18 +116,29 @@ jobs:
         env:
           MYSQL_CONTAINER_ID: ${{ job.services.mysql.id }}
         run: bash scripts/testing/ci-mysql.sh "$MYSQL_CONTAINER_ID"
+      - name: Record the mutation policy
+        id: mutation-policy
+        run: |
+          case "$EXPEDFLOW_MUTATION_POLICY" in
+            suspended-until-q)
+              printf 'Mutation testing is suspended until Phase Q. No mutation validation was performed.\n' >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            enabled) ;;
+            *) exit 1 ;;
+          esac
+          printf 'mode=%s\n' "$EXPEDFLOW_MUTATION_POLICY" >> "$GITHUB_OUTPUT"
       - name: Run all Pest suites and line coverage
         env:
           XDEBUG_MODE: coverage
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            composer test:coverage
-          else
+          if [[ "$EXPEDFLOW_MUTATION_POLICY" == enabled && "$GITHUB_EVENT_NAME" != push ]]; then
             composer test:coverage -- --coverage-xml=test-results/mutation-coverage
             python3 scripts/testing/mutation.py prepare test-results/mutation-coverage test-results/phpunit.xml test-results/mutation-impact.json
+          else
+            composer test:coverage
           fi
       - name: Upload candidate mutation impact metadata
-        if: github.event_name != 'push'
+        if: env.EXPEDFLOW_MUTATION_POLICY == 'enabled' && github.event_name != 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: mutation-impact
@@ -407,7 +410,7 @@ jobs:
   mutation-plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    if: github.event_name != 'push'
+    if: needs.backend-tests.outputs.mutation_policy == 'enabled' && github.event_name != 'push'
     needs: backend-tests
     permissions:
       contents: read
@@ -432,8 +435,8 @@ jobs:
           path: test-results/mutation-impact
       - id: plan
         env:
-          SHARD_COUNT: ${{ inputs.mutation_shards || '8' }}
-          MUTATION_MODE: ${{ github.event_name == 'pull_request' && 'incremental' || inputs.mutation_mode || 'full' }}
+          SHARD_COUNT: '8'
+          MUTATION_MODE: ${{ github.event_name == 'pull_request' && 'incremental' || 'full' }}
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p test-results/mutation
@@ -450,8 +453,8 @@ jobs:
   mutation-shards:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    needs: mutation-plan
-    if: needs.mutation-plan.outputs.work == 'yes'
+    needs: [backend-tests, mutation-plan]
+    if: needs.backend-tests.outputs.mutation_policy == 'enabled' && needs.mutation-plan.outputs.work == 'yes'
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.mutation-plan.outputs.matrix) }}
@@ -512,8 +515,8 @@ jobs:
       record: ${{ steps.reconcile.outputs.record }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    if: ${{ always() && github.event_name != 'push' }}
-    needs: [mutation-plan, mutation-shards]
+    if: ${{ always() && needs.backend-tests.outputs.mutation_policy == 'enabled' && github.event_name != 'push' }}
+    needs: [backend-tests, mutation-plan, mutation-shards]
     steps:
       - name: Require a successful plan and every matrix runner
         env:
@@ -670,7 +673,6 @@ jobs:
       - name: Evaluate every required result
         env:
           NEEDS_RESULTS: ${{ toJSON(needs) }}
-          DISPATCH_MUTATION_MODE: ${{ inputs.mutation_mode || 'full' }}
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           bash scripts/testing/quality-gate.sh "$GITHUB_EVENT_NAME" "$GITHUB_SHA" "$(git rev-parse HEAD^{tree})"

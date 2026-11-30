@@ -1,0 +1,98 @@
+.expedflow-language {
+    width: auto;
+}
+
+/* Resolve contrasting foreground and background pairs together. */
+.expedflow-shell .btn {
+    --bs-btn-focus-box-shadow: none;
+    transition: none;
+}
+
+.expedflow-shell .btn-primary,
+.expedflow-shell .btn-outline-primary {
+    --expedflow-button-ink: var(--expedflow-primary);
+    --expedflow-button-hover: var(--expedflow-primary-hover);
+    --expedflow-button-active: var(--expedflow-nav);
+}
+
+.expedflow-shell .btn-outline-secondary {
+    --expedflow-button-ink: var(--expedflow-muted-ink);
+    --expedflow-button-hover: var(--expedflow-nav-hover);
+    --expedflow-button-active: var(--expedflow-nav);
+}
+
+.expedflow-shell .btn-outline-danger {
+    --expedflow-button-ink: var(--expedflow-danger);
+    --expedflow-button-hover: var(--expedflow-danger);
+    --expedflow-button-active: var(--expedflow-danger-active);
+}
+
+.expedflow-shell .expedflow-nav-toggle {
+    --expedflow-button-ink: var(--expedflow-nav);
+    --expedflow-button-hover: var(--expedflow-nav-hover);
+    --expedflow-button-active: var(--expedflow-nav);
+}
+
+.expedflow-shell
+    :is(
+        .btn-primary,
+        .btn-outline-primary,
+        .btn-outline-secondary,
+        .btn-outline-danger,
+        .expedflow-nav-toggle
+    ) {
+    --bs-btn-hover-color: var(--expedflow-surface);
+    --bs-btn-hover-bg: var(--expedflow-button-hover);
+    --bs-btn-hover-border-color: var(--expedflow-button-hover);
+    --bs-btn-active-color: var(--expedflow-surface);
+    --bs-btn-active-bg: var(--expedflow-button-active);
+    --bs-btn-active-border-color: var(--expedflow-button-active);
+}
+
+.expedflow-shell .btn-primary {
+    --bs-btn-color: var(--expedflow-surface);
+    --bs-btn-bg: var(--expedflow-button-ink);
+    --bs-btn-border-color: var(--expedflow-button-ink);
+}
+
+.expedflow-shell
+    :is(
+        .btn-outline-primary,
+        .btn-outline-secondary,
+        .btn-outline-danger,
+        .expedflow-nav-toggle
+    ) {
+    --bs-btn-color: var(--expedflow-button-ink);
+    --bs-btn-bg: var(--expedflow-surface);
+    --bs-btn-border-color: var(--expedflow-button-ink);
+}
+
+.expedflow-shell .btn-link {
+    --bs-btn-color: var(--expedflow-primary);
+    --bs-btn-hover-color: var(--expedflow-primary-hover);
+    --bs-btn-active-color: var(--expedflow-nav);
+}
+
+.expedflow-shell
+    .btn:not(:disabled):is([aria-pressed='true'], [aria-expanded='true']) {
+    color: var(--bs-btn-active-color);
+    background-color: var(--bs-btn-active-bg);
+    border-color: var(--bs-btn-active-border-color);
+}
+
+.expedflow-actions,
+.expedflow-pagination,
+.expedflow-page-heading {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--expedflow-action-gap);
+}
+
+.expedflow-pagination {
+    align-items: center;
+}
+
+.expedflow-page-heading {
+    justify-content: space-between;
+    align-items: flex-start;
+}

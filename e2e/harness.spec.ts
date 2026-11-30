@@ -1,5 +1,5 @@
+import { checkAccessibility } from './accessibility'
 import { expect, test } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
 
 test('loads the compiled harness and submits through the keyboard', async ({
     page,
@@ -41,8 +41,5 @@ test('the harness has no axe violations in its error state @a11y', async ({
     await page.getByRole('button', { name: 'Submit' }).click()
     await expect(page.getByRole('alert')).toBeVisible()
 
-    const result = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-        .analyze()
-    expect(result.violations).toEqual([])
+    await checkAccessibility(page)
 })
