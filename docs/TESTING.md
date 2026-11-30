@@ -509,3 +509,45 @@ EXPEDFLOW_TEST_PORT=8017 npm run test:a11y -- e2e/spa-cases-accessibility.spec.t
 Local Firefox needed writable cache and profile paths and the documented content-sandbox override. Local WebKit used the pinned browser with its required Debian libraries in the workspace. Its host preflight could only find libraries in the system cache, so the local run used the host preflight override after resolving the libraries and verifying the browser executable's dynamic links. Hosted browser settings and axe tags remain in effect. Composer validation passed and Composer reported no advisories.
 
 For the combined browser check, create two synthetic accounts with distinct browser sessions and owned cases and tasks. Include a shared assignment, one private assignment per user, and unassigned, undated, independently deleted and deleted-parent tasks. Hide an active case for its assigned user through the accepted Phase O interface and verify that the calendar still shows the task. Exercise ordinary and restricted grants, a revoked or expired session, UTC and two non-UTC browser contexts, the actual Phase O task link, and rescheduling or clearing a date from task detail. Run browser and guarded PHP suites sequentially on the isolated MySQL instance. Mutation execution remains suspended until Phase Q.
+
+## Phase P production and combined verification
+
+P08 verified the merged shell routes, security headers, calendar API and Phase O contract with 34 guarded PHP tests and 23 focused frontend tests. The production calendar uses the native client and the accepted `task-detail` route. The P09 fixture uses owned synthetic accounts, cases and tasks on guarded loopback MySQL. The two-session test verifies exclusive and shared assignments, excluded tasks, private case hiding, all-day and midnight labels, the real task and case links, and assignment and schedule changes through the Phase O editor.
+
+The P09 browser cases also verify the full February 2028 grid range, week and day navigation, civil wall time during a DST gap in Madrid and Los Angeles, a year boundary, Spanish and Catalan controls, denial when any one grant is absent, session expiry, malformed data, and an obsolete response released after a newer range loaded. The calendar console check found no violations during calendar navigation. Existing Bootstrap data-image warnings were observed on other screens. The security headers retain the accepted policy.
+
+The focused calendar scenarios passed in Chromium, Firefox and WebKit across the targeted runs. Axe identified insufficient contrast in the default FullCalendar event background. The calendar now applies the shared application colors, and its links keep visible focus in Firefox. WebKit validation also exposed an incomplete native date state on clearing. The integrated task form now offers an explicit clear action that resets both schedule fields and the native input. The verified task flow submits the form and observes the successful PATCH before checking the calendar again.
+
+The combined frontend run passed ESLint, Prettier, strict Vue type checking, all 137 Vitest tests and the Vite build. Composer validation, Pint, Larastan and 53 CI tooling regression tests passed. The redacted Gitleaks history scan found zero leaks. Composer and the production npm audit reported zero advisories. The full npm audit passed the high-severity threshold with five existing moderate findings in test tooling. The production build retained the existing optional font fallback warning.
+
+The guarded PHP coverage run passed 406 tests and 9,718 assertions with 97.2% line coverage and 100% measurable type coverage. The JUnit report records 104 database integration and 22 API contract tests with zero failures, errors or skips in those suites. The combined local commands were run from the activated workspace.
+
+```sh
+source /workspace/.expedflow-runtime/activate.sh
+npm run lint
+npm run format:check
+npm run typecheck
+npm test
+npm run build
+composer validate --strict --no-check-publish
+composer lint
+composer analyse --no-ansi
+APP_ENV=testing php tests/Support/check-database.php
+APP_ENV=testing XDEBUG_MODE=coverage php -d memory_limit=512M vendor/bin/pest --coverage --min=90 --coverage-clover=coverage/clover.xml --log-junit=test-results/phpunit.xml
+APP_ENV=testing composer test:types
+composer audit --locked --no-interaction
+npm audit --omit=dev --audit-level=high
+npm audit --audit-level=high
+python3 -B -m unittest discover -s scripts/testing -p 'test_*.py'
+bash scripts/testing/secrets.sh
+EXPEDFLOW_TEST_PORT=8017 npm run test:e2e
+EXPEDFLOW_TEST_PORT=8017 npm run test:a11y
+```
+
+The consolidated axe run passed all 36 scenarios in Chromium, Firefox and WebKit. The initial 102-case end-to-end run passed 89 cases. Thirteen scenarios encountered ambiguous selectors after the addition of local search and sortable headers. The revised selectors target the server search by its exact accessible name and the tag color textbox by its role and exact name. The original form actions and their assertions remain in place.
+
+```sh
+EXPEDFLOW_TEST_PORT=8017 npm run test:e2e -- e2e/spa-administration.spec.ts e2e/spa-cases.spec.ts --grep 'admin creates and edits an account|admin disables and enables an account|admin replaces a password|admin filters and opens an audit entry|ordinary users manage clients' --workers=2
+```
+
+All 15 focused reruns passed. Together with the consolidated run, the current tests verify all 102 end-to-end scenarios and all 36 axe scenarios, covering the accepted Phase M, N and O flows and the integrated Phase P calendar and tables. Local Firefox used the managed content sandbox override and writable profile paths. Local WebKit used the pinned browser and workspace libraries with the documented host cache preflight override. The hosted checks use the repository configuration for all three engines. Real CIFS remains a mandatory hosted check on the exact Phase P candidate. No candidate mutation execution or mutation evidence preparation was performed.

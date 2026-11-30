@@ -104,7 +104,9 @@ test('ordinary users manage clients, case types and tags through the application
     ).toBeVisible()
     await page.getByRole('button', { name: 'Add', exact: true }).click()
     await page.getByLabel('Name', { exact: true }).fill(prefix + 'tag')
-    await page.getByLabel(/Color/).fill('#3388CC')
+    await page
+        .getByRole('textbox', { name: 'Color (#RRGGBB)', exact: true })
+        .fill('#3388CC')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await page.locator('#catalog-search').fill(prefix)
     await page.getByRole('button', { name: 'Apply filters' }).click()

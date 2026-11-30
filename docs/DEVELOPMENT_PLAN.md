@@ -157,3 +157,9 @@ Personal case Kanban preferences, shared task boards and task-instance editing r
 The Phase O branch is `feat/kanban-tasks-o`. O01 records the permissions and ordering model. O02 adds the exact SortableJS pins and shared board infrastructure. O03 adds the personal case board. O04 adds the shared task board and task forms. O05 adds assignment and task trash. O06 adds comments and independent comment trash. O07 adds ordered task checklists. O08 exercises two authenticated sessions and accessibility in real browsers. O09 consolidates verification, and O10 publishes the candidate for review.
 
 Phase P can use the `task-detail` named route for assigned calendar events. The exact candidate must pass the hosted quality gate before acceptance. Mutation testing is suspended until Phase Q. [Board and task architecture](ARCHITECTURE.md#phase-o-board-and-task-boundaries) · [Phase O verification](TESTING.md#phase-o-verification)
+
+## Phase P calendar, tables and CSV
+
+P01–P07 established and verified the independent calendar, table, and export implementation on `feat/calendar-tables-p`. P08 merged the accepted Phase O tree and registered the protected calendar and task-detail navigation. P09 verified the production calendar with two authenticated accounts and all three supported browser engines. P10 records the combined verification and publishes the candidate for owner review. Acceptance requires the exact candidate's hosted quality gate, including real CIFS.
+
+Phase Q takes the accepted combined application through its performance and security verification. Mutation execution remains suspended until Q, which restores a fresh full mutation inventory before incremental reuse. [Calendar and table architecture](ARCHITECTURE.md#phase-p-calendar-and-table-design) · [Combined verification](TESTING.md#phase-p-production-and-combined-verification)
