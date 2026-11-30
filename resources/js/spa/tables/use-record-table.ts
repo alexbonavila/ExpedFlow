@@ -9,6 +9,7 @@ import {
     tableFeatures,
     useTable,
     type ColumnDef,
+    type FilterFn,
 } from '@tanstack/vue-table'
 import { computed, toValue, watch, type MaybeRefOrGetter } from 'vue'
 
@@ -93,17 +94,23 @@ export function useRecordTable<T extends { id: number }>(options: {
               { id: tieBreak, desc: false },
           ]
         : []
+    const globalFilter: FilterFn<typeof features, T> = (
+        row,
+        column,
+        query: unknown,
+    ) =>
+        normalize(String(row.getValue(column) ?? ''), locale.value).includes(
+            String(query),
+        )
+    globalFilter.resolveFilterValue = (query: unknown) =>
+        normalize(String(query).trim(), locale.value)
     const table = useTable<typeof features, T>({
         features,
         data,
         columns,
         getRowId: (row) => String(row.id),
         getColumnCanGlobalFilter: () => true,
-        globalFilterFn: (row, column, query: unknown) =>
-            normalize(
-                String(row.getValue(column) ?? ''),
-                locale.value,
-            ).includes(normalize(String(query).trim(), locale.value)),
+        globalFilterFn: globalFilter,
         autoResetPageIndex: false,
         initialState: {
             sorting: defaultSorting,

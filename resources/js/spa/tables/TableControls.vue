@@ -19,6 +19,7 @@ const { t, n } = useI18n()
             <TextField
                 v-model="search"
                 type="search"
+                maxlength="255"
                 :label="t('phasePTableSearch')"
             />
         </div>

@@ -14,7 +14,7 @@ test('supports keyboard case actions and accessible confirmation, storage and re
     await expect(
         page.getByRole('heading', { name: 'Cases', exact: true }),
     ).toBeVisible()
-    await page.getByRole('searchbox').fill(account.scope + '-n-list-1')
+    await page.locator('#case-search').fill(account.scope + '-n-list-1')
     await page.getByRole('button', { name: 'Apply filters' }).click()
     const table = page.getByRole('region', { name: 'Cases', exact: true })
     await expect(

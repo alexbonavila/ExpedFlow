@@ -11,7 +11,8 @@ import { useRecordTable, type RecordColumn } from '../tables/use-record-table'
 import RequestFeedback from '../administration/RequestFeedback.vue'
 import CaseTags from './CaseTags.vue'
 import CaseTimestamp from './CaseTimestamp.vue'
-import { buildCaseCsv, downloadCaseCsv } from './csv'
+import { describeCaseCsv } from './csv'
+import TableCsvButton from '../tables/TableCsvButton.vue'
 import {
     access,
     canReadTrash,
@@ -182,15 +183,15 @@ const {
     locale,
     pageSize: 10,
 })
-const exportAvailable = computed(
-    () =>
-        !props.trashed &&
-        !!listScope.value &&
-        !!data.value &&
-        !pending.value &&
-        !error.value &&
-        filtered.value.length > 0,
+const csvColumns = computed(() =>
+    describeCaseCsv((column) => t(`phaseN.${column}`)),
 )
+const canExport = () =>
+    !props.trashed &&
+    !!listScope.value &&
+    !!data.value &&
+    !pending.value &&
+    !error.value
 
 function apply() {
     filterIssue.value = selectedTags.value.length > 100
@@ -212,12 +213,6 @@ function clearFilters() {
     resetDraft({})
     search.value = ''
     apply()
-}
-function exportCases() {
-    if (!exportAvailable.value) return
-    downloadCaseCsv(
-        buildCaseCsv(filtered.value, (column) => t(`phaseN.${column}`)),
-    )
 }
 </script>
 
@@ -412,15 +407,14 @@ function exportCases() {
                 v-model:page-size="pageSize"
                 :default-size="10"
             />
-            <button
+            <TableCsvButton
                 v-if="!trashed"
-                type="button"
-                class="btn btn-outline-secondary mb-2"
-                :disabled="!exportAvailable"
-                @click="exportCases"
-            >
-                {{ t('phaseN.exportCsv') }}
-            </button>
+                :rows="filtered"
+                :columns="csvColumns"
+                filename="expedflow-cases.csv"
+                :ready="canExport"
+                :label="t('phaseN.exportCsv')"
+            />
             <RequestFeedback
                 :pending="pending"
                 :error="error"

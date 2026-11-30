@@ -26,17 +26,20 @@ const values: Record<
     updated: (row) => row.updated_at,
 }
 
+export function describeCaseCsv(
+    label: (column: (typeof caseCsvColumns)[number]) => string,
+) {
+    return caseCsvColumns.map((column) => ({
+        label: label(column),
+        value: values[column],
+    }))
+}
+
 export function buildCaseCsv(
     records: readonly CaseRecord[],
     label: (column: (typeof caseCsvColumns)[number]) => string,
 ): string {
-    return buildCsv(
-        records,
-        caseCsvColumns.map((column) => ({
-            label: label(column),
-            value: values[column],
-        })),
-    )
+    return buildCsv(records, describeCaseCsv(label))
 }
 
 export function downloadCaseCsv(csv: string): void {

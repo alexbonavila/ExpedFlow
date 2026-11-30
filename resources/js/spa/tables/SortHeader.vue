@@ -19,7 +19,7 @@ const action = computed(() => {
     <th scope="col" :aria-sort="direction">
         <button
             type="button"
-            class="btn btn-link fw-bold text-start p-0"
+            class="btn btn-link expedflow-sort-button fw-bold text-start"
             :aria-label="t(`phasePTable${action}`, { field: label })"
             @click="$emit('sort')"
         >
