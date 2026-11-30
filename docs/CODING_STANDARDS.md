@@ -16,7 +16,9 @@ Use KISS to find the smallest solution that meets the requirements. Apply DRY to
 
 ## Vue / frontend
 
-Use Vue 3, the Composition API and Vite. TypeScript is proposed. Keep components small and reusable. Use ESLint, Prettier and `vue-tsc`. Share an API client and handle errors and loading states consistently. Use local state when it is sufficient. Enforce security on the server. Provide an accessible alternative to dragging for Kanban interactions and avoid rendering unsanitized HTML. Support ES/CA/EN with consistent keys and localized UI text. Use client-side table pagination and safe CSV export.
+Use Vue 3, the Composition API, Vite and strict TypeScript. DRY is mandatory. Check existing components, composables and typed utilities before adding behavior. Keep domain-specific rules in their owning module and share behavior with genuinely equivalent semantics. Use ESLint, Prettier and `vue-tsc`. Share an API client and handle errors and loading states consistently. Use local state when it is sufficient. Enforce security on the server. Provide an accessible alternative to dragging for Kanban interactions and avoid rendering unsanitized HTML. Support ES/CA/EN with consistent keys and localized UI text. Use client-side table pagination and safe CSV export.
+
+Use AdminLTE and Bootstrap for the SPA. Put authored CSS in the modules loaded by `resources/js/spa/theme.css`. Keep design tokens in `styles/tokens.css` and group shared layout, controls, content and accessibility rules by responsibility. Use Bootstrap utilities for standard spacing and responsive grids. Extend shared variants and focus rules for recurring controls. Runtime values such as validated tag colors may be data-driven. Button foreground and background must retain compliant contrast through hover, focus, active and pressed states, including any transitions.
 
 ## Dependencies and documentation
 
@@ -29,3 +31,5 @@ Write deterministic, independent tests with explicit data and assertions on obse
 ## Vue identity screens
 
 Use the shared SPA shell and auth page layout for application landmarks and headings. Keep each input's label and validation text associated through `FormField`. Use `SubmitButton` with the form's pending state and guard the submit handler against concurrent requests. Use `FeedbackPanel` for localized status and error text. Render account names and API-derived values with Vue text bindings.
+
+Use `TextField` for labeled native text, email, password and search inputs. Use the `FormField` slot for selects, dates, and other specialized inputs. `FormActions`, `RecordTable`, `PageControls`, `ConfirmAction` and `RequestFeedback` provide the common actions, table structure, pagination, confirmations and request feedback. Keep domain-specific copy and data in the caller.

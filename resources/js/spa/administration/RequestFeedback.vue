@@ -7,6 +7,7 @@ defineProps<{
     pending?: boolean
     error?: unknown
     success?: boolean
+    empty?: boolean
     refreshRequired?: boolean
     retry?: () => void
 }>()
@@ -33,4 +34,5 @@ const errorText = useErrorText()
         </button>
     </template>
     <FeedbackPanel v-else-if="success" tone="status" :message="t('saved')" />
+    <p v-else-if="empty" class="mb-0">{{ t('noRecords') }}</p>
 </template>

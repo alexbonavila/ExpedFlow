@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import RecordTable from '../RecordTable.vue'
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ApiError, useApi } from '../api'
+import { useApi } from '../api'
 import FormField from '../FormField.vue'
 import { useSession } from '../session'
 import ConfirmAction from './ConfirmAction.vue'
@@ -11,7 +12,7 @@ import RequestFeedback from './RequestFeedback.vue'
 import RoleMembership from './RoleMembership.vue'
 import UserEditor from './UserEditor.vue'
 import { usePagination } from './pagination'
-import { useRead, useWrite } from './requests'
+import { useRead, useWrite, watchForbidden } from './requests'
 import type { UserCreate, UserProfile, UserQuery } from './transport'
 
 const { t, locale } = useI18n()
@@ -24,6 +25,15 @@ const sort = ref<NonNullable<UserQuery['sort']>>('id')
 const direction = ref<NonNullable<UserQuery['direction']>>('asc')
 const selected = ref<number>()
 const mode = ref<'create' | 'profile' | 'password' | 'active'>()
+const editorTitle = computed(() =>
+    t(
+        mode.value === 'create'
+            ? 'createUser'
+            : mode.value === 'password'
+              ? 'replacePassword'
+              : 'editUser',
+    ),
+)
 const heading = useTemplateRef('editorHeading')
 const filters = computed(() => [locale.value, query.value])
 const users = useRead(filters, (signal) => api.users(query.value, signal))
@@ -59,20 +69,8 @@ watch(
     { flush: 'post' },
 )
 
-watch(
-    listError,
-    (failure) => {
-        if (failure instanceof ApiError && failure.status === 403) close()
-    },
-    { flush: 'sync' },
-)
-watch(
-    userError,
-    (failure) => {
-        if (failure instanceof ApiError && failure.status === 403) users.clear()
-    },
-    { flush: 'sync' },
-)
+watchForbidden(listError, close)
+watchForbidden(userError, users.clear)
 
 function applyFilters() {
     query.value = {
@@ -144,9 +142,7 @@ async function toggle() {
 </script>
 
 <template>
-    <div
-        class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3"
-    >
+    <div class="expedflow-page-heading mb-3">
         <h1 class="h2">{{ t('users') }}</h1>
         <button
             type="button"
@@ -216,6 +212,7 @@ async function toggle() {
     <RequestFeedback
         :pending="loading"
         :error="listError"
+        :empty="rows?.length === 0"
         :retry="users.reload"
     />
     <RequestFeedback
@@ -224,22 +221,8 @@ async function toggle() {
         :refresh-required="refreshRequired"
         :retry="refreshRequired ? () => write.refresh(refresh) : undefined"
     />
-    <section
-        v-if="mode"
-        class="card card-body mb-3"
-        aria-labelledby="account-editor"
-    >
-        <h2 id="account-editor" ref="editorHeading" class="h4" tabindex="-1">
-            {{
-                t(
-                    mode === 'create'
-                        ? 'createUser'
-                        : mode === 'password'
-                          ? 'replacePassword'
-                          : 'editUser',
-                )
-            }}
-        </h2>
+    <section v-if="mode" class="card card-body mb-3" :aria-label="editorTitle">
+        <h2 ref="editorHeading" class="h4" tabindex="-1">{{ editorTitle }}</h2>
         <p v-if="user" class="text-break">{{ user.name }} · {{ user.email }}</p>
         <RequestFeedback
             :pending="loadingUser"
@@ -257,10 +240,7 @@ async function toggle() {
             @update="update"
             @cancel="close"
         />
-        <div
-            v-if="mode === 'profile' && user"
-            class="d-flex flex-wrap gap-2 mt-3"
-        >
+        <div v-if="mode === 'profile' && user" class="expedflow-actions mt-3">
             <button
                 type="button"
                 class="btn btn-outline-primary"
@@ -304,45 +284,31 @@ async function toggle() {
             @cancel="show('profile')"
         />
     </section>
-    <p v-if="rows?.length === 0" class="mb-0">{{ t('noRecords') }}</p>
     <div v-if="visible.length" class="card card-body">
-        <div class="table-responsive">
-            <table class="table align-middle mb-0">
-                <caption class="visually-hidden">
-                    {{
-                        t('users')
-                    }}
-                </caption>
-                <thead>
-                    <tr>
-                        <th scope="col">{{ t('name') }}</th>
-                        <th scope="col">{{ t('email') }}</th>
-                        <th scope="col">{{ t('language') }}</th>
-                        <th scope="col">{{ t('accountState') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="entry in visible" :key="entry.id">
-                        <th scope="row">
-                            <button
-                                type="button"
-                                class="btn btn-link text-start text-break p-0"
-                                :aria-label="
-                                    t('manageUser', { name: entry.name })
-                                "
-                                :disabled="pending || refreshRequired"
-                                @click="show('profile', entry.id)"
-                            >
-                                {{ entry.name }}
-                            </button>
-                        </th>
-                        <td class="text-break">{{ entry.email }}</td>
-                        <td>{{ entry.locale.toUpperCase() }}</td>
-                        <td>{{ t(entry.active ? 'active' : 'inactive') }}</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <RecordTable :caption="t('users')">
+            <template #head>
+                <th scope="col">{{ t('name') }}</th>
+                <th scope="col">{{ t('email') }}</th>
+                <th scope="col">{{ t('language') }}</th>
+                <th scope="col">{{ t('accountState') }}</th>
+            </template>
+            <tr v-for="entry in visible" :key="entry.id">
+                <th scope="row">
+                    <button
+                        type="button"
+                        class="btn btn-link text-start text-break p-0"
+                        :aria-label="t('manageUser', { name: entry.name })"
+                        :disabled="pending || refreshRequired"
+                        @click="show('profile', entry.id)"
+                    >
+                        {{ entry.name }}
+                    </button>
+                </th>
+                <td class="text-break">{{ entry.email }}</td>
+                <td>{{ entry.locale.toUpperCase() }}</td>
+                <td>{{ t(entry.active ? 'active' : 'inactive') }}</td>
+            </tr>
+        </RecordTable>
         <PageControls v-model="page" :pages="pages" />
     </div>
 </template>

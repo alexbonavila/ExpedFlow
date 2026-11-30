@@ -117,6 +117,8 @@ The B02 cloud run passed all 27 tests with 94 assertions, including a real InnoD
 
 ### Mutation scope and acceptance
 
+M10 suspends mutation execution until Phase Q. The commands and measurements below describe the retained scope and earlier evidence. Keep testing the CI infrastructure during the suspension. [Active CI policy](CI.md#active-mutation-policy)
+
 `composer test:mutation` applies the 80% gate to all of `app/`, all of `routes/` and executable application bootstrap in `bootstrap/app.php`. New application classes and routes enter this scope automatically. The command uses the default mutators and reports uncovered mutations. The user model and console route remain in scope alongside custom application behavior.
 
 The excluded paths are declarative `config/` settings, `lang/` dictionaries, the scaffold migrations, factories and seeder under `database/`, and the provider registration list in `bootstrap/providers.php`. The project-specific public storage URL computation now lives under `app/` and is mutated. Keep new executable application behavior under the measured paths or extend the scope when adding a new application entry point. The test runner and fixtures under `scripts/testing/` and `tests/` serve as verification tooling. The existing full-suite, line, type, MySQL integration, concurrency and OpenAPI checks retain their original scope and thresholds.
@@ -403,3 +405,11 @@ EXPEDFLOW_TEST_PORT=8017 npm run test:a11y -- --project=chromium --workers=1
 ```
 
 The consolidated Chromium run passed 21 end-to-end and seven axe scenarios, including the Phase B and L regressions. Targeted WebKit runs covered the administration scenarios using the existing local browser libraries. The local environment reproduced Firefox's page-creation crash on a blank page. Hosted CI retains all three browser projects. Full mutation testing and real CIFS evidence remain with the hosted workflow.
+
+### M10 contrast and Firefox accessibility regression
+
+Hosted run `46385018785` measured a 4.35:1 Chromium contrast ratio while the Bootstrap secondary button changed colors. M10 shares accessible button states across the SPA. The browser checks measure the computed foreground and background in normal, hover, keyboard-focus, active and expanded states and verify that the color pair has no transition. The suite continues to scan all existing WCAG A and AA tags on Chromium, Firefox and WebKit. [Hosted accessibility job](https://github.com/alexbonavila/ExpedFlow/actions/runs/46385018785/job/141792174063)
+
+The same run's four Firefox administration failures reached axe's `runPartial` in the content process. The original tests reproduced all four crashes locally. Direct axe execution reproduced them too. The pinned Playwright Firefox build 1572 has an upstream ARIA reflection bug when the page and Playwright's isolated selector context both read `ariaLabelledByElements`. The affected named sections and confirmation groups now derive their accessible names from the same localized text as their visible headings and prompts. [Playwright diagnosis](https://github.com/microsoft/playwright/issues/43967) · [Mozilla bug](https://bugzilla.mozilla.org/show_bug.cgi?id=2090055)
+
+Local M10 verification passed formatting, lint, strict type checking, 79 Vitest cases, the production build, 21 Chromium end-to-end cases, and all 21 axe cases across the three engines. Actionlint, ShellCheck and the 53 infrastructure tests passed. The managed local environment required a Firefox content-sandbox launch override after Firefox reported a read-only `/proc/self/uid_map`. The hosted browser configuration retains its normal launch settings.

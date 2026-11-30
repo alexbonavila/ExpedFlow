@@ -10,7 +10,7 @@ const { t, n } = useI18n()
     <nav
         v-if="pages > 1"
         :aria-label="t('pagination')"
-        class="d-flex flex-wrap align-items-center gap-2 mt-3"
+        class="expedflow-pagination mt-3"
     >
         <button
             type="button"

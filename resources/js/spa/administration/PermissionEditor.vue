@@ -84,10 +84,3 @@ const groups = computed(() => {
         </div>
     </fieldset>
 </template>
-
-<style scoped>
-.expedflow-permissions {
-    max-height: min(50vh, 28rem);
-    overflow: auto;
-}
-</style>

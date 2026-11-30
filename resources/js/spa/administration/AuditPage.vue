@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import RecordTable from '../RecordTable.vue'
 import { auditEventLabel, auditSubjectLabel } from './labels'
 import { computed, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ApiError, useApi } from '../api'
+import { useApi } from '../api'
 import FormField from '../FormField.vue'
 import AuditEntryPanel from './AuditEntryPanel.vue'
 import PageControls from './PageControls.vue'
@@ -19,7 +20,7 @@ import {
     type AuditFilters,
 } from './audit-filters'
 import { usePagination } from './pagination'
-import { useRead } from './requests'
+import { useRead, watchForbidden } from './requests'
 
 const { t, locale } = useI18n()
 const api = useApi()
@@ -66,22 +67,11 @@ const formatter = computed(
             timeZone: 'UTC',
         }),
 )
-watch(
-    entryError,
-    (failure) => {
-        if (failure instanceof ApiError && failure.status === 403) list.clear()
-    },
-    { flush: 'sync' },
-)
+watchForbidden(entryError, list.clear)
 
-watch(
-    error,
-    (failure) => {
-        if (failure instanceof ApiError && failure.status === 403)
-            selected.value = undefined
-    },
-    { flush: 'sync' },
-)
+watchForbidden(error, () => {
+    selected.value = undefined
+})
 
 function errorFor(key: keyof AuditFilters) {
     const error = validated.value.errors[key]
@@ -264,53 +254,44 @@ watch(
             @close="selected = undefined"
         />
     </section>
-    <RequestFeedback :pending="pending" :error="error" :retry="reload" />
-    <p v-if="rows?.length === 0">{{ t('noRecords') }}</p>
+    <RequestFeedback
+        :pending="pending"
+        :error="error"
+        :empty="rows?.length === 0"
+        :retry="reload"
+    />
     <div v-if="visible.length" class="card card-body">
-        <div class="table-responsive">
-            <table class="table align-middle mb-0">
-                <caption class="visually-hidden">
-                    {{
-                        t('audit')
-                    }}
-                </caption>
-                <thead>
-                    <tr>
-                        <th scope="col">{{ t('recordId') }}</th>
-                        <th scope="col">{{ t('auditEvent') }}</th>
-                        <th scope="col">{{ t('auditCategory') }}</th>
-                        <th scope="col">{{ t('auditTime') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="row in visible" :key="row.id">
-                        <th scope="row">
-                            <button
-                                type="button"
-                                class="btn btn-link p-0"
-                                :aria-label="
-                                    t('auditViewEntry', { id: row.id })
-                                "
-                                @click="selected = row.id"
-                            >
-                                #{{ row.id }}
-                            </button>
-                        </th>
-                        <td>
-                            {{ auditEventLabel(row.event, t) }}<br /><code>{{
-                                row.event
-                            }}</code>
-                        </td>
-                        <td>{{ t(categories[row.category]) }}</td>
-                        <td>
-                            <time :datetime="row.created_at">{{
-                                formatter.format(new Date(row.created_at))
-                            }}</time>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <RecordTable :caption="t('audit')">
+            <template #head>
+                <th scope="col">{{ t('recordId') }}</th>
+                <th scope="col">{{ t('auditEvent') }}</th>
+                <th scope="col">{{ t('auditCategory') }}</th>
+                <th scope="col">{{ t('auditTime') }}</th>
+            </template>
+            <tr v-for="row in visible" :key="row.id">
+                <th scope="row">
+                    <button
+                        type="button"
+                        class="btn btn-link p-0"
+                        :aria-label="t('auditViewEntry', { id: row.id })"
+                        @click="selected = row.id"
+                    >
+                        #{{ row.id }}
+                    </button>
+                </th>
+                <td>
+                    {{ auditEventLabel(row.event, t) }}<br /><code>{{
+                        row.event
+                    }}</code>
+                </td>
+                <td>{{ t(categories[row.category]) }}</td>
+                <td>
+                    <time :datetime="row.created_at">{{
+                        formatter.format(new Date(row.created_at))
+                    }}</time>
+                </td>
+            </tr>
+        </RecordTable>
         <PageControls v-model="page" :pages="pages" />
     </div>
 </template>

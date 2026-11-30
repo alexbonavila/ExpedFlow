@@ -170,14 +170,3 @@ async function logout(): Promise<void> {
         />
     </AppShell>
 </template>
-
-<style scoped>
-.expedflow-home-link {
-    color: #fff;
-}
-
-.expedflow-home-link:hover,
-.expedflow-home-link.router-link-exact-active {
-    background: #2c4c68;
-}
-</style>

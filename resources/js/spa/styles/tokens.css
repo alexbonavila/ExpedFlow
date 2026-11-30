@@ -1,0 +1,22 @@
+.expedflow-shell {
+    --expedflow-surface: #fff;
+    --expedflow-page: #f2f5f8;
+    --expedflow-ink: #1c2939;
+    --expedflow-muted-ink: #3e4c59;
+    --expedflow-border: #d9e1e8;
+    --expedflow-nav: #183149;
+    --expedflow-nav-hover: #2c4c68;
+    --expedflow-primary: #1d548a;
+    --expedflow-primary-hover: #173e68;
+    --expedflow-danger: #a32439;
+    --expedflow-danger-active: #792330;
+    --expedflow-focus: #2964a0;
+    --expedflow-brand-size: 1.25rem;
+    --expedflow-gap: 0.75rem;
+    --expedflow-action-gap: 0.5rem;
+    --expedflow-page-padding: clamp(1rem, 5vw, 3rem);
+    --expedflow-card-shadow: 0 0.5rem 1.5rem rgb(19 47 74 / 8%);
+
+    --bs-form-invalid-color: var(--expedflow-danger);
+    --bs-form-invalid-border-color: var(--expedflow-danger);
+}

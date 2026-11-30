@@ -3,17 +3,17 @@
     lang="ts"
     generic="Record extends OrderedRecord & { description?: string | null }"
 >
-import { computed, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ApiError } from '../api'
 import FormField from '../FormField.vue'
-import SubmitButton from '../SubmitButton.vue'
+import FormActions from '../FormActions.vue'
+import TextField from '../TextField.vue'
 import type { MessageKey } from '../messages'
 import ConfirmAction from './ConfirmAction.vue'
 import RequestFeedback from './RequestFeedback.vue'
 import { useFieldErrors } from './feedback'
 import { moveRecord } from './ordering'
-import { useRead, useWrite } from './requests'
+import { useRead, useWrite, watchForbidden } from './requests'
 import type { OrderedRecord } from './transport'
 
 const props = withDefaults(
@@ -40,8 +40,6 @@ const props = withDefaults(
 
 const emit = defineEmits<{ select: [record: Record | undefined] }>()
 const { t, n, locale } = useI18n()
-const titleId = useId()
-const detailId = useId()
 const detailsHeading = useTemplateRef('detailsHeading')
 const selected = ref<number>()
 const editor = ref<'create' | 'edit' | 'delete'>()
@@ -73,6 +71,11 @@ const write = useWrite(
 )
 const { data, pending: loading, error: listError } = list
 const { data: record, pending: loadingDetails, error: detailError } = details
+const detailTitle = computed(
+    () =>
+        record.value?.name ??
+        t(editor.value === 'create' ? props.createLabel : 'recordDetails'),
+)
 const { pending, error, success, refreshRequired } = write
 const visible = computed(() => draftOrder.value ?? data.value ?? [])
 const locked = computed(() => pending.value || refreshRequired.value)
@@ -91,20 +94,8 @@ const nameError = computed(() =>
     attempted.value && !name.value.trim() ? t('required') : field('name'),
 )
 
-watch(
-    listError,
-    (failure) => {
-        if (failure instanceof ApiError && failure.status === 403) close()
-    },
-    { flush: 'sync' },
-)
-watch(
-    detailError,
-    (failure) => {
-        if (failure instanceof ApiError && failure.status === 403) list.clear()
-    },
-    { flush: 'sync' },
-)
+watchForbidden(listError, close)
+watchForbidden(detailError, list.clear)
 watch(record, (value) => emit('select', value), { flush: 'sync' })
 watch(
     data,
@@ -239,11 +230,9 @@ async function saveOrder() {
 </script>
 
 <template>
-    <section class="card card-body mb-3" :aria-labelledby="titleId">
-        <div
-            class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3"
-        >
-            <h2 :id="titleId" class="h4">{{ t(title) }}</h2>
+    <section class="card card-body mb-3" :aria-label="t(title)">
+        <div class="expedflow-page-heading mb-3">
+            <h2 class="h4">{{ t(title) }}</h2>
             <button
                 v-if="canManage && (data || canRead === false)"
                 type="button"
@@ -257,6 +246,7 @@ async function saveOrder() {
         <RequestFeedback
             :pending="loading"
             :error="listError"
+            :empty="data?.length === 0"
             :retry="list.reload"
         />
         <RequestFeedback
@@ -266,7 +256,6 @@ async function saveOrder() {
             :retry="refreshRequired ? () => write.refresh(refresh) : undefined"
         />
         <p v-if="canRead === false">{{ t('templateWriteOnly') }}</p>
-        <p v-if="data?.length === 0">{{ t('noRecords') }}</p>
         <ol
             v-if="canRead && visible.length"
             class="list-group list-group-numbered mb-3"
@@ -313,7 +302,7 @@ async function saveOrder() {
         <p class="visually-hidden" aria-live="polite">{{ announcement }}</p>
         <div v-if="draftOrder && canManage" class="mb-3">
             <p>{{ t('unsavedOrder') }}</p>
-            <div class="d-flex flex-wrap gap-2">
+            <div class="expedflow-actions">
                 <button
                     type="button"
                     class="btn btn-primary"
@@ -335,18 +324,10 @@ async function saveOrder() {
         <section
             v-if="selected !== undefined || editor"
             class="border rounded p-3"
-            :aria-labelledby="detailId"
+            :aria-label="detailTitle"
         >
-            <h3
-                :id="detailId"
-                ref="detailsHeading"
-                tabindex="-1"
-                class="h5 text-break"
-            >
-                {{
-                    record?.name ??
-                    t(editor === 'create' ? createLabel : 'recordDetails')
-                }}
+            <h3 ref="detailsHeading" tabindex="-1" class="h5 text-break">
+                {{ detailTitle }}
             </h3>
             <RequestFeedback
                 :pending="loadingDetails"
@@ -358,20 +339,14 @@ async function saveOrder() {
                 novalidate
                 @submit.prevent="saveName"
             >
-                <FormField
-                    v-slot="{ attributes }"
+                <TextField
                     :label="t('name')"
                     :error="nameError"
-                >
-                    <input
-                        v-bind="attributes"
-                        v-model="name"
-                        class="form-control"
-                        maxlength="255"
-                        required
-                        :disabled="locked"
-                    />
-                </FormField>
+                    v-model="name"
+                    maxlength="255"
+                    required
+                    :disabled="locked"
+                />
                 <FormField
                     v-if="descriptions"
                     v-slot="{ attributes }"
@@ -386,22 +361,12 @@ async function saveOrder() {
                         :disabled="locked"
                     />
                 </FormField>
-                <div class="d-flex flex-wrap gap-2">
-                    <SubmitButton
-                        :label="t(editor === 'create' ? createLabel : 'save')"
-                        :pending-label="t('saving')"
-                        :pending="pending"
-                        :disabled="locked"
-                    />
-                    <button
-                        type="button"
-                        class="btn btn-outline-secondary"
-                        :disabled="pending"
-                        @click="editor = undefined"
-                    >
-                        {{ t('cancel') }}
-                    </button>
-                </div>
+                <FormActions
+                    :label="t(editor === 'create' ? createLabel : 'save')"
+                    :pending="pending"
+                    :disabled="locked"
+                    @cancel="editor = undefined"
+                />
             </form>
             <ConfirmAction
                 v-else-if="canManage && editor === 'delete' && record"
@@ -414,11 +379,11 @@ async function saveOrder() {
             <template v-else-if="record">
                 <p
                     v-if="record.description"
-                    class="expedflow-description text-break"
+                    class="expedflow-preformatted text-break"
                 >
                     {{ record.description }}
                 </p>
-                <div v-if="canManage" class="d-flex flex-wrap gap-2">
+                <div v-if="canManage" class="expedflow-actions">
                     <button
                         type="button"
                         class="btn btn-outline-primary"
@@ -440,9 +405,3 @@ async function saveOrder() {
         </section>
     </section>
 </template>
-
-<style scoped>
-.expedflow-description {
-    white-space: pre-wrap;
-}
-</style>

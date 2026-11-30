@@ -1,49 +1,40 @@
 <script setup lang="ts">
-import { computed, inject, ref, shallowRef } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import { ApiError, apiKey } from './api'
+import { useApi } from './api'
 import AuthPage from './AuthPage.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
-import FormField from './FormField.vue'
+import TextField from './TextField.vue'
 import SubmitButton from './SubmitButton.vue'
 import { useErrorText } from './use-error-text'
+import { useFieldErrors } from './use-field-errors'
+import { useSubmission } from './use-submission'
 
-const api = inject(apiKey)
-if (!api) throw new Error('API service was not provided')
+const api = useApi()
 const { t } = useI18n()
 const errorText = useErrorText()
 const email = ref('')
 const attempted = ref(false)
-const pending = ref(false)
+const { pending, failure, run } = useSubmission()
 const requested = ref(false)
-const failure = shallowRef<unknown>()
+const field = useFieldErrors(() => failure.value)
 const emailError = computed(() => {
     if (attempted.value && !email.value.trim()) return t('required')
-    if (
-        failure.value instanceof ApiError &&
-        failure.value.fieldErrors?.has('email')
-    )
-        return t('emailInvalid')
-    return undefined
+    return field('email', 'emailInvalid')
 })
 
 async function submit(): Promise<void> {
-    if (pending.value || !api) return
+    if (pending.value) return
     attempted.value = true
     failure.value = undefined
     if (!email.value.trim()) return
 
-    pending.value = true
-    try {
+    await run(async () => {
         await api.forgotPassword(email.value)
         requested.value = true
         email.value = ''
-    } catch (error) {
-        failure.value = error
-    } finally {
-        pending.value = false
-    }
+    })
 }
 </script>
 
@@ -61,22 +52,16 @@ async function submit(): Promise<void> {
                 :message="errorText(failure)"
             />
             <form novalidate @submit.prevent="submit">
-                <FormField
-                    v-slot="{ attributes }"
+                <TextField
                     :label="t('email')"
                     :error="emailError"
-                >
-                    <input
-                        v-bind="attributes"
-                        v-model="email"
-                        class="form-control"
-                        type="email"
-                        name="email"
-                        autocomplete="email"
-                        maxlength="255"
-                        required
-                    />
-                </FormField>
+                    v-model="email"
+                    type="email"
+                    name="email"
+                    autocomplete="email"
+                    maxlength="255"
+                    required
+                />
                 <SubmitButton
                     :label="t('requestRecovery')"
                     :pending-label="t('requestingRecovery')"

@@ -75,8 +75,12 @@ function templateSelected(record?: TemplateRecord) {
 
 <template>
     <h1 class="h2 mb-3">{{ t('templates') }}</h1>
-    <RequestFeedback :pending="pending" :error="error" :retry="reload" />
-    <p v-if="types?.length === 0">{{ t('noRecords') }}</p>
+    <RequestFeedback
+        :pending="pending"
+        :error="error"
+        :empty="types?.length === 0"
+        :retry="reload"
+    />
     <div v-if="types?.length" class="card card-body mb-3">
         <FormField v-slot="{ attributes }" :label="t('caseType')">
             <select v-bind="attributes" v-model="typeId" class="form-select">

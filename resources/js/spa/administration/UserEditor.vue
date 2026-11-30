@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import TextField from '../TextField.vue'
 import { computed, onScopeDispose, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { locales, type Locale } from '../locale'
+import { localeNames, locales, type Locale } from '../locale'
 import FormField from '../FormField.vue'
-import SubmitButton from '../SubmitButton.vue'
+import FormActions from '../FormActions.vue'
+import { validAccountEmail, validAccountPassword } from './account-validation'
 import { useFieldErrors } from './feedback'
 import type { UserCreate, UserProfile, UserRecord } from './transport'
 
@@ -31,28 +33,23 @@ const nameError = computed(() =>
 const emailError = computed(() =>
     attempted.value && !email.value.trim()
         ? t('required')
-        : attempted.value && !/^[^\s@]+@[^\s@]+$/.test(email.value.trim())
+        : attempted.value && !validAccountEmail(email.value)
           ? t('emailInvalid')
           : field('email', 'emailInvalid'),
 )
 const passwordError = computed(() =>
-    attempted.value && !props.user && !validPassword(password.value)
+    attempted.value && !props.user && !validAccountPassword(password.value)
         ? t('passwordLength')
         : field('password', 'passwordInvalid'),
 )
-
-function validPassword(value: string) {
-    const length = [...value].length
-    return length >= 12 && length <= 1024
-}
 
 function submit() {
     if (props.busy || props.disabled) return
     attempted.value = true
     if (
         !name.value.trim() ||
-        !/^[^\s@]+@[^\s@]+$/.test(email.value.trim()) ||
-        (!props.user && !validPassword(password.value))
+        !validAccountEmail(email.value) ||
+        (!props.user && !validAccountPassword(password.value))
     )
         return
     if (!props.user) {
@@ -82,35 +79,23 @@ onScopeDispose(() => {
 <template>
     <form novalidate @submit.prevent="submit">
         <fieldset :disabled="busy || disabled">
-            <FormField
-                v-slot="{ attributes }"
+            <TextField
                 :label="t('name')"
                 :error="nameError"
-            >
-                <input
-                    v-bind="attributes"
-                    v-model="name"
-                    class="form-control"
-                    maxlength="255"
-                    required
-                    autocomplete="off"
-                />
-            </FormField>
-            <FormField
-                v-slot="{ attributes }"
+                v-model="name"
+                maxlength="255"
+                required
+                autocomplete="off"
+            />
+            <TextField
                 :label="t('email')"
                 :error="emailError"
-            >
-                <input
-                    v-bind="attributes"
-                    v-model="email"
-                    class="form-control"
-                    type="email"
-                    maxlength="255"
-                    required
-                    autocomplete="off"
-                />
-            </FormField>
+                v-model="email"
+                type="email"
+                maxlength="255"
+                required
+                autocomplete="off"
+            />
             <FormField
                 v-slot="{ attributes }"
                 :label="t('language')"
@@ -125,48 +110,27 @@ onScopeDispose(() => {
                         v-for="entry in locales"
                         :key="entry"
                         :value="entry"
+                        :lang="entry"
                     >
-                        {{
-                            entry === 'es'
-                                ? 'Español'
-                                : entry === 'ca'
-                                  ? 'Català'
-                                  : 'English'
-                        }}
+                        {{ localeNames[entry] }}
                     </option>
                 </select>
             </FormField>
-            <FormField
+            <TextField
                 v-if="!user"
-                v-slot="{ attributes }"
                 :label="t('password')"
                 :error="passwordError"
-            >
-                <input
-                    v-bind="attributes"
-                    v-model="password"
-                    class="form-control"
-                    type="password"
-                    autocomplete="new-password"
-                    required
-                />
-            </FormField>
-        </fieldset>
-        <div class="d-flex flex-wrap gap-2">
-            <SubmitButton
-                :label="t(user ? 'save' : 'createUser')"
-                :pending-label="t('saving')"
-                :pending="busy"
-                :disabled="disabled"
+                v-model="password"
+                type="password"
+                autocomplete="new-password"
+                required
             />
-            <button
-                type="button"
-                class="btn btn-outline-secondary"
-                :disabled="busy"
-                @click="emit('cancel')"
-            >
-                {{ t('cancel') }}
-            </button>
-        </div>
+        </fieldset>
+        <FormActions
+            :label="t(user ? 'save' : 'createUser')"
+            :pending="busy"
+            :disabled="disabled"
+            @cancel="emit('cancel')"
+        />
     </form>
 </template>

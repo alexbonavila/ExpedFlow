@@ -68,11 +68,11 @@ const origins = {
             <dd v-if="'changed' in change">{{ t('auditChanged') }}</dd>
             <dd v-else class="mb-3">
                 <div class="fw-semibold">{{ t('auditBefore') }}</div>
-                <pre class="text-break">{{
+                <pre class="expedflow-preformatted text-break">{{
                     JSON.stringify(change.before, null, 2)
                 }}</pre>
                 <div class="fw-semibold">{{ t('auditAfter') }}</div>
-                <pre class="text-break">{{
+                <pre class="expedflow-preformatted text-break">{{
                     JSON.stringify(change.after, null, 2)
                 }}</pre>
             </dd>
@@ -80,14 +80,9 @@ const origins = {
     </dl>
     <p v-else>{{ t('auditNoChanges') }}</p>
     <h3 class="h5">{{ t('auditMetadata') }}</h3>
-    <pre v-if="Object.keys(entry.metadata).length" class="text-break">{{
-        JSON.stringify(entry.metadata, null, 2)
-    }}</pre>
+    <pre
+        v-if="Object.keys(entry.metadata).length"
+        class="expedflow-preformatted text-break"
+        >{{ JSON.stringify(entry.metadata, null, 2) }}</pre>
     <p v-else class="mb-0">{{ t('auditNoMetadata') }}</p>
 </template>
-
-<style scoped>
-pre {
-    white-space: pre-wrap;
-}
-</style>

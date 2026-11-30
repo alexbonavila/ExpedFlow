@@ -12,12 +12,13 @@ These documents describe ExpedFlow. `docs/REQUIREMENTS.md` contains the product 
 
 ## 3. Implementation rules
 
-- Follow KISS, DRY, SOLID, YAGNI, dependency injection, Laravel conventions and separation of responsibilities. Add abstractions only when a demonstrable need exists.
+- Follow KISS, DRY, SOLID, YAGNI, dependency injection, Laravel conventions and separation of responsibilities. DRY is mandatory across the remaining frontend phases. Reuse existing Vue components and composables for shared UI and behavior. Extract repeated pure logic into typed utilities when there is a demonstrable need.
+- Build the SPA on AdminLTE and Bootstrap. Keep authored SPA styles in the reusable modules loaded by `resources/js/spa/theme.css`. Define tokens, controls, states, focus and responsive behavior centrally. Prefer Bootstrap utilities for ordinary layout and keep runtime values such as validated tag colors data-driven.
 - Prefer official Laravel components, followed by established, compatible packages. Avoid duplicating existing capabilities. Justify new dependencies and check their versions, security and maintenance.
 - Use REST API `/api/v1`, JSON responses and unpaginated API responses. Enforce authorization on the server for every request. Use real MySQL for integration tests. Use Sanctum and Spatie Laravel Permission. Support Spanish, Catalan and English from the start.
 - Keep multitenancy, microservices, mandatory external services, notifications, document management, additional date features and other out-of-scope features out of the implementation.
 - Keep secrets, real data and credentials out of Git, logs, fixtures and CI artifacts. Keep tests away from production Samba shares, MySQL instances and servers.
-- Maintain protection settings, thresholds, exclusions and rules so failures remain visible. Keep tests enabled even when they fail.
+- Maintain protection settings, thresholds, exclusions and rules so failures remain visible. Keep required tests enabled even when they fail.
 - English is mandatory for source code, technical documentation, comments, identifiers, diagnostic messages, commit messages and pull requests. Localized user-facing content and localization tests are exempt.
 
 ## 4. Task procedure
@@ -50,7 +51,7 @@ Code and documentation agree, relevant tests are reproducible, mandatory gates p
 ## 8. Codex verification efficiency
 
 - Reuse the stabilized ExpedFlow environment. Source `/workspace/.expedflow-runtime/activate.sh` in each new Bash shell before running PHP, Composer, Artisan or project tests.
-- Run targeted local tests for changed behavior and targeted mutation tests when diagnosing a specific issue. Use equivalent mandatory hosted mutation testing for full verification whenever available.
+- Run targeted local tests for changed behavior. The owner suspended mutation testing on every CI event until Phase Q. During the suspension, retain the engine, infrastructure tests, historical evidence and 80% threshold. Preserve all mandatory non-mutation checks, 90% PHP line coverage and 100% measurable type coverage. Phase Q must restore mutation execution, pass a full fresh inventory, and restore incremental reuse for subsequent development.
 - Repeat a successful check only when a relevant change or a specific failure warrants it. Use existing reports and avoid repeated inspection of unchanged process states or logs.
 - Push the candidate and initiate the required hosted workflows. Record the commit SHA and workflow IDs and URLs. End the task once they are recorded and leave long-running checks to finish independently.
 - Resume hosted investigation on owner follow-up or when a specific known failure requires it. Hosted verification remains mandatory before acceptance.

@@ -12,10 +12,22 @@ case "$event" in
   *) printf 'Unexpected event: %s\n' "$event" >&2; exit 1 ;;
 esac
 
-case "$mutation" in full|incremental|skipped) ;; *) exit 1 ;; esac
-if [[ "$event" == workflow_dispatch && "$mutation" == skipped ]]; then exit 1; fi
+case "${EXPEDFLOW_MUTATION_POLICY:?Mutation policy is required}" in
+  enabled) ;;
+  suspended-until-q)
+    if [[ -n "${DISPATCH_MUTATION_MODE:-}" ]]; then
+      printf 'Mutation dispatch controls are unavailable until Phase Q.\n' >&2
+      exit 1
+    fi
+    mutation=skipped
+    ;;
+  *) printf 'Unexpected mutation policy.\n' >&2; exit 1 ;;
+esac
 
-jq -e --arg event "$event" --arg extended "$extended" --arg mutation "$mutation" \
+case "$mutation" in full|incremental|skipped) ;; *) exit 1 ;; esac
+if [[ "$EXPEDFLOW_MUTATION_POLICY" == enabled && "$event" == workflow_dispatch && "$mutation" == skipped ]]; then exit 1; fi
+
+jq -e --arg policy "$EXPEDFLOW_MUTATION_POLICY" --arg event "$event" --arg extended "$extended" --arg mutation "$mutation" \
   --arg commit "$candidate" --arg tree "$tree" --arg run "${GITHUB_RUN_ID:?}" --arg attempt "${GITHUB_RUN_ATTEMPT:?}" '
   def core: [
     "backend-quality", "backend-tests", "database-tests", "frontend-quality",
@@ -60,6 +72,7 @@ jq -e --arg event "$event" --arg extended "$extended" --arg mutation "$mutation"
   and (keys == ((core + mutation_jobs + nightly) | sort))
   and ([. as $needs | core[] | $needs[.].result] | all(. == "success"))
   and (."backend-quality".outputs.record | fromjson | static)
+  and ($policy != "suspended-until-q" or ."backend-tests".outputs.mutation_policy == $policy)
   and ."backend-tests".outputs.database == "passed"
   and ."backend-tests".outputs.contract == "passed"
   and ([. as $needs | nightly[] | $needs[.].result] | all(. == $extended))

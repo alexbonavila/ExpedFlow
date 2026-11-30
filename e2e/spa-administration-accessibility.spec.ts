@@ -1,15 +1,8 @@
-import AxeBuilder from '@axe-core/playwright'
+import { checkAccessibility, expectButtonContrast } from './accessibility'
 import type { Page } from '@playwright/test'
 import { expect, submitLogin, test, type Account } from './spa-fixtures'
 
 test.use({ trace: 'off', screenshot: 'off' })
-
-async function check(page: Page) {
-    const result = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-        .analyze()
-    expect(result.violations).toEqual([])
-}
 
 async function openPath(
     page: Page,
@@ -39,7 +32,7 @@ test('mobile account forms and expanded administration menu meet WCAG A and AA @
     await menu.focus()
     await page.keyboard.press('Enter')
     await expect(menu).toHaveAttribute('aria-expanded', 'true')
-    await check(page)
+    await checkAccessibility(page)
     await page.keyboard.press('Escape')
     await expect(menu).toBeFocused()
     await page.getByRole('button', { name: 'Create account' }).click()
@@ -49,7 +42,7 @@ test('mobile account forms and expanded administration menu meet WCAG A and AA @
         'aria-invalid',
         'true',
     )
-    await check(page)
+    await checkAccessibility(page)
     expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(390)
@@ -70,16 +63,33 @@ test('role permissions and inline confirmation support keyboard use and meet WCA
     await capability.focus()
     await page.keyboard.press('Space')
     await expect(capability).toBeChecked()
-    await check(page)
+    await checkAccessibility(page)
     await newRole.getByRole('button', { name: 'Create role' }).press('Enter')
     const confirmation = newRole.getByRole('group', {
         name: /selected permissions/,
     })
-    await expect(
-        confirmation.getByRole('button', { name: 'Cancel' }),
-    ).toBeFocused()
-    await check(page)
-    await page.keyboard.press('Enter')
+    const cancel = confirmation.getByRole('button', { name: 'Cancel' })
+    await expect(cancel).toBeFocused()
+    await expect(cancel).toHaveCSS('outline-style', 'solid')
+    await expect(cancel).toHaveCSS('transition-property', 'none')
+    await expectButtonContrast(cancel)
+    await checkAccessibility(page)
+    await page.keyboard.press('Tab')
+    await expect(cancel).not.toBeFocused()
+    await expectButtonContrast(cancel)
+    await cancel.hover()
+    await expectButtonContrast(cancel)
+    await page.mouse.down()
+    try {
+        expect(
+            await cancel.evaluate((button) => button.matches(':active')),
+        ).toBe(true)
+        await expectButtonContrast(cancel)
+    } finally {
+        await page.mouse.move(0, 0)
+        await page.mouse.up()
+    }
+    await cancel.press('Enter')
     await expect(confirmation).toHaveCount(0)
 })
 
@@ -100,7 +110,7 @@ test('keyboard status ordering and audit filter errors meet WCAG A and AA @a11y'
     await expect(
         order.getByRole('button', { name: 'Save order' }),
     ).toBeVisible()
-    await check(page)
+    await checkAccessibility(page)
     await order
         .getByRole('button', { name: 'Discard order changes' })
         .press('Enter')
@@ -114,7 +124,7 @@ test('keyboard status ordering and audit filter errors meet WCAG A and AA @a11y'
         'aria-invalid',
         'true',
     )
-    await check(page)
+    await checkAccessibility(page)
 })
 
 test('the ordinary template management form and its linked errors meet WCAG A and AA @a11y', async ({
@@ -142,5 +152,5 @@ test('the ordinary template management form and its linked errors meet WCAG A an
         'aria-invalid',
         'true',
     )
-    await check(page)
+    await checkAccessibility(page)
 })

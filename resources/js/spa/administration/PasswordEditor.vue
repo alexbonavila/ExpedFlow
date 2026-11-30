@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import FormField from '../FormField.vue'
-import SubmitButton from '../SubmitButton.vue'
+import TextField from '../TextField.vue'
+import FormActions from '../FormActions.vue'
+import { validAccountPassword } from './account-validation'
 import { useFieldErrors } from './feedback'
 
 const props = defineProps<{
@@ -19,10 +20,7 @@ const password = ref('')
 const confirmation = ref('')
 const attempted = ref(false)
 const field = useFieldErrors(() => props.failure)
-const validPassword = computed(
-    () =>
-        [...password.value].length >= 12 && [...password.value].length <= 1024,
-)
+const validPassword = computed(() => validAccountPassword(password.value))
 const mismatch = computed(() => password.value !== confirmation.value)
 
 function clear() {
@@ -44,58 +42,36 @@ onScopeDispose(clear)
     <p>{{ t('passwordRevocation') }}</p>
     <form novalidate @submit.prevent="submit">
         <fieldset :disabled="busy || disabled">
-            <FormField
-                v-slot="{ attributes }"
+            <TextField
                 :label="t('newPassword')"
                 :error="
                     attempted && !validPassword
                         ? t('passwordLength')
                         : field('password', 'passwordInvalid')
                 "
-            >
-                <input
-                    v-bind="attributes"
-                    v-model="password"
-                    class="form-control"
-                    type="password"
-                    autocomplete="new-password"
-                    required
-                />
-            </FormField>
-            <FormField
-                v-slot="{ attributes }"
+                v-model="password"
+                type="password"
+                autocomplete="new-password"
+                required
+            />
+            <TextField
                 :label="t('confirmPassword')"
                 :error="
                     attempted && mismatch
                         ? t('passwordMismatch')
                         : field('password_confirmation')
                 "
-            >
-                <input
-                    v-bind="attributes"
-                    v-model="confirmation"
-                    class="form-control"
-                    type="password"
-                    autocomplete="new-password"
-                    required
-                />
-            </FormField>
-        </fieldset>
-        <div class="d-flex flex-wrap gap-2">
-            <SubmitButton
-                :label="t('replacePassword')"
-                :pending-label="t('saving')"
-                :pending="busy"
-                :disabled="disabled"
+                v-model="confirmation"
+                type="password"
+                autocomplete="new-password"
+                required
             />
-            <button
-                type="button"
-                class="btn btn-outline-secondary"
-                :disabled="busy"
-                @click="emit('cancel')"
-            >
-                {{ t('cancel') }}
-            </button>
-        </div>
+        </fieldset>
+        <FormActions
+            :label="t('replacePassword')"
+            :pending="busy"
+            :disabled="disabled"
+            @cancel="emit('cancel')"
+        />
     </form>
 </template>

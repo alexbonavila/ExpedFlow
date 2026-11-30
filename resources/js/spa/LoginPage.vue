@@ -2,14 +2,14 @@
 import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { ApiError } from './api'
 import AuthPage from './AuthPage.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
-import FormField from './FormField.vue'
+import TextField from './TextField.vue'
 import { useSession } from './session'
 import { safeReturn } from './sign-in'
 import SubmitButton from './SubmitButton.vue'
 import { useErrorText } from './use-error-text'
+import { useFieldErrors } from './use-field-errors'
 
 const { t } = useI18n()
 const errorText = useErrorText()
@@ -22,22 +22,16 @@ const email = ref('')
 const password = ref('')
 const attempted = ref(false)
 const failure = shallowRef<unknown>()
-const fields = computed(() =>
-    failure.value instanceof ApiError ? failure.value.fieldErrors : undefined,
-)
+const field = useFieldErrors(() => failure.value)
 const emailError = computed(() =>
     attempted.value && !email.value.trim()
         ? t('required')
-        : fields.value?.has('email')
-          ? t('emailInvalid')
-          : undefined,
+        : field('email', 'emailInvalid'),
 )
 const passwordError = computed(() =>
     attempted.value && !password.value
         ? t('required')
-        : fields.value?.has('password')
-          ? t('passwordInvalid')
-          : undefined,
+        : field('password', 'passwordInvalid'),
 )
 
 async function submit(): Promise<void> {
@@ -76,37 +70,25 @@ async function submit(): Promise<void> {
             :message="errorText(failure)"
         />
         <form novalidate @submit.prevent="submit">
-            <FormField
-                v-slot="{ attributes }"
+            <TextField
                 :label="t('email')"
                 :error="emailError"
-            >
-                <input
-                    v-bind="attributes"
-                    v-model="email"
-                    class="form-control"
-                    type="email"
-                    name="email"
-                    autocomplete="username"
-                    maxlength="255"
-                    required
-                />
-            </FormField>
-            <FormField
-                v-slot="{ attributes }"
+                v-model="email"
+                type="email"
+                name="email"
+                autocomplete="username"
+                maxlength="255"
+                required
+            />
+            <TextField
                 :label="t('password')"
                 :error="passwordError"
-            >
-                <input
-                    v-bind="attributes"
-                    v-model="password"
-                    class="form-control"
-                    type="password"
-                    name="password"
-                    autocomplete="current-password"
-                    required
-                />
-            </FormField>
+                v-model="password"
+                type="password"
+                name="password"
+                autocomplete="current-password"
+                required
+            />
             <SubmitButton
                 :label="t('login')"
                 :pending-label="t('loggingIn')"

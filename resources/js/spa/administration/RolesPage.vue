@@ -3,7 +3,7 @@ import { roleLabel } from './labels'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApi } from '../api'
-import FormField from '../FormField.vue'
+import TextField from '../TextField.vue'
 import { useSession } from '../session'
 import ConfirmAction from './ConfirmAction.vue'
 import PageControls from './PageControls.vue'
@@ -25,6 +25,9 @@ const roleName = ref('')
 const permissions = ref<string[]>([])
 const confirmation = ref<'create' | 'permissions' | 'delete'>()
 const attempted = ref(false)
+const editorTitle = computed(() =>
+    t(selected.value === undefined ? 'createRole' : 'roleDetails'),
+)
 const heading = useTemplateRef('heading')
 const search = ref('')
 const memberInput = ref('')
@@ -203,9 +206,7 @@ async function confirm() {
 </script>
 
 <template>
-    <div
-        class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3"
-    >
+    <div class="expedflow-page-heading mb-3">
         <h1 class="h2">{{ t('roles') }}</h1>
         <button
             v-if="canManage"
@@ -232,11 +233,9 @@ async function confirm() {
         <section
             v-if="editing"
             class="card card-body mb-3"
-            aria-labelledby="role-editor"
+            :aria-label="editorTitle"
         >
-            <h2 id="role-editor" ref="heading" class="h4" tabindex="-1">
-                {{ t(selected === undefined ? 'createRole' : 'roleDetails') }}
-            </h2>
+            <h2 ref="heading" class="h4" tabindex="-1">{{ editorTitle }}</h2>
             <RequestFeedback
                 :pending="loadingRole"
                 :error="roleError"
@@ -257,22 +256,14 @@ async function confirm() {
                             : checkName() && (confirmation = 'create')
                     "
                 >
-                    <FormField
-                        v-slot="{ attributes }"
+                    <TextField
                         :label="t('name')"
                         :error="nameError"
-                    >
-                        <input
-                            v-bind="attributes"
-                            v-model="roleName"
-                            class="form-control"
-                            maxlength="125"
-                            required
-                            :disabled="
-                                pending || refreshRequired || !!confirmation
-                            "
-                        />
-                    </FormField>
+                        v-model="roleName"
+                        maxlength="125"
+                        required
+                        :disabled="pending || refreshRequired || !!confirmation"
+                    />
                     <button
                         type="submit"
                         class="btn btn-outline-primary mb-3"
@@ -317,7 +308,7 @@ async function confirm() {
                     @confirm="confirm"
                     @cancel="confirmation = undefined"
                 />
-                <div v-else class="d-flex flex-wrap gap-2">
+                <div v-else class="expedflow-actions">
                     <button
                         v-if="role"
                         type="button"
@@ -348,15 +339,12 @@ async function confirm() {
             </template>
         </section>
         <section v-if="roles" class="card card-body mb-3">
-            <FormField v-slot="{ attributes }" :label="t('search')">
-                <input
-                    v-bind="attributes"
-                    v-model="search"
-                    type="search"
-                    class="form-control"
-                    maxlength="125"
-                />
-            </FormField>
+            <TextField
+                :label="t('search')"
+                v-model="search"
+                type="search"
+                maxlength="125"
+            />
             <p v-if="!visible.length" class="mb-0">{{ t('noRecords') }}</p>
             <ul v-else class="list-group">
                 <li
@@ -383,24 +371,18 @@ async function confirm() {
     <section
         v-if="session.can('roles.assign')"
         class="card card-body"
-        aria-labelledby="membership-lookup"
+        :aria-label="t('membership')"
     >
-        <h2 id="membership-lookup" class="h4">{{ t('membership') }}</h2>
+        <h2 class="h4">{{ t('membership') }}</h2>
         <form novalidate @submit.prevent="lookup">
-            <FormField
-                v-slot="{ attributes }"
+            <TextField
                 :label="t('accountId')"
                 :error="invalidId ? t('positiveId') : undefined"
-            >
-                <input
-                    v-bind="attributes"
-                    v-model="memberInput"
-                    class="form-control"
-                    inputmode="numeric"
-                    maxlength="16"
-                    required
-                />
-            </FormField>
+                v-model="memberInput"
+                inputmode="numeric"
+                maxlength="16"
+                required
+            />
             <button type="submit" class="btn btn-outline-primary">
                 {{ t('lookUpMembership') }}
             </button>

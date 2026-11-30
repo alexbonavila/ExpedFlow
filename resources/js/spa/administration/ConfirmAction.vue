@@ -1,23 +1,18 @@
 <script setup lang="ts">
-import { onMounted, useId, useTemplateRef } from 'vue'
+import { onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 defineProps<{ prompt: string; pending: boolean; disabled?: boolean }>()
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
 const { t } = useI18n()
-const promptId = useId()
 const cancel = useTemplateRef('cancel')
 onMounted(() => cancel.value?.focus())
 </script>
 
 <template>
-    <div
-        class="border border-secondary rounded p-3"
-        role="group"
-        :aria-labelledby="promptId"
-    >
-        <p :id="promptId">{{ prompt }}</p>
-        <div class="d-flex flex-wrap gap-2">
+    <div class="expedflow-confirmation" role="group" :aria-label="prompt">
+        <p>{{ prompt }}</p>
+        <div class="expedflow-actions">
             <button
                 ref="cancel"
                 type="button"

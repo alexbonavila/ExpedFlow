@@ -185,3 +185,15 @@ The real browser tests need guarded synthetic administrator, ordinary and delega
 The explicit shell paths are `/app/administration/users`, `/app/administration/roles`, `/app/administration/statuses`, `/app/templates` and `/app/administration/audit`. Vue loads the five route components on demand and retains a recognized internal destination across sign-in. The same native API client enforces HTTP status and response shape, scopes catalog records to their parents, and applies the existing cookie and CSRF policy.
 
 Administration lists use server filtering where specified and paginate complete results locally. The shared ordering controls stage a complete ordered list and confirm it only after the API accepts it. Blueprint editors preserve nullable descriptions and isolate each checklist to its type and template. Audit consumes UTC civil date filters and displays the server's redacted field changes, actor and subject references, and operation ID as text.
+
+## M10 shared frontend architecture
+
+`theme.css` loads authored SPA styles after AdminLTE, which supplies Bootstrap. The stylesheet modules separate tokens, shell and authentication layout, controls, content and accessibility. Existing Bootstrap button classes use shared accessible foreground and background pairs and visible keyboard focus. Button state changes apply their color pair together. Bootstrap utilities continue to handle standard layout and spacing.
+
+`FormField` owns label and validation associations. `TextField` forwards the string model and native input attributes. `FormActions` composes the existing `SubmitButton` with the shared cancel action. `RecordTable` provides a named, keyboard-accessible scrolling region, caption, header and body slots. The existing pagination and confirmation components keep their interfaces. `RequestFeedback` accepts an optional `empty` state alongside loading, success and errors.
+
+`useFieldErrors` handles stable validation keys and retains its earlier administration export. `useSubmission` shares the public recovery form submission lifecycle. `watchForbidden` shares the synchronous protected-data clearing listener across administration views. Existing read and write composable signatures, native transport, session injection, permission checks, locale IDs and payload types remain compatible with M02.
+
+### Phase N integration
+
+The N07 branch was reviewed at `eb713db` and shares the M02 base `fd7660e`. Use the shared controls and table and pagination components where their behavior matches the Phase N screens. Route new CSS through the central style modules. The existing Bootstrap class names pick up the shared states. Use `expedflow-actions` for action rows and `expedflow-page-heading` for page headings with actions. Keep domain validation, date and storage behavior in the Phase N modules. For named sections and confirmation groups that are exercised by axe, bind `aria-label` to the same localized text as the visible heading or prompt while the pinned Firefox build remains affected. Review the case lifecycle, storage and catalog confirmation regions when integrating N.
