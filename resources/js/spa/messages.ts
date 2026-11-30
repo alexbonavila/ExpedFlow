@@ -1,6 +1,22 @@
 import type { Locale } from './locale'
 
 const en = {
+    statusCatalog: 'Status catalog',
+    statusUsage: 'Cases and tasks use the same statuses.',
+    createStatus: 'Create status',
+    statusReferenced:
+        'This status is in use by a case or task, including in the trash.',
+    orderConflict:
+        'The catalog changed while you were editing. Refresh it and apply your order again.',
+    moveUp: 'Move {name} up',
+    moveDown: 'Move {name} down',
+    inPosition: '{name} moved to position {position}.',
+    saveOrder: 'Save order',
+    discardOrder: 'Discard order changes',
+    unsavedOrder: 'Order changes are pending.',
+    viewRecord: 'View {name}',
+    confirmStatusDelete: 'Delete the shared status {name}?',
+    recordDetails: 'Details',
     createRole: 'Create role',
     renameRole: 'Rename role',
     deleteRole: 'Delete role',
@@ -128,6 +144,22 @@ const en = {
 type Messages = Record<keyof typeof en, string>
 
 const es: Messages = {
+    statusCatalog: 'Catálogo de estados',
+    statusUsage: 'Los expedientes y las tareas comparten estos estados.',
+    createStatus: 'Crear estado',
+    statusReferenced:
+        'Un expediente o una tarea, incluso en la papelera, usa este estado.',
+    orderConflict:
+        'El catálogo ha cambiado durante la edición. Actualízalo y vuelve a aplicar el orden.',
+    moveUp: 'Subir {name}',
+    moveDown: 'Bajar {name}',
+    inPosition: '{name} se ha movido a la posición {position}.',
+    saveOrder: 'Guardar orden',
+    discardOrder: 'Descartar los cambios de orden',
+    unsavedOrder: 'Hay cambios de orden pendientes.',
+    viewRecord: 'Ver {name}',
+    confirmStatusDelete: '¿Eliminar el estado compartido {name}?',
+    recordDetails: 'Detalles',
     createRole: 'Crear rol',
     renameRole: 'Cambiar nombre del rol',
     deleteRole: 'Eliminar rol',
@@ -258,6 +290,22 @@ const es: Messages = {
 }
 
 const ca: Messages = {
+    statusCatalog: 'Catàleg d’estats',
+    statusUsage: 'Els expedients i les tasques comparteixen aquests estats.',
+    createStatus: 'Crea un estat',
+    statusReferenced:
+        'Un expedient o una tasca, fins i tot a la paperera, fa servir aquest estat.',
+    orderConflict:
+        'El catàleg ha canviat durant l’edició. Actualitza’l i torna a aplicar l’ordre.',
+    moveUp: 'Puja {name}',
+    moveDown: 'Baixa {name}',
+    inPosition: '{name} s’ha mogut a la posició {position}.',
+    saveOrder: 'Desa l’ordre',
+    discardOrder: 'Descarta els canvis d’ordre',
+    unsavedOrder: 'Hi ha canvis d’ordre pendents.',
+    viewRecord: 'Mostra {name}',
+    confirmStatusDelete: 'Vols suprimir l’estat compartit {name}?',
+    recordDetails: 'Detalls',
     createRole: 'Crea un rol',
     renameRole: 'Canvia el nom del rol',
     deleteRole: 'Suprimeix el rol',

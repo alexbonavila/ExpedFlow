@@ -6,6 +6,8 @@ const messages: ReadonlyMap<string, MessageKey> = new Map([
     ['email_conflict', 'emailConflict'],
     ['self_disable', 'selfDisable'],
     ['last_active_admin', 'lastActiveAdmin'],
+    ['status_referenced', 'statusReferenced'],
+    ['order_membership_conflict', 'orderConflict'],
     ['role_name_conflict', 'roleNameConflict'],
     ['system_role', 'systemRole'],
     ['role_assigned', 'roleAssigned'],

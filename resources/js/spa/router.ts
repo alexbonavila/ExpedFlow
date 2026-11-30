@@ -8,6 +8,7 @@ import SimplePage from './SimplePage.vue'
 const pages = {
     users: () => import('./administration/UsersPage.vue'),
     roles: () => import('./administration/RolesPage.vue'),
+    statuses: () => import('./administration/StatusesPage.vue'),
 } as const
 
 declare module 'vue-router' {
@@ -33,7 +34,7 @@ export function createAppRouter(history: RouterHistory) {
             ...administrationRoutes.map((entry) => {
                 const { name, path, permissions } = entry
                 const component =
-                    name === 'users' || name === 'roles'
+                    name === 'users' || name === 'roles' || name === 'statuses'
                         ? pages[name]
                         : undefined
                 return {
