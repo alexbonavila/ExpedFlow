@@ -6,6 +6,10 @@ const messages: ReadonlyMap<string, MessageKey> = new Map([
     ['email_conflict', 'emailConflict'],
     ['self_disable', 'selfDisable'],
     ['last_active_admin', 'lastActiveAdmin'],
+    ['role_name_conflict', 'roleNameConflict'],
+    ['system_role', 'systemRole'],
+    ['role_assigned', 'roleAssigned'],
+    ['self_demotion', 'selfDemotion'],
 ])
 
 export function administrationError(error: unknown): MessageKey | undefined {

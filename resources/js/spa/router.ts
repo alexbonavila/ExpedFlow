@@ -5,10 +5,16 @@ import LoginPage from './LoginPage.vue'
 import ResetPasswordPage from './ResetPasswordPage.vue'
 import SimplePage from './SimplePage.vue'
 
+const pages = {
+    users: () => import('./administration/UsersPage.vue'),
+    roles: () => import('./administration/RolesPage.vue'),
+} as const
+
 declare module 'vue-router' {
     interface RouteMeta {
         requiresSession?: boolean
         permissions?: readonly string[]
+        anyPermission?: boolean
     }
 }
 
@@ -24,18 +30,26 @@ export function createAppRouter(history: RouterHistory) {
                 props: { title: 'home' },
                 meta: { requiresSession: true },
             },
-            ...administrationRoutes.map(({ name, path, permissions }) => ({
-                path,
-                name,
-                component:
-                    name === 'users'
-                        ? () => import('./administration/UsersPage.vue')
-                        : SimplePage,
-                props: name === 'users' ? false : { title: name },
-                meta: { requiresSession: true, permissions },
-                strict: true,
-                sensitive: true,
-            })),
+            ...administrationRoutes.map((entry) => {
+                const { name, path, permissions } = entry
+                const component =
+                    name === 'users' || name === 'roles'
+                        ? pages[name]
+                        : undefined
+                return {
+                    path,
+                    name,
+                    component: component ?? SimplePage,
+                    props: component ? false : { title: name },
+                    meta: {
+                        requiresSession: true,
+                        permissions,
+                        anyPermission: 'any' in entry && entry.any,
+                    },
+                    strict: true,
+                    sensitive: true,
+                }
+            }),
             {
                 path: '/login',
                 name: 'login',

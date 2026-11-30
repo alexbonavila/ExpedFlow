@@ -8,6 +8,7 @@ import ConfirmAction from './ConfirmAction.vue'
 import PageControls from './PageControls.vue'
 import PasswordEditor from './PasswordEditor.vue'
 import RequestFeedback from './RequestFeedback.vue'
+import RoleMembership from './RoleMembership.vue'
 import UserEditor from './UserEditor.vue'
 import { usePagination } from './pagination'
 import { useRead, useWrite } from './requests'
@@ -262,6 +263,11 @@ async function toggle() {
                 {{ t(user.active ? 'disableUser' : 'enableUser') }}
             </button>
         </div>
+        <RoleMembership
+            v-if="mode === 'profile' && user && session.can('roles.assign')"
+            :key="user.id"
+            :account-id="user.id"
+        />
         <PasswordEditor
             v-if="mode === 'password' && user"
             :busy="pending"

@@ -27,11 +27,13 @@ const identity = computed(() =>
     state.value.status === 'authenticated' ? state.value.identity : undefined,
 )
 const denied = computed(
-    () => !!identity.value && !allowed(route.meta.permissions, session.can),
+    () =>
+        !!identity.value &&
+        !allowed(route.meta.permissions, session.can, route.meta.anyPermission),
 )
 const links = computed(() =>
     administrationRoutes.filter((entry) =>
-        allowed(entry.permissions, session.can),
+        allowed(entry.permissions, session.can, 'any' in entry && entry.any),
     ),
 )
 const sessionError = computed(() => {

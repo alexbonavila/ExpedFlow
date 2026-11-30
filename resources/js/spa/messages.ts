@@ -1,6 +1,34 @@
 import type { Locale } from './locale'
 
 const en = {
+    createRole: 'Create role',
+    renameRole: 'Rename role',
+    deleteRole: 'Delete role',
+    manageRole: 'Manage {name}',
+    roleDetails: 'Role details',
+    rolePermissions: 'Role permissions',
+    restricted: 'Restricted',
+    confirmPermissions:
+        'Save the selected permissions? This changes what members of this role can do.',
+    confirmRoleCreate: 'Create this role with the selected permissions?',
+    confirmRoleDelete: 'Delete the role {name}?',
+    roleNameConflict: 'This role name is already in use.',
+    systemRole: 'System roles cannot be renamed or deleted.',
+    roleAssigned: 'Remove all account assignments before deleting this role.',
+    selfDemotion: 'You must keep your own administrator role.',
+    membership: 'Account role membership',
+    assignedRoles: 'Assigned roles',
+    effectivePermissions: 'Effective permissions',
+    noRoles: 'No roles assigned.',
+    noPermissions: 'No effective permissions.',
+    roleOptionsUnavailable:
+        'You can review current membership. Editing requires access to the role catalog.',
+    saveMembership: 'Save role membership',
+    confirmMembership:
+        'Replace the assigned roles with the selected roles? Direct grants remain in place.',
+    accountId: 'Account ID',
+    lookUpMembership: 'Look up membership',
+    positiveId: 'Enter a positive whole number.',
     name: 'Name',
     save: 'Save',
     saving: 'Saving…',
@@ -100,6 +128,34 @@ const en = {
 type Messages = Record<keyof typeof en, string>
 
 const es: Messages = {
+    createRole: 'Crear rol',
+    renameRole: 'Cambiar nombre del rol',
+    deleteRole: 'Eliminar rol',
+    manageRole: 'Gestionar el rol {name}',
+    roleDetails: 'Detalles del rol',
+    rolePermissions: 'Permisos del rol',
+    restricted: 'Restringido',
+    confirmPermissions:
+        '¿Guardar los permisos seleccionados? Cambiará lo que pueden hacer los miembros del rol.',
+    confirmRoleCreate: '¿Crear este rol con los permisos seleccionados?',
+    confirmRoleDelete: '¿Eliminar el rol {name}?',
+    roleNameConflict: 'Este nombre de rol ya está en uso.',
+    systemRole: 'No se pueden renombrar ni eliminar los roles del sistema.',
+    roleAssigned: 'Quita el rol de todas las cuentas antes de eliminarlo.',
+    selfDemotion: 'Debes conservar tu propio rol de administrador.',
+    membership: 'Roles de la cuenta',
+    assignedRoles: 'Roles asignados',
+    effectivePermissions: 'Permisos efectivos',
+    noRoles: 'No hay roles asignados.',
+    noPermissions: 'No hay permisos efectivos.',
+    roleOptionsUnavailable:
+        'Puedes revisar los roles actuales. Para editarlos necesitas acceso al catálogo de roles.',
+    saveMembership: 'Guardar roles de la cuenta',
+    confirmMembership:
+        '¿Sustituir los roles asignados por los seleccionados? Se conservarán los permisos directos.',
+    accountId: 'ID de la cuenta',
+    lookUpMembership: 'Consultar roles de la cuenta',
+    positiveId: 'Introduce un número entero positivo.',
     name: 'Nombre',
     save: 'Guardar',
     saving: 'Guardando…',
@@ -202,6 +258,34 @@ const es: Messages = {
 }
 
 const ca: Messages = {
+    createRole: 'Crea un rol',
+    renameRole: 'Canvia el nom del rol',
+    deleteRole: 'Suprimeix el rol',
+    manageRole: 'Gestiona el rol {name}',
+    roleDetails: 'Detalls del rol',
+    rolePermissions: 'Permisos del rol',
+    restricted: 'Restringit',
+    confirmPermissions:
+        'Vols desar els permisos seleccionats? Canviarà el que poden fer els membres del rol.',
+    confirmRoleCreate: 'Vols crear aquest rol amb els permisos seleccionats?',
+    confirmRoleDelete: 'Vols suprimir el rol {name}?',
+    roleNameConflict: 'Aquest nom de rol ja està en ús.',
+    systemRole: 'Els rols del sistema no es poden canviar de nom ni suprimir.',
+    roleAssigned: 'Treu el rol de tots els comptes abans de suprimir-lo.',
+    selfDemotion: 'Has de conservar el teu rol d’administrador.',
+    membership: 'Rols del compte',
+    assignedRoles: 'Rols assignats',
+    effectivePermissions: 'Permisos efectius',
+    noRoles: 'No hi ha rols assignats.',
+    noPermissions: 'No hi ha permisos efectius.',
+    roleOptionsUnavailable:
+        'Pots revisar els rols actuals. Per editar-los cal accés al catàleg de rols.',
+    saveMembership: 'Desa els rols del compte',
+    confirmMembership:
+        'Vols substituir els rols assignats pels seleccionats? Es conservaran els permisos directes.',
+    accountId: 'ID del compte',
+    lookUpMembership: 'Consulta els rols del compte',
+    positiveId: 'Introdueix un nombre enter positiu.',
     name: 'Nom',
     save: 'Desa',
     saving: 'S’està desant…',
