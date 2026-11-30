@@ -141,3 +141,17 @@ export function hasEvery(
 ): boolean {
     return required.every((permission) => permissions.includes(permission))
 }
+
+export const caseRouteNames = {
+    clients: 'phase-n-clients',
+    types: 'phase-n-types',
+    tags: 'phase-n-tags',
+    cases: 'phase-n-cases',
+    create: 'phase-n-case-create',
+    detail: 'phase-n-case-detail',
+    edit: 'phase-n-case-edit',
+    trash: 'phase-n-case-trash',
+    trashed: 'phase-n-case-trashed',
+    incidents: 'phase-n-incidents',
+    incident: 'phase-n-incident',
+} as const

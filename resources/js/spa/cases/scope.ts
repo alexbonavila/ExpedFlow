@@ -9,7 +9,7 @@ import {
     type Ref,
 } from 'vue'
 import { ApiError } from '../api'
-import { useSession } from '../session'
+import { useSession, type Session } from '../session'
 import type { CasesApi } from './requests'
 
 export const casesApiKey: InjectionKey<CasesApi> = Symbol('Cases API')
@@ -20,19 +20,20 @@ export function useCasesApi(): CasesApi {
     return api
 }
 
+export function sessionScope(
+    current: Session['state']['value'],
+): string | undefined {
+    if (current.status !== 'authenticated') return undefined
+    return JSON.stringify([
+        current.identity.id,
+        [...current.identity.permissions].sort(),
+    ])
+}
+
 export function useCaseAccess(allowed: () => boolean) {
     const session = useSession()
     const denied = ref(false)
-    const identityScope = computed(() => {
-        const current = session.state.value
-        if (current.status === 'authenticated') {
-            return JSON.stringify([
-                current.identity.id,
-                [...current.identity.permissions].sort(),
-            ])
-        }
-        return undefined
-    })
+    const identityScope = computed(() => sessionScope(session.state.value))
     watch(
         identityScope,
         () => {
