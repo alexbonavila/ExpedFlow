@@ -14,10 +14,10 @@ final class SambaFixture implements MountVerifier
 
     public int $id;
 
-    public function __construct()
+    public function __construct(?string $existingRoot = null)
     {
-        $this->root = sys_get_temp_dir().'/expedflow-i-'.bin2hex(random_bytes(8));
-        if (! mkdir($this->root, 0700)) {
+        $this->root = $existingRoot ?? sys_get_temp_dir().'/expedflow-i-'.bin2hex(random_bytes(8));
+        if ($existingRoot === null && ! mkdir($this->root, 0700)) {
             throw new RuntimeException('Could not create synthetic storage fixture.');
         }
         $fd = fopen($this->root, 'rb');

@@ -18,3 +18,11 @@
     inline-size: 0.875em;
     block-size: 0.875em;
 }
+
+.expedflow-main a:not(.btn, .alert-link) {
+    color: var(--expedflow-primary);
+}
+
+.expedflow-main a:not(.btn, .alert-link):hover {
+    color: var(--expedflow-primary-hover);
+}

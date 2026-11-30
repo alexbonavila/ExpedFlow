@@ -21,14 +21,28 @@ const detail = () => import('./CaseDetailPage.vue')
 const form = () => import('./CaseFormPage.vue')
 const incidents = () => import('./IncidentPage.vue')
 
-export const caseNavigation = (
-    ['clients', 'cases', 'trash', 'types', 'tags', 'incidents'] as const
+const navigation = (
+    [
+        'clients',
+        'cases',
+        'create',
+        'trash',
+        'types',
+        'tags',
+        'incidents',
+    ] as const
 ).map((key) => ({
     name: caseRouteNames[key],
-    label: `phaseN.${key}`,
+    label: key === 'create' ? 'phaseN.createCase' : `phaseN.${key}`,
     permissions: undefined,
     ...accessRoutes[key],
 }))
+export function caseNavigation(can: (permission: string) => boolean) {
+    return navigation.filter(
+        ({ name }) => name !== caseRouteNames.create || !can(access.cases),
+    )
+}
+
 type CaseRoute = keyof typeof caseRoutes
 
 function route(

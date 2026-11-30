@@ -378,7 +378,8 @@ function writeError(error: unknown) {
                     }}
                 </p>
                 <p v-if="initial">
-                    <strong>{{ t('phaseN.code') }}</strong> {{ initial.code }}
+                    <strong>{{ t('phaseN.code') }}</strong>
+                    <span>{{ initial.code }}</span>
                 </p>
                 <p v-if="notice" class="alert alert-success" role="status">
                     {{ t(`phaseN.${notice}`) }}

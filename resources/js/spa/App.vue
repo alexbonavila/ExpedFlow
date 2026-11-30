@@ -37,7 +37,7 @@ const denied = computed(
         ),
 )
 const links = computed(() =>
-    [...administrationRoutes, ...caseNavigation].filter((entry) =>
+    [...administrationRoutes, ...caseNavigation(session.can)].filter((entry) =>
         allowed(
             entry.permissions,
             session.can,

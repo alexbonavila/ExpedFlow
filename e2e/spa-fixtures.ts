@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { test as base, expect, type Page } from '@playwright/test'
 
-type AccountKind = 'admin' | 'ordinary' | 'reader'
+type AccountKind = 'admin' | 'ordinary' | 'reader' | 'case-creator'
 type FixtureAction =
     | 'create'
     | `create-${AccountKind}`
@@ -16,6 +16,7 @@ type FixtureAction =
     | 'catalog-add'
     | 'catalog-clean'
     | 'revoke-reader'
+    | 'phase-n-list'
 
 function command(action: FixtureAction, id: string, input?: string): string {
     try {
@@ -69,6 +70,7 @@ export interface Account {
     password: string
     scope: string
     createType: (kind?: 'blueprint' | 'checklist') => void
+    createCaseList: () => void
     changeStatusCatalog: () => void
     clearStatusCatalog: () => void
     withStatusCatalog: (work: () => Promise<void>) => Promise<void>
@@ -109,6 +111,9 @@ export const test = base.extend<{
                     scope: `phase-m-${id}`,
                     createType: (catalog) => {
                         command(catalog ? `type-${catalog}` : 'type', id)
+                    },
+                    createCaseList: () => {
+                        command('phase-n-list', id)
                     },
                     changeStatusCatalog: () => {
                         command('catalog-add', id)

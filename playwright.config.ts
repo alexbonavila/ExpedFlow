@@ -4,6 +4,8 @@ import { randomBytes } from 'node:crypto'
 const testPort = process.env.EXPEDFLOW_TEST_PORT ?? '8001'
 const baseURL = `http://127.0.0.1:${testPort}`
 const runId = randomBytes(12).toString('hex')
+const storageRoot =
+    (process.env.EXPEDFLOW_BROWSER_STORAGE_ROOT ??= `/tmp/expedflow-browser-${runId}`)
 const localChromium = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
 
 export default defineConfig({
@@ -39,6 +41,7 @@ export default defineConfig({
         env: {
             APP_KEY: `base64:${randomBytes(32).toString('base64')}`,
             EXPEDFLOW_TEST_PORT: testPort,
+            EXPEDFLOW_BROWSER_STORAGE_ROOT: storageRoot,
             SESSION_DRIVER: 'database',
             CACHE_STORE: 'database',
             CACHE_PREFIX: `phase-l-browser-${runId}:`,
