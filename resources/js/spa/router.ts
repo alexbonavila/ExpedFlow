@@ -27,8 +27,11 @@ export function createAppRouter(history: RouterHistory) {
             ...administrationRoutes.map(({ name, path, permissions }) => ({
                 path,
                 name,
-                component: SimplePage,
-                props: { title: name },
+                component:
+                    name === 'users'
+                        ? () => import('./administration/UsersPage.vue')
+                        : SimplePage,
+                props: name === 'users' ? false : { title: name },
                 meta: { requiresSession: true, permissions },
                 strict: true,
                 sensitive: true,
