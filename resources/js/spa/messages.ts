@@ -1,6 +1,8 @@
 import type { Locale } from './locale'
+import { tableMessages } from './tables/messages'
 
 const en = {
+    ...tableMessages.en,
     auditKindUser: 'Account',
     auditKindRole: 'Role',
     auditKindClient: 'Client',
@@ -254,6 +256,7 @@ const en = {
 type Messages = Record<keyof typeof en, string>
 
 const es: Messages = {
+    ...tableMessages.es,
     auditKindUser: 'Cuenta',
     auditKindRole: 'Rol',
     auditKindClient: 'Cliente',
@@ -512,6 +515,7 @@ const es: Messages = {
 }
 
 const ca: Messages = {
+    ...tableMessages.ca,
     auditKindUser: 'Compte',
     auditKindRole: 'Rol',
     auditKindClient: 'Client',
