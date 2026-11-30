@@ -88,7 +88,9 @@ export function task(value: unknown) {
 export type Task = NonNullable<ReturnType<typeof task>>
 export const taskReadGrants = ['expedients.view', 'tasks.view']
 export const taskCreateGrants = ['expedients.view', 'tasks.create']
+export const trashGrants = ['tasks.restore', 'tasks.force-delete']
 export const taskRoute = {
+    trash: 'task-trash',
     board: 'task-board',
     detail: 'task-detail',
     create: 'task-create',

@@ -17,7 +17,7 @@ Route::prefix('/app')->group(function () {
         Route::view($path, 'app');
     }
 
-    foreach (['cases/{id}/edit', 'cases/{id}', 'cases/trash/{id}', 'incidents/{id}', 'cases/{id}/tasks', 'cases/{id}/tasks/new', 'tasks/{id}'] as $path) {
+    foreach (['cases/{id}/edit', 'cases/{id}', 'cases/trash/{id}', 'incidents/{id}', 'cases/{id}/tasks', 'cases/{id}/tasks/new', 'cases/{id}/tasks/trash', 'tasks/{id}'] as $path) {
         Route::view($path, 'app')->where('id', '[1-9][0-9]*');
     }
 });

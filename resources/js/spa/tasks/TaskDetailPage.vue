@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import TaskAssignments from './TaskAssignments.vue'
+import LifecycleActions from './LifecycleActions.vue'
 import { useI18n } from 'vue-i18n'
 import RequestFeedback from '../administration/RequestFeedback.vue'
 import { useApi } from '../api'
@@ -12,6 +15,7 @@ import { useTaskScope } from './use-task-scope'
 const props = defineProps<{ taskId: string }>()
 const { t } = useI18n()
 const api = useApi()
+const router = useRouter()
 const id = computed(() => parseId(props.taskId))
 const { scope, can, reject, retry, denied } = useTaskScope(id, taskReadGrants)
 const editing = ref(false)
@@ -46,6 +50,19 @@ const {
     reject,
 )
 
+function remove() {
+    const current = data.value?.task
+    if (!current || !can('tasks.delete')) return
+    void persist(
+        () => api.tasks.remove(current.id),
+        () => {
+            void router.push({
+                name: taskRoute.board,
+                params: { id: current.expedient_id },
+            })
+        },
+    )
+}
 function update(fields: TaskFields) {
     const current = data.value?.task
     if (
@@ -136,5 +153,13 @@ function update(fields: TaskFields) {
             :error="writeError"
             @save="update"
         />
+        <LifecycleActions
+            v-if="can('tasks.delete') && !editing"
+            :actions="['remove']"
+            :pending="pending"
+            :disabled="!enabled"
+            @apply="remove"
+        />
+        <TaskAssignments :key="data.task.id" :task-id="data.task.id" />
     </template>
 </template>

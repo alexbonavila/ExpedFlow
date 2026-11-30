@@ -1,7 +1,25 @@
 import type { RouteRecordRaw } from 'vue-router'
-import { taskCreateGrants, taskReadGrants, taskRoute } from './contracts'
+import {
+    taskCreateGrants,
+    taskReadGrants,
+    taskRoute,
+    trashGrants,
+} from './contracts'
 
 export const taskRoutes: RouteRecordRaw[] = [
+    {
+        name: taskRoute.trash,
+        path: '/app/cases/:id([1-9][0-9]*)/tasks/trash',
+        component: () => import('./TaskTrashPage.vue'),
+        props: true,
+        strict: true,
+        sensitive: true,
+        meta: {
+            requiresSession: true,
+            permissions: taskReadGrants,
+            anyPermissions: trashGrants,
+        },
+    },
     {
         name: taskRoute.board,
         path: '/app/cases/:id([1-9][0-9]*)/tasks',

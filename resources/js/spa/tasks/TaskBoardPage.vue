@@ -7,7 +7,7 @@ import KanbanBoard from '../boards/KanbanBoard.vue'
 import { insertionPosition, type MoveIntent } from '../boards/ordering'
 import { useBoardState } from '../boards/use-board-state'
 import { caseRouteNames, parseId } from '../cases/contracts'
-import { taskReadGrants, taskRoute } from './contracts'
+import { taskReadGrants, taskRoute, trashGrants } from './contracts'
 import { useTaskScope } from './use-task-scope'
 
 const props = defineProps<{ id: string }>()
@@ -77,6 +77,12 @@ function move(intent: MoveIntent) {
     <div class="expedflow-page-heading mb-3">
         <h1>{{ t('phaseO.taskBoard') }}</h1>
         <div class="expedflow-actions">
+            <RouterLink
+                v-if="data && trashGrants.some(can)"
+                :to="{ name: taskRoute.trash, params: { id: parent } }"
+                class="btn btn-outline-secondary"
+                >{{ t('phaseO.taskTrash') }}</RouterLink
+            >
             <RouterLink
                 v-if="data && can('tasks.create')"
                 class="btn btn-primary"

@@ -1,4 +1,16 @@
 const en = {
+    taskTrash: 'Task trash',
+    assignees: 'Assignees',
+    editAssignments: 'Edit assignments',
+    disabled: 'Disabled',
+    remove: 'Move to trash',
+    restore: 'Restore',
+    purge: 'Delete permanently',
+    removePrompt: 'Move this record to the trash?',
+    restorePrompt: 'Restore this record?',
+    purgePrompt: 'Permanently delete this record?',
+    taskPurgePrompt:
+        'Permanently delete this task, its assignments, comments and checklist?',
     taskBoard: 'Task board',
     taskDetail: 'Task details',
     createTask: 'Create task',
@@ -23,6 +35,18 @@ const en = {
 }
 type Messages = Record<keyof typeof en, string>
 const es: Messages = {
+    taskTrash: 'Papelera de tareas',
+    assignees: 'Personas asignadas',
+    editAssignments: 'Editar asignaciones',
+    disabled: 'Desactivada',
+    remove: 'Mover a la papelera',
+    restore: 'Restaurar',
+    purge: 'Eliminar definitivamente',
+    removePrompt: '¿Mover este registro a la papelera?',
+    restorePrompt: '¿Restaurar este registro?',
+    purgePrompt: '¿Eliminar definitivamente este registro?',
+    taskPurgePrompt:
+        '¿Eliminar definitivamente esta tarea, sus asignaciones, comentarios y lista de comprobación?',
     taskBoard: 'Tablero de tareas',
     taskDetail: 'Detalle de la tarea',
     createTask: 'Crear tarea',
@@ -45,6 +69,18 @@ const es: Messages = {
     closeHidden: 'Cerrar expedientes ocultos ({count})',
 }
 const ca: Messages = {
+    taskTrash: 'Paperera de tasques',
+    assignees: 'Persones assignades',
+    editAssignments: 'Edita les assignacions',
+    disabled: 'Desactivada',
+    remove: 'Mou a la paperera',
+    restore: 'Restaura',
+    purge: 'Suprimeix definitivament',
+    removePrompt: 'Vols moure aquest registre a la paperera?',
+    restorePrompt: 'Vols restaurar aquest registre?',
+    purgePrompt: 'Vols suprimir definitivament aquest registre?',
+    taskPurgePrompt:
+        'Vols suprimir definitivament aquesta tasca, les assignacions, els comentaris i la llista de comprovació?',
     taskBoard: 'Tauler de tasques',
     taskDetail: 'Detall de la tasca',
     createTask: 'Crea una tasca',

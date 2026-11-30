@@ -1,11 +1,15 @@
-import { isObject, type RequestOptions } from '../api'
+import { action, isObject, type RequestOptions } from '../api'
 import { uniqueList } from '../boards/requests'
-import { resource, type Decoder } from '../cases/decoders'
-import { task, type TaskFields } from './contracts'
+import { named, resource, utcInstant, type Decoder } from '../cases/decoders'
+import { assignees, task, type TaskFields } from './contracts'
 
 type TaskPath = `/tasks/${number}`
 type CaseTasks = `/expedients/${number}/tasks`
-export type TaskEndpoint = TaskPath | CaseTasks | `${TaskPath}/move`
+export type TaskEndpoint =
+    | TaskPath
+    | CaseTasks
+    | `${CaseTasks}/trash`
+    | `${TaskPath}/${'move' | 'restore' | 'force-delete' | 'assignees' | 'assignee-candidates'}`
 
 function scopedTask(id?: number, parent?: number, status?: number) {
     return (value: unknown) => {
@@ -30,6 +34,58 @@ export function createTaskApi(
     ) => Promise<T>,
 ) {
     return {
+        remove: (id: number) =>
+            request(
+                `/tasks/${id}`,
+                { method: 'DELETE' },
+                action('task_deleted'),
+            ),
+        trash: (parent: number, signal?: AbortSignal) =>
+            request(
+                `/expedients/${parent}/tasks/trash`,
+                { method: 'GET', signal },
+                resource(
+                    uniqueList((value) => {
+                        const item = task(value)
+                        if (
+                            item?.expedient_id === parent &&
+                            isObject(value) &&
+                            utcInstant(value.deleted_at)
+                        )
+                            return { ...item, deleted_at: value.deleted_at }
+                    }),
+                ),
+            ),
+        restore: (id: number, parent: number) =>
+            request(
+                `/tasks/${id}/restore`,
+                { method: 'POST' },
+                resource(scopedTask(id, parent)),
+            ),
+        purge: (id: number) =>
+            request(
+                `/tasks/${id}/force-delete`,
+                { method: 'POST' },
+                action('task_force_deleted'),
+            ),
+        assignees: (id: number, signal?: AbortSignal) =>
+            request(
+                `/tasks/${id}/assignees`,
+                { method: 'GET', signal },
+                resource(assignees),
+            ),
+        candidates: (id: number, signal?: AbortSignal) =>
+            request(
+                `/tasks/${id}/assignee-candidates`,
+                { method: 'GET', signal },
+                resource(uniqueList(named)),
+            ),
+        assign: (id: number, userIds: number[]) =>
+            request(
+                `/tasks/${id}/assignees`,
+                { method: 'PUT', body: { user_ids: userIds } },
+                resource(assignees),
+            ),
         list: (parent: number, signal?: AbortSignal) =>
             request(
                 `/expedients/${parent}/tasks`,
