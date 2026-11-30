@@ -27,11 +27,21 @@ const identity = computed(() =>
     state.value.status === 'authenticated' ? state.value.identity : undefined,
 )
 const denied = computed(
-    () => !!identity.value && !allowed(route.meta.permissions, session.can),
+    () =>
+        !!identity.value &&
+        !allowed(
+            route.meta.permissions,
+            session.can,
+            route.meta.anyPermissions,
+        ),
 )
 const links = computed(() =>
     administrationRoutes.filter((entry) =>
-        allowed(entry.permissions, session.can),
+        allowed(
+            entry.permissions,
+            session.can,
+            'anyPermissions' in entry ? entry.anyPermissions : undefined,
+        ),
     ),
 )
 const sessionError = computed(() => {
@@ -160,14 +170,3 @@ async function logout(): Promise<void> {
         />
     </AppShell>
 </template>
-
-<style scoped>
-.expedflow-home-link {
-    color: #fff;
-}
-
-.expedflow-home-link:hover,
-.expedflow-home-link.router-link-exact-active {
-    background: #2c4c68;
-}
-</style>

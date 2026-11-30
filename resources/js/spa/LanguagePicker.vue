@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useId, useTemplateRef } from 'vue'
-import { isLocale, type Locale } from './locale'
+import { isLocale, localeNames, locales, type Locale } from './locale'
 
 const props = defineProps<{
     label: string
@@ -30,14 +30,13 @@ function change(): void {
         :disabled="disabled"
         @change="change"
     >
-        <option value="es" lang="es">Español</option>
-        <option value="ca" lang="ca">Català</option>
-        <option value="en" lang="en">English</option>
+        <option
+            v-for="entry in locales"
+            :key="entry"
+            :value="entry"
+            :lang="entry"
+        >
+            {{ localeNames[entry] }}
+        </option>
     </select>
 </template>
-
-<style scoped>
-.expedflow-language {
-    width: auto;
-}
-</style>

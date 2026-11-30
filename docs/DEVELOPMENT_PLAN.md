@@ -23,7 +23,7 @@ Phase 0 establishes requirements and documentation. A → B → C must run in th
 | N | Clients and cases | Creation and editing, types, tags, tables, trash, incidents and basic export |
 | O | Kanban | General board with personal order and visibility, shared task board, drag and drop with an accessible alternative, and two-user E2E tests |
 | P | Calendar, tables and CSV | All-day and timed assigned tasks, local filtering, sorting and pagination, CSV and tests |
-| Q | Comprehensive validation | Full E2E, browser, accessibility, performance, security, Samba failure and recovery, quality and regression tests |
+| Q | Comprehensive validation | Full E2E, browser, accessibility, performance, security, Samba failure and recovery, quality and regression tests. Restore mutation testing and pass a complete fresh inventory at 80% or higher before acceptance. Restore incremental reuse for subsequent development. |
 | R | Installation and stable release | Apache/PHP/MySQL, SMTP, Samba, cron and traditional setup instructions, with installation and upgrades verified |
 | S | Future Android app | Define its own requirements, use the API contract and Sanctum, and wait for scope approval before development |
 
@@ -137,3 +137,11 @@ Phase L uses `feat/frontend-l` from protected main `45ec87c79db76df0c09729f77591
 ## Phase L.1 CI impact
 
 Phase L.1 starts from the owner-accepted Phase L merge `10b66449170dd7db1300ab5788221252b33d5028` on `feat/ci-impact-l1`. It classifies actual tree changes, allows compatible mutation history across audited browser-only edits, and verifies static PHP evidence from protected main. Existing dynamic, security and browser checks remain fresh. Hosted warm validation follows the protected-main evidence seed and an eligible frontend-only candidate. [CI policy and benchmark](CI.md#phase-l1-input-audit)
+
+## Phase M administration frontend
+
+Phase M uses `feat/administration-m` from the protected L.1 merge `140a807d67c6aefdea8bdc976e4f77155094776c`. M01 establishes the baseline and contract map. M02 extends the shared client and routes. M03–M07 deliver users, role and permission management, role assignments, shared statuses, type-scoped templates and checklist blueprints, and read-only audit. M08 exercises these surfaces with guarded browser accounts and accessibility checks. M09 consolidates local verification and publishes the candidate. Owner acceptance requires the exact candidate's hosted quality gate, including all browser projects, CIFS and reconciled mutations. [Administration boundary](ARCHITECTURE.md#phase-m-administration-boundary) · [Starting evidence](CI.md#phase-m-starting-evidence) · [Browser verification](TESTING.md#phase-m-administration-verification)
+
+### M10 owner decisions
+
+DRY Vue components, composables and centralized reusable styling are required in the remaining frontend phases. Phase N adopts the shared M10 conventions during integration and retains the M02 service interfaces. Mutation testing is temporarily suspended across all workflow events until Phase Q. Core CI and the existing event policy for performance and dynamic security stay active. [Frontend architecture](ARCHITECTURE.md#m10-shared-frontend-architecture) · [Active CI policy](CI.md#active-mutation-policy)

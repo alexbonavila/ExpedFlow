@@ -1,5 +1,13 @@
 # ExpedFlow CI and quality gates
 
+## Active mutation policy
+
+The owner suspended mutation testing until Phase Q starting in M10. `EXPEDFLOW_MUTATION_POLICY=suspended-until-q` applies to pull requests, pushes to `main`, schedules, published releases and manual dispatches. The backend job continues ordinary line and type coverage and reports the policy in the run summary. The workflow skips mutation impact preparation and upload, historical discovery, planning, workers and aggregation.
+
+Manual dispatch runs without mutation inputs and retains performance and dynamic security checks. GitHub rejects the former `mutation_mode` and `mutation_shards` inputs on the suspended workflow. The quality gate requires the policy report and skipped outcomes for all three mutation jobs. It continues requiring the exact job inventory, successful core jobs and event-specific outcomes for performance and ZAP. Missing, failed, cancelled and unexpectedly skipped required checks fail the gate. The 90% PHP line and 100% measurable type coverage gates stay active.
+
+Existing mutation history remains under its established retention. The planner, workers, verifier, classifier, reconciliation code, infrastructure regression tests and 80% score threshold remain available. Re-enable mutation in Phase Q and require a complete fresh inventory before acceptance. Restore the incremental policy for subsequent development after establishing the new baseline. Earlier sections record historical execution modes, commands and benchmarks. The warm incremental benchmark can resume after Phase Q.
+
 ## Objective
 
 Configure GitHub Actions after establishing Laravel and the repository in A and before any business migrations in C. Automate PHP, frontend, MySQL, security and E2E checks. Corporate installations are deployed separately. Demonstrate that valid code passes and deliberate errors are rejected.
@@ -19,7 +27,7 @@ Configure GitHub Actions after establishing Laravel and the repository in A and 
 | e2e | Playwright, MySQL, temporary server and production build in Chromium, Firefox and WebKit | PR, push to main, nightly |
 | accessibility | axe-core on actual harness or application pages | PR, push to main, nightly |
 | storage-integration | Disposable Samba, a smoke test and real tests as they become available | PR, push to main, nightly |
-| mutation | Pest Mutation with a report and an agreed threshold | Nightly and release |
+| mutation | Pest Mutation with a retained 80% threshold | Suspended on all events until Phase Q |
 | performance | k6, a performance budget and a synthetic dataset | Nightly and release |
 | dynamic-security | OWASP ZAP against an authorized temporary instance | Nightly and release |
 | quality-gate | Explicit aggregate of mandatory results | PR, push to main |
@@ -70,7 +78,7 @@ Run all applicable checks on a specific commit. Use real PHP, MySQL, Vue, browse
 
 ## ExpedFlow CI configuration
 
-ExpedFlow CI runs on pull requests, pushes to `main`, a daily UTC schedule, release publication and manual dispatch. All events require the core jobs. Pull requests require incremental mutation validation. Scheduled and release events require full mutation validation. Manual dispatch selects incremental or full mode. Performance and passive ZAP are required for scheduled, release and manual events. Main pushes run core checks. The aggregate gate enforces both the exact job inventory and every required outcome. See the filename transition below for the active dispatch path.
+ExpedFlow CI runs on pull requests, pushes to `main`, a daily UTC schedule, release publication and manual dispatch. All events require the core jobs. Performance and passive ZAP are required for scheduled, release and manual events. Main pushes run core checks. The aggregate gate checks the exact job inventory and required outcomes, including the expected mutation skips under the active M10 policy.
 
 The backend test job runs each Pest suite once and captures line coverage, type coverage and JUnit. The `database-tests` and `api-contract` jobs verify the nonempty Integration and Contract suite outcomes from that report. Each job that uses MySQL gets a separate service. It provisions a random password for the restricted testing account and passes values to later steps through the GitHub environment file with masking. Keep all credentials and reports scoped to synthetic data. Frontend and browser jobs install from the npm lock. The E2E and accessibility jobs each install all three browser engines. CodeQL analyzes JavaScript and TypeScript in a dedicated job. Laravel PHP gets Larastan, Pest and the dependency audit.
 
@@ -353,7 +361,7 @@ The warm target is under 15 minutes from workflow start to the required gate. Re
 
 The local tooling fixtures exercise the warm unchanged inventory, a multi-commit frontend branch with a moved backend base, incompatible static evidence, and a mixed or cold fallback. These fixtures establish classifier and gate behavior. Warm hosted validation is pending the protected-main evidence seed and an eligible frontend-only PR. An auxiliary benchmark branch or PR requires separate owner authorization.
 
-### L.1 check policy and evidence
+### L.1 check policy and evidence before M10
 
 The classifier compares complete tracked Git trees, including blob IDs and modes. It separately reports path class and proof eligibility. Regular Vue, TypeScript and CSS SPA modules and the audited frontend test and browser spec paths can qualify for independent PHP inputs. Declarations, generators, configuration, unknown paths, unsafe modes, cross-scope renames, PHP fixtures, Blade, routes and canonical OpenAPI force fresh work or conservative mutation invalidation. The prose allowlist names individually reviewed documents. Workflow job budgets and pinned upload retention are the only normalized orchestration fields in the mutation recipe.
 
@@ -383,4 +391,10 @@ Attempt 1 evaluated 4,837 mutations and detected 4,233 for an aggregate score of
 
 Protected main at `140a807d67c6aefdea8bdc976e4f77155094776c` (tree `3996f7ae3576e0c6664263f965e53360e8d1c6ef`) passed the core workflow and required quality gate in run `46376302454`, attempt 1. Its fresh backend-quality job published unexpired `php-static-evidence-v1-attempt-1` artifact `15355654862`. The accepted L.1 PR run `46365702630`, attempt 1, passed with 4,837 fresh mutations and 4,233 detected (87.51%). Its unexpired mutation history is artifact `15356512955`. [Protected main workflow](https://github.com/alexbonavila/ExpedFlow/actions/runs/46376302454) · [L.1 PR workflow](https://github.com/alexbonavila/ExpedFlow/actions/runs/46365702630)
 
-M expects a mixed classification because explicit Laravel views are required for successful direct SPA navigation, and guarded PHP fixture changes are needed for privileged browser tests. These inputs can require fresh static and mutation execution. The first eligible warm frontend-only benchmark remains outstanding.
+M01 anticipated a mixed classification because explicit Laravel views were required for direct SPA navigation and guarded PHP fixture changes were needed for privileged browser tests.
+
+The M09 candidate was classified `mixed-or-unknown`. The five deep-link view registrations in `routes/web.php` and their regression test are PHP inputs. The guarded PHP browser fixture and its TypeScript driver are shared integration inputs. The driver falls outside the audited browser-spec patterns. Those inputs required fresh static and mutation execution under the policy that applied to M09. The browser projects, CIFS check and static evidence rules remain in effect under M10.
+
+### M10 regression coverage
+
+The gate tests exercise the suspended policy across all five events. They reject missing mutation jobs, unexpected mutation execution, missing or inconsistent policy reporting, legacy manual mutation overrides and failed, cancelled or unexpectedly skipped required jobs. The enabled-policy tests retain the candidate-bound mutation and historical evidence checks for Phase Q.

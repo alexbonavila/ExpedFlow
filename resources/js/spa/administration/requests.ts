@@ -18,6 +18,19 @@ function useAuthorizationFailure(clear: () => void) {
     }
 }
 
+export function watchForbidden(
+    source: WatchSource<unknown>,
+    clear: () => void,
+) {
+    return watch(
+        source,
+        (failure) => {
+            if (failure instanceof ApiError && failure.status === 403) clear()
+        },
+        { flush: 'sync' },
+    )
+}
+
 export function useRead<T>(
     source: WatchSource<unknown>,
     load: (signal: AbortSignal) => Promise<T>,

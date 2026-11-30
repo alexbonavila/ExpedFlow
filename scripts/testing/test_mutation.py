@@ -596,6 +596,57 @@ class WorkflowGateTest(unittest.TestCase):
                     )}}
                     self.assertEqual(self.run_gate(gate, event, skipped) == 0, event == "pull_request")
 
+    def test_suspension_requires_skipped_mutation_and_every_mandatory_check(self):
+        gate = Path(__file__).with_name("quality-gate.sh")
+        policy = "suspended-until-q"
+        core = (
+            "backend-quality", "backend-tests", "database-tests", "frontend-quality",
+            "frontend-tests", "api-contract", "security", "codeql", "build", "e2e",
+            "accessibility", "storage-integration",
+        )
+        mutation = ("mutation-plan", "mutation-shards", "mutation")
+        extended = ("performance", "dynamic-security")
+
+        for event in ("pull_request", "push", "schedule", "workflow_dispatch", "release"):
+            extended_result = "skipped" if event in ("pull_request", "push") else "success"
+            outcomes = {
+                **dict.fromkeys(core, {"result": "success"}),
+                **dict.fromkeys(mutation, {"result": "skipped"}),
+                **dict.fromkeys(extended, {"result": extended_result}),
+                "backend-quality": {"result": "success", "outputs": {
+                    "record": self.record("fresh", check="backend-quality"),
+                }},
+                "backend-tests": {"result": "success", "outputs": {
+                    "database": "passed", "contract": "passed", "mutation_policy": policy,
+                }},
+            }
+            required = core + (extended if extended_result == "success" else ())
+            for job in required + mutation:
+                with self.subTest(event=event, missing=job):
+                    missing = {key: value for key, value in outcomes.items() if key != job}
+                    self.assertNotEqual(self.run_gate(gate, event, missing, policy=policy), 0)
+                for result in ("failure", "cancelled", "skipped" if job in required else "success"):
+                    with self.subTest(event=event, job=job, result=result):
+                        bad = outcomes | {job: outcomes[job] | {"result": result}}
+                        self.assertNotEqual(self.run_gate(gate, event, bad, policy=policy), 0)
+            with self.subTest(event=event):
+                self.assertEqual(self.run_gate(gate, event, outcomes, policy=policy), 0)
+                self.assertNotEqual(self.run_gate(gate, event, outcomes, policy="unknown"), 0)
+                bad = outcomes | {"backend-tests": {"result": "success", "outputs": {
+                    "database": "passed", "contract": "passed", "mutation_policy": "enabled",
+                }}}
+                self.assertNotEqual(self.run_gate(gate, event, bad, policy=policy), 0)
+                del bad["backend-tests"]["outputs"]["mutation_policy"]
+                self.assertNotEqual(self.run_gate(gate, event, bad, policy=policy), 0)
+                self.assertNotEqual(self.run_gate(gate, event, outcomes, policy=""), 0)
+                if event == "workflow_dispatch":
+                    for mode in ("full", "incremental"):
+                        self.assertNotEqual(self.run_gate(gate, event, outcomes, mode, policy), 0)
+                if extended_result == "skipped":
+                    for job in extended:
+                        bad = outcomes | {job: {"result": "success"}}
+                        self.assertNotEqual(self.run_gate(gate, event, bad, policy=policy), 0)
+
     def test_reuse_requires_candidate_bound_evidence_and_successful_current_jobs(self):
         gate = Path(__file__).with_name("quality-gate.sh")
         required = (
@@ -645,10 +696,11 @@ class WorkflowGateTest(unittest.TestCase):
         self.assertNotEqual(self.run_gate(gate, "workflow_dispatch", extended, "full"), 0)
 
     @staticmethod
-    def run_gate(gate, event, outcomes, dispatch_mode="full"):
+    def run_gate(gate, event, outcomes, dispatch_mode="", policy="enabled"):
         return subprocess.run(
             ["bash", str(gate), event, "a" * 40, "b" * 40],
             env=dict(os.environ, GITHUB_RUN_ID="68", GITHUB_RUN_ATTEMPT="1",
-                     DISPATCH_MUTATION_MODE=dispatch_mode, NEEDS_RESULTS=json.dumps(outcomes)),
+                     EXPEDFLOW_MUTATION_POLICY=policy, DISPATCH_MUTATION_MODE=dispatch_mode,
+                     NEEDS_RESULTS=json.dumps(outcomes)),
             capture_output=True, check=False,
         ).returncode

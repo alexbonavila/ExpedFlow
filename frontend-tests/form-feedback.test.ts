@@ -3,7 +3,9 @@ import { h } from 'vue'
 import { expect, test } from 'vitest'
 import FeedbackPanel from '../resources/js/spa/FeedbackPanel.vue'
 import FormField from '../resources/js/spa/FormField.vue'
+import RecordTable from '../resources/js/spa/RecordTable.vue'
 import SubmitButton from '../resources/js/spa/SubmitButton.vue'
+import TextField from '../resources/js/spa/TextField.vue'
 
 test('associates the label and the conditional error with the field', async () => {
     const field = mount(FormField, {
@@ -28,6 +30,51 @@ test('associates the label and the conditional error with the field', async () =
     await field.setProps({ error: undefined })
     expect(input.attributes('aria-invalid')).toBeUndefined()
     expect(input.attributes('aria-describedby')).toBeUndefined()
+})
+
+test('forwards model updates and native field attributes through one labeled input', async () => {
+    const field = mount(TextField, {
+        props: {
+            label: 'Account name',
+            type: 'text',
+            modelValue: 'Initial',
+            error: 'Required',
+        },
+        attrs: {
+            name: 'account',
+            autocomplete: 'off',
+            required: true,
+            maxlength: 125,
+        },
+    })
+    const input = field.get('input')
+    expect(input.attributes('name')).toBe('account')
+    expect(input.attributes('autocomplete')).toBe('off')
+    expect(input.element.required).toBe(true)
+    expect(input.element.maxLength).toBe(125)
+    expect(input.attributes('id')).toBe(field.get('label').attributes('for'))
+    expect(input.attributes('aria-describedby')).toBe(
+        field.get('p').attributes('id'),
+    )
+    await input.setValue('Edited')
+    expect(field.emitted('update:modelValue')).toEqual([['Edited']])
+})
+
+test('retains the caption and column headings in a keyboard accessible record table', () => {
+    const view = mount(RecordTable, {
+        props: { caption: 'Accounts' },
+        slots: {
+            head: () => h('th', { scope: 'col' }, 'Name'),
+            default: () => h('tr', [h('td', 'Example')]),
+        },
+    })
+    expect(view.get('[role="region"]').attributes()).toMatchObject({
+        'aria-label': 'Accounts',
+        tabindex: '0',
+    })
+    expect(view.get('caption').text()).toBe('Accounts')
+    expect(view.get('thead th[scope="col"]').text()).toBe('Name')
+    expect(view.get('tbody td').text()).toBe('Example')
 })
 
 test('uses the appropriate live region and renders markup-like content as text', async () => {

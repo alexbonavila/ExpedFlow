@@ -175,3 +175,9 @@ The reset screen consumes the broker's token and email from the URL fragment, st
 ## Phase L.1 CI evidence trust
 
 Static quality reuse runs only in a same-repository pull request to protected main and uses the verifier from the recorded base checkout. The authenticated Actions lookup verifies the successful protected-main run and exact producing attempt. The verifier compares tracked inputs and current runtime and reads a bounded JSON report without extracting archive members. Forks and incompatible or missing evidence take the fresh path. Composer and npm advisories, Gitleaks, CodeQL and real browser checks run on the current candidate.
+
+## Phase M administration
+
+The SPA checks the effective grants returned by `/me` before mounting administrative content. Catalog access, editing, role membership and audit each use their own operation grants. Protected reads discard stale results after identity, parent or scope changes. A 401 clears the session, and a 403 clears affected data and revalidates permissions. An uncertain write requires an explicit refresh before another attempt. Account passwords and confirmation values remain in the active form and clear on submission or unmount. Audit renders the server's validated projections with text bindings.
+
+Browser tests run against the guarded MySQL schema on loopback. The fixture initializes missing test catalogs once and uses synthetic identities, owned custom roles and owned catalog records. The shared status tests hold a MySQL advisory lock while changing the complete order. The fixture sends synthetic credentials through stdin and cleans up scoped records. Browser traces and screenshots are disabled for the administration specs.

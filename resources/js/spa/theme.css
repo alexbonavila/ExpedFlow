@@ -1,20 +1,5 @@
-.expedflow-auth {
-    max-width: 30rem;
-    margin: clamp(0rem, 5vw, 3rem) auto 0;
-    border-color: #d9e1e8;
-    box-shadow: 0 0.5rem 1.5rem rgb(19 47 74 / 8%);
-}
-
-.expedflow-auth .card-body {
-    padding: clamp(1.25rem, 5vw, 2rem);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .expedflow-shell *,
-    .expedflow-shell *::before,
-    .expedflow-shell *::after {
-        animation-duration: 0s !important;
-        transition-duration: 0s !important;
-        scroll-behavior: auto !important;
-    }
-}
+@import './styles/tokens.css';
+@import './styles/layout.css';
+@import './styles/controls.css';
+@import './styles/content.css';
+@import './styles/accessibility.css';
