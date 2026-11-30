@@ -5,6 +5,9 @@ import { createI18n } from 'vue-i18n'
 import { createWebHistory } from 'vue-router'
 import { apiKey, createApiClient } from './api'
 import App from './App.vue'
+import { boardMessages } from './boards/messages'
+import { calendarApiKey } from './calendar/requests'
+import { calendarMessages } from './calendar/messages'
 import { casesMessages } from './cases/messages'
 import { casesApiKey } from './cases/scope'
 import { casesWorkspaceKey, createCasesWorkspace } from './cases/workspace'
@@ -39,9 +42,24 @@ const i18n = createI18n({
     locale: readAnonymousLocale(defaultLocale),
     fallbackLocale: 'en',
     messages: {
-        en: { ...messages.en, ...casesMessages.en },
-        es: { ...messages.es, ...casesMessages.es },
-        ca: { ...messages.ca, ...casesMessages.ca },
+        en: {
+            ...messages.en,
+            ...casesMessages.en,
+            ...boardMessages.en,
+            ...calendarMessages.en,
+        },
+        es: {
+            ...messages.es,
+            ...casesMessages.es,
+            ...boardMessages.es,
+            ...calendarMessages.es,
+        },
+        ca: {
+            ...messages.ca,
+            ...casesMessages.ca,
+            ...boardMessages.ca,
+            ...calendarMessages.ca,
+        },
     },
 })
 
@@ -77,6 +95,7 @@ createApp(App)
     .provide(sessionKey, session)
     .provide(apiKey, api)
     .provide(casesApiKey, api.cases)
+    .provide(calendarApiKey, api.calendar)
     .provide(casesWorkspaceKey, createCasesWorkspace(session))
     .provide(anonymousLocaleKey, (locale) => {
         setLocale(locale)

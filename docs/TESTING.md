@@ -437,6 +437,41 @@ The consolidated run passed 74 of 75 end-to-end cases and all 27 axe cases, incl
 
 Local runs used managed Chromium 156, pinned Firefox 159 and pinned WebKit 27.2. Firefox needed writable profile directories and the local content-sandbox override. WebKit used workspace-scoped libraries and a local override for the host library cache check. Hosted Playwright retains its standard settings and requires all three engines. Hosted quality-gate and real CIFS evidence are required for acceptance.
 
+## Phase O verification
+
+The browser harness reuses two independent authenticated contexts, the guarded loopback MySQL schema and randomized accounts and records. The case fixture gives each scenario its own adjacent records and removes their descendants on cleanup. The board tests use a real pointer drag across statuses on both boards. They exercise the Position and Destination controls with mouse and keyboard, check private case order and visibility across accounts, and reload both sessions to confirm globally shared status and task order. A limited role can reorder tasks without the task-update grant and can reorder cases without permission to change the case status.
+
+```sh
+source /workspace/.expedflow-runtime/activate.sh
+npm run lint
+npm run format:check
+npm run typecheck
+npm test
+npm run build
+composer validate --strict --no-check-publish
+composer lint
+composer analyse
+APP_ENV=testing php tests/Support/check-database.php
+APP_ENV=testing XDEBUG_MODE=coverage php -d memory_limit=512M vendor/bin/pest --coverage --min=90 --coverage-clover=coverage/clover.xml --log-junit=test-results/phpunit.xml
+APP_ENV=testing composer test:types
+npm run test:e2e
+npm run test:a11y
+composer audit --locked --no-interaction
+npm audit --audit-level=high
+python3 -B -m unittest discover -s scripts/testing -p 'test_*.py'
+bash scripts/testing/secrets.sh
+```
+
+The PHP run passed 405 tests and 9,715 assertions, including 104 integration and 22 API contract tests. Line coverage was 97.2% and measurable type coverage was 100%. Vitest passed 124 tests. ESLint, Prettier, strict Vue type checking, Vite, Composer validation, Pint, Larastan and the 53 tooling tests passed. Composer reported no advisories. The npm high-severity audit passed with five existing moderate advisories in test tooling. The redacted Gitleaks history scan passed.
+
+The minified SPA entry increased from 96.57 kB to 102.29 kB (31.31 to 32.86 kB gzip). The board infrastructure with SortableJS is a shared lazy chunk of 41.41 kB (14.64 kB gzip). The lazy case and task board pages are 3.10 and 3.38 kB (1.50 and 1.63 kB gzip). The build retained the existing optional font fallback warning.
+
+Local Playwright reused managed Chromium 156, pinned Firefox 159 and pinned WebKit 27.2. Firefox used workspace profile paths and the managed sandbox override, and WebKit used workspace libraries and the existing local host-cache override. The hosted workflow uses its standard three-engine configuration and verifies real CIFS as a separate mandatory job.
+
+The consolidated Playwright runs passed 87 E2E cases and 30 axe cases. Each engine passed 29 E2E cases and ten axe cases. The additional focused axe scenario for the task form, the populated task board and the focused delete confirmation passed once per engine, for 33 verified accessibility cases in total. The runs include all 75 E2E and 27 axe regressions from the Phase N baseline. The new E2E cases also verify persistence of a separate assignment, escaped comment text, checklist completion, and task trash and restoration with a midnight schedule. Synthetic storage directories were removed at server shutdown.
+
+During targeted testing, native drag delivery varied on the empty columns across engines. SortableJS's pointer fallback and a scenario-local fixture gave the automated pointer a stable destination. The tests wait for observable placement before releasing the pointer and verify the resulting authoritative state in both sessions.
+
 ## Phase P independent verification through P07
 
 The standalone calendar tests mount the pinned FullCalendar Vue connector with a memory router and a typed injected API. They check a 42-day month grid, inclusive range conversion, leap and year boundaries, null time and explicit midnight, civil wall time at DST changes, and whole-response rejection for invalid records, duplicate IDs and dates outside the query. They exercise task and case links, locale changes, each missing calendar grant, aborted range and account transitions, and 401/403 clearing. The application registers the production calendar route after the accepted Phase O integration.

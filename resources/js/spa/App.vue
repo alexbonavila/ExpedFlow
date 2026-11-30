@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { administrationRoutes, allowed } from './administration/routes'
 import { ApiError } from './api'
+import { caseBoardNavigation } from './boards/routes'
+import { calendarNavigation } from './calendar/routes'
 import { caseNavigation } from './cases/routes'
 import AppShell from './AppShell.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
@@ -37,7 +39,12 @@ const denied = computed(
         ),
 )
 const links = computed(() =>
-    [...administrationRoutes, ...caseNavigation(session.can)].filter((entry) =>
+    [
+        ...administrationRoutes,
+        ...caseNavigation(session.can),
+        caseBoardNavigation,
+        calendarNavigation,
+    ].filter((entry) =>
         allowed(
             entry.permissions,
             session.can,
