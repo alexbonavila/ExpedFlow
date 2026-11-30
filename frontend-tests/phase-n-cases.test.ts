@@ -178,6 +178,36 @@ describe('Phase N active case views', () => {
         wrapper.unmount()
     })
 
+    it('sorts and searches the complete applied result, then disables export for an empty local result', async () => {
+        const { calls, open } = await setup(['expedients.view'], () => ({
+            data: Array.from({ length: 13 }, (_, index) =>
+                entry(index + 1, {
+                    name: index === 12 ? 'Àltima' : 'Ordinary ' + index,
+                }),
+            ),
+        }))
+        const wrapper = await open(CaseListPage)
+        await wrapper
+            .get('button[aria-label="Sort Name ascending"]')
+            .trigger('click')
+        expect(wrapper.get('th[aria-sort="ascending"]').text()).toContain(
+            'Name',
+        )
+        expect(wrapper.get('tbody tr').text()).toContain('Àltima')
+        await wrapper
+            .get('input[type="search"]:not(#case-search)')
+            .setValue('altima')
+        expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+        expect(wrapper.get('tbody').text()).toContain('Àltima')
+        await wrapper
+            .get('input[type="search"]:not(#case-search)')
+            .setValue('unmatched')
+        expect(wrapper.get('tbody').text()).toBe('')
+        expect(wrapper.get('button[disabled]').text()).toContain('CSV')
+        expect(calls).toHaveLength(1)
+        wrapper.unmount()
+    })
+
     it('retains applied filters across navigation for the same account and clears them when the account changes', async () => {
         const { calls, open, changeIdentity } = await setup(
             ['expedients.view', 'tags.view'],

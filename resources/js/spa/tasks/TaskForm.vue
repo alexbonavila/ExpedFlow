@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
+import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FormField from '../FormField.vue'
 import TextField from '../TextField.vue'
@@ -32,6 +32,18 @@ const choices = computed(() =>
           ? [props.current.status]
           : [],
 )
+const dateInput = useTemplateRef('dateInput')
+const dateRevision = ref(0)
+
+async function clearSchedule() {
+    draft.scheduled_date = ''
+    draft.scheduled_time = ''
+    // Recreate the native date input to clear WebKit's partial-date validity state.
+    dateRevision.value++
+    await nextTick()
+    dateInput.value?.focus()
+}
+
 function submit() {
     if (
         props.pending ||
@@ -110,12 +122,22 @@ function submit() {
             >
                 <input
                     v-bind="attributes"
+                    :key="dateRevision"
+                    ref="dateInput"
                     v-model="draft.scheduled_date"
                     type="date"
                     min="1000-01-01"
                     max="9999-12-31"
                     class="form-control"
                 />
+                <button
+                    v-if="draft.scheduled_date || current?.scheduled_date"
+                    type="button"
+                    class="btn btn-outline-secondary mt-2"
+                    @click="clearSchedule"
+                >
+                    {{ t('phaseO.clearSchedule') }}
+                </button>
             </FormField>
             <FormField
                 v-slot="{ attributes }"

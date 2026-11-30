@@ -26,8 +26,11 @@ import {
     type NamedRecord,
 } from './contracts'
 import PageControls from '../administration/PageControls.vue'
-import { usePagination } from '../administration/pagination'
 import RecordTable from '../RecordTable.vue'
+import SortHeader from '../tables/SortHeader.vue'
+import TableControls from '../tables/TableControls.vue'
+import TableCsvButton from '../tables/TableCsvButton.vue'
+import { useRecordTable, type RecordColumn } from '../tables/use-record-table'
 import {
     ambiguousWrite,
     useCaseAccess,
@@ -42,7 +45,7 @@ interface CatalogRow extends NamedRecord {
 }
 
 const props = defineProps<{ catalog: Catalog }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const errorText = useErrorText()
 const api = useCasesApi()
 const session = useSession()
@@ -109,20 +112,54 @@ const {
     (signal) => api[props.catalog].list(query.value, signal),
     reject,
 )
-const rows = computed(() => data.value ?? [])
-const { page, pages, visible: visibleRows } = usePagination(data, 10)
-
-watch(
-    scope,
-    () => {
-        page.value = 1
-    },
-    { flush: 'sync' },
+const columns = computed<readonly RecordColumn<CatalogRow>[]>(() => [
+    { id: 'name', value: (row) => row.name },
+    ...(props.catalog === 'types'
+        ? [{ id: 'code', value: (row: CatalogRow) => row.code }]
+        : []),
+    ...(props.catalog === 'tags'
+        ? [{ id: 'color', value: (row: CatalogRow) => row.color }]
+        : []),
+])
+const exportFiles = {
+    clients: 'expedflow-clients.csv',
+    types: 'expedflow-case-types.csv',
+    tags: 'expedflow-tags.csv',
+} as const
+const csvColumns = computed(() =>
+    columns.value.map((column) => ({
+        label: t(`phaseN.${column.id}`),
+        value: column.value,
+    })),
 )
+const {
+    page,
+    pages,
+    pageSize,
+    search,
+    sorting,
+    sort,
+    clearSort,
+    filtered,
+    visible: visibleRows,
+} = useRecordTable({
+    rows: data,
+    scope: readScope,
+    columns,
+    locale,
+    pageSize: 10,
+})
+const canExport = () =>
+    !!readScope.value &&
+    !!data.value &&
+    !loading.value &&
+    !readError.value &&
+    !write.pending.value &&
+    !write.refreshRequired.value
 
 function applyQuery() {
     query.value = { ...draftQuery }
-    page.value = 1
+    clearSort()
     void reload()
 }
 
@@ -334,7 +371,7 @@ function issue(field: string): string | undefined {
                     </div>
                     <div class="col-sm-auto">
                         <label class="form-label" for="catalog-sort">{{
-                            t('phaseN.sort')
+                            t('phasePTableServerSort')
                         }}</label>
                         <select
                             id="catalog-sort"
@@ -358,7 +395,7 @@ function issue(field: string): string | undefined {
                     </div>
                     <div class="col-sm-auto">
                         <label class="form-label" for="catalog-direction">{{
-                            t('phaseN.direction')
+                            t('phasePTableServerDirection')
                         }}</label>
                         <select
                             id="catalog-direction"
@@ -377,23 +414,37 @@ function issue(field: string): string | undefined {
                         </button>
                     </div>
                 </form>
+                <TableControls
+                    v-model:search="search"
+                    v-model:page-size="pageSize"
+                    :default-size="10"
+                />
+                <TableCsvButton
+                    :rows="filtered"
+                    :columns="csvColumns"
+                    :filename="exportFiles[catalog]"
+                    :ready="canExport"
+                />
                 <RequestFeedback
-                    v-if="loading || readError || rows.length === 0"
                     :pending="loading"
                     :error="readError"
-                    :empty="rows.length === 0"
+                    :empty="filtered.length === 0"
                     :retry="reload"
                 />
-                <template v-else>
-                    <RecordTable :caption="t(`phaseN.${catalog}`)"
-                        ><template #head>
-                            <th scope="col">{{ t('phaseN.name') }}</th>
-                            <th v-if="catalog === 'types'" scope="col">
-                                {{ t('phaseN.code') }}
-                            </th>
-                            <th v-if="catalog === 'tags'" scope="col">
-                                {{ t('phaseN.color') }}
-                            </th>
+                <template v-if="data && !loading && !readError">
+                    <RecordTable :caption="t(`phaseN.${catalog}`)">
+                        <template #head>
+                            <SortHeader
+                                v-for="column in columns"
+                                :key="column.id"
+                                :label="t(`phaseN.${column.id}`)"
+                                :descending="
+                                    sorting?.id === column.id
+                                        ? sorting.desc
+                                        : undefined
+                                "
+                                @sort="sort(column.id)"
+                            />
                             <th v-if="canManage" scope="col">
                                 {{ t('phaseN.actions') }}
                             </th>

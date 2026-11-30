@@ -13,7 +13,7 @@ Route::view('/app/administration/statuses', 'app')->name('spa.statuses');
 Route::view('/app/templates', 'app')->name('spa.templates');
 Route::view('/app/administration/audit', 'app')->name('spa.audit');
 Route::prefix('/app')->group(function () {
-    foreach (['board', 'clients', 'case-types', 'tags', 'cases', 'cases/new', 'cases/trash', 'incidents'] as $path) {
+    foreach (['board', 'calendar', 'clients', 'case-types', 'tags', 'cases', 'cases/new', 'cases/trash', 'incidents'] as $path) {
         Route::view($path, 'app');
     }
 

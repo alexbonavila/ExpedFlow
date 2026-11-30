@@ -1,0 +1,19 @@
+.expedflow-calendar-grid {
+    --fc-classic-primary: var(--expedflow-primary);
+    --fc-classic-primary-foreground: var(--expedflow-surface);
+    --fc-classic-event: var(--expedflow-primary);
+    --fc-classic-event-contrast: var(--expedflow-surface);
+    --fc-classic-background: var(--expedflow-surface);
+    --fc-classic-foreground: var(--expedflow-ink);
+    --fc-classic-faint-foreground: var(--expedflow-muted-ink);
+    --fc-classic-muted-foreground: var(--expedflow-muted-ink);
+    --fc-classic-border: var(--expedflow-border);
+}
+
+.expedflow-calendar-grid > div {
+    min-width: 34rem;
+}
+
+.expedflow-calendar-event-text {
+    overflow-wrap: anywhere;
+}

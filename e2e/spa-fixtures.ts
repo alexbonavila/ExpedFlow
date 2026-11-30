@@ -19,6 +19,8 @@ type FixtureAction =
     | 'revoke-reader'
     | 'phase-n-list'
     | 'phase-o-board'
+    | 'calendar-grants'
+    | 'calendar-tasks'
 
 function command(action: FixtureAction, id: string, input?: string): string {
     try {
@@ -74,6 +76,8 @@ export interface Account {
     createType: (kind?: 'blueprint' | 'checklist') => void
     createCaseList: () => void
     createBoardCases: () => void
+    calendarGrants: (missing?: string) => void
+    createCalendarTasks: (peer: Account) => void
     changeStatusCatalog: () => void
     clearStatusCatalog: () => void
     withStatusCatalog: (work: () => Promise<void>) => Promise<void>
@@ -121,6 +125,10 @@ export const test = base.extend<{
                     createBoardCases: () => {
                         command('phase-o-board', id)
                     },
+                    calendarGrants: (missing) =>
+                        command('calendar-grants', id, missing ?? ''),
+                    createCalendarTasks: (peer) =>
+                        command('calendar-tasks', id, peer.scope),
                     changeStatusCatalog: () => {
                         command('catalog-add', id)
                     },

@@ -117,6 +117,82 @@ describe('Phase N catalogs', () => {
         manage.wrapper.unmount()
     })
 
+    it('exports the explicit type columns from the full filtered table and disables export while reloading', async () => {
+        const records = Array.from({ length: 12 }, (_, index) => ({
+            id: index + 1,
+            name: index === 0 ? '=Perill' : `Àrea ${index}`,
+            code: String(index).padStart(2, '0'),
+            private: 'hidden',
+        }))
+        let finish: (value: unknown) => void = vi.fn()
+        const pending = new Promise((resolve) => {
+            finish = resolve
+        })
+        const create = vi.fn<(blob: Blob) => string>(() => 'blob:test')
+        const revoke = vi.fn()
+        const NativeUrl = URL
+        vi.stubGlobal(
+            'URL',
+            class extends NativeUrl {
+                static createObjectURL = create
+                static revokeObjectURL = revoke
+            },
+        )
+        const click = vi
+            .spyOn(HTMLAnchorElement.prototype, 'click')
+            .mockImplementation(() => {})
+        const { wrapper, calls } = await setup(
+            'types',
+            ['expedient-types.view'],
+            (options) =>
+                options.query?.has('q') ? pending : { data: records },
+        )
+        try {
+            await wrapper.get('nav button:last-child').trigger('click')
+            expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+            const button = wrapper
+                .findAll('button')
+                .find((entry) => entry.text().includes('CSV'))!
+            await button.trigger('click')
+            const [blob] = create.mock.calls[0]!
+            const reader = new FileReader()
+            const file = await new Promise<ArrayBuffer>((resolve, reject) => {
+                reader.onload = () => {
+                    if (reader.result instanceof ArrayBuffer)
+                        resolve(reader.result)
+                    else reject(new Error('Expected CSV bytes'))
+                }
+                reader.onerror = () => reject(reader.error)
+                reader.readAsArrayBuffer(blob)
+            })
+            const bytes = new Uint8Array(file)
+            expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf])
+            const csv = new TextDecoder().decode(bytes)
+            expect(csv).toMatch(/^"Name","Code"\r\n"'=Perill","00"/)
+            expect(csv.trimEnd().split('\r\n')).toHaveLength(13)
+            expect(csv).not.toContain('hidden')
+            expect(click.mock.contexts[0]).toMatchObject({
+                download: 'expedflow-case-types.csv',
+                isConnected: false,
+            })
+            expect(revoke).toHaveBeenCalledWith('blob:test')
+            await wrapper.get('#catalog-search').setValue('%_!')
+            await wrapper.get('form').trigger('submit')
+            expect(button.attributes('disabled')).toBeDefined()
+            expect(wrapper.findAll('tbody tr')).toHaveLength(0)
+            expect(calls.at(-1)?.options.query?.get('q')).toBe('%_!')
+            await button.trigger('click')
+            expect(create).toHaveBeenCalledTimes(1)
+            finish({ data: [] })
+            await flushPromises()
+            expect(button.attributes('disabled')).toBeDefined()
+        } finally {
+            wrapper.unmount()
+            click.mockRestore()
+            vi.unstubAllGlobals()
+        }
+    })
+
     it('preserves leading zeros and makes type codes immutable on edit', async () => {
         const row = { id: 6, name: 'General', code: '00' }
         const { wrapper, calls } = await setup(

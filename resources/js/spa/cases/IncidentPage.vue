@@ -10,7 +10,7 @@ import {
     type IncidentQuery,
 } from './decoders'
 import PageControls from '../administration/PageControls.vue'
-import { usePagination } from '../administration/pagination'
+import { useRecordTable } from '../tables/use-record-table'
 import RecordTable from '../RecordTable.vue'
 import RequestFeedback from '../administration/RequestFeedback.vue'
 import CaseTimestamp from './CaseTimestamp.vue'
@@ -62,7 +62,15 @@ watch(locale, () => {
 
 const rows = computed(() => data.value ?? [])
 const incident = computed(() => (detail.value ? rows.value[0] : undefined))
-const { page, pages, visible: visibleRows } = usePagination(data, 10)
+const {
+    page,
+    pages,
+    visible: visibleRows,
+} = useRecordTable({
+    rows: data,
+    scope: readScope,
+    pageSize: 10,
+})
 
 function applyFilters() {
     const { case_code, operation, type } = draft

@@ -229,3 +229,48 @@ The SPA uses its existing request transport for board, task, assignment, comment
 Phase P can link with `{ name: 'task-detail', params: { taskId } }`. The task ID is globally unique and the active task projection supplies its parent case ID. The route requires both case and task view permissions. The schedule is a nullable civil date and nullable clock time. A date without a time is all-day, and midnight is a timed task. The task frontend stores no duration and makes no time-zone conversion.
 
 The independent Phase P calendar defines a task-location callback. After it synchronizes with accepted Phase O, pass the named route above to that callback and retain the exact dependency pins from each branch when reconciling the lockfile. Phase O leaves the calendar and advanced table modules on their own branch.
+
+## Phase P calendar and table design
+
+Phase P starts from the accepted Phase N merge `9abbf9e923c1c928563f668c85d46737176f0969` (tree `3fa6a9aa67fe60cccd4ac12c7266800b6b691119`). The exact Phase N candidate and protected-main workflows passed their required quality gates on attempt 1. Phase P can develop its calendar module and table screens independently. Production calendar registration and task navigation depend on the owner-approved Phase O merge and its exact candidate quality gate.
+
+The read-only calendar uses `GET /api/v1/calendar/tasks` with all three grants: `expedients.view`, `tasks.view`, and `calendar.view`. The API returns active dated assignments for the signed-in account in active cases. It uses inclusive civil dates and ignores the user's board visibility preference. The calendar adapter requests the whole visible interval, subtracting a calendar day from the exclusive end. Month, week, day and agenda present the same validated civil schedule on a floating UTC rendering axis. Null time is all-day and midnight is timed. Event inputs omit an end, and the view never writes a schedule. The UI uses the browser's local civil date for Today. Scoped requests abort and clear data when the account, grants or visible interval changes. Navigation will target the existing case detail and the accepted Phase O named task route.
+
+| Surface | Server criteria and access | Local controls and CSV columns |
+| --- | --- | --- |
+| Active cases | Literal query, type, status, requester, represented and authorized tag membership. Requires `expedients.view`. | Search, sort and pagination. CSV preserves code, name, type, requester, represented, status, created and updated. |
+| Case trash | Separate authorized lifecycle scope and case criteria. | Search, sort and pagination. |
+| Clients | Literal name query and independent view and manage grants. | Search, sort and pagination. CSV includes name. |
+| Case types | Literal name/code query and independent view and manage grants. | Search, sort and pagination. CSV includes code and name. |
+| Tags | Literal name query and independent view and manage grants. | Search, sort and pagination. CSV includes name and color. |
+| Managed users | Literal name/email query, active state and restricted `users.manage`. | Search, sort and pagination. CSV includes name, email, locale and active state. |
+| Roles | Restricted `roles.manage` with separate assignment permissions. | Search, sort and pagination. CSV includes role name. |
+| Incidents and audit | Exact incident criteria and bounded audit criteria, with existing read grants and server ordering. | Shared presentation and local pagination. |
+
+The TanStack v9 model works on the complete authorized response to the applied server criteria. Local search examines displayed fields and keeps literal server queries separate. Sort headers override response order only when explicitly activated, and pagination follows filtering and sorting. Ordered status lists, templates, checklists and boards retain their domain order. The shared CSV serializer consumes only explicit column accessors and uses all filtered, sorted rows before pagination. It neutralizes formula-leading cells, quotes all values, preserves code bytes and writes UTF-8 with a BOM and CRLF line endings.
+
+Exact registry metadata confirms MIT licensing for `@fullcalendar/vue3@7.1.5`, `temporal-polyfill@1.0.9` and `@tanstack/vue-table@9.3.1`. FullCalendar's published Vue and Temporal peer ranges are `^3.0.11` and `^1.0.7`. TanStack requires Vue `>=3.2` and Node `>=20`. Installation verification checks registry integrity against the lockfile, frozen dependency resolution, audit outcomes and a production build against the accepted Phase N baseline.
+
+The independent lockfile adds ten package entries and preserves every existing resolution. FullCalendar resolves its internal core and headless calendar at 7.1.5 and Preact at 10.29.8. TanStack resolves Table Core 9.3.1 and Store 0.11.3. Temporal resolves Temporal Spec 1.0.1 and Temporal Utils 1.0.5. Temporal Spec is Apache-2.0 and the other additions are MIT. Registry and lockfile integrity match for all three direct pins. A frozen npm install succeeds. The production-only npm audit reports zero advisories, and the full high-severity audit passes with the five previously recorded moderate test-tooling advisories.
+
+The independent Vite build emits a shared table model chunk of 41.04 kB (12.29 kB gzip). The main JavaScript chunk grows from 96.57 to 97.82 kB (31.31 to 31.58 kB gzip). The main stylesheet grows from 310.93 to 311.48 kB (43.38 to 43.49 kB gzip). Production calendar chunk size depends on P08 route registration. The calendar uses FullCalendar's classic theme and Vue renders the agenda with the same week interval and separate task and case links. The agenda formats civil dates with `Temporal.PlainDate`.
+
+### Production Phase O integration
+
+Phase P merges the owner-approved Phase O commit `1b524efd81b03e2986ee429dd3492915bef281bc` into the published P07 branch. The accepted candidate `0fefadbde8aec0de89dbac57ddfeffc3ed981a7d` passed the required gate in workflow `46518619331`, attempt 1. Its tree and the protected-main tree are `11a7552c18de3b2ec6485791b775eedf3f5055f4`. The two manifest conflicts were resolved by combining the direct pins and regenerating the lockfile with pinned npm. Every package entry from both input lockfiles retains its exact resolution and integrity. The two documentation conflicts were resolved by retaining the Phase O and Phase P sections in order. SortableJS 1.15.7 remains a production dependency and its declarations at 1.15.9 remain a development dependency.
+
+Laravel serves the protected SPA shell at `/app/calendar`. The Vue route and navigation require all three effective calendar grants. The page consumes the typed calendar endpoint through the existing native client and dependency injection. Events use the accepted `taskRoute.detail` with `taskId`, and the agenda also links to the associated case. The calendar exposes the month, timed week and day, and a semantic agenda. It sends the entire visible date interval, including adjacent month dates, with an inclusive end. Scope and range changes abort and clear the previous read. The calendar displays floating civil time and uses a visual slot for timed events. Its links lead to the accepted editable task interface. That form offers an explicit clear-date action so users can clear both schedule fields and save even when a native date input retains an incomplete entry state.
+
+The shared table model performs local search, sorting, and pagination on the complete authorized response for the applied server criteria. Exports serialize the pre-pagination result using explicit surface columns. Case export preserves its eight-column projection and filename. Case trash, incidents and audit retain their separate read scopes. CSV output quotes cells, neutralizes formula-leading values, and preserves code bytes, Unicode, a BOM and CRLF. Spreadsheet software can infer numeric types during direct open and display fewer leading zeros. Import code columns as text to preserve their displayed zeros.
+
+The production build comparison uses the accepted Phase O source, the same Vite runtime and gzip-compressed asset bytes. Sizes are decimal kB.
+
+| Asset | Phase O raw / gzip | Integrated Phase P raw / gzip |
+| --- | ---: | ---: |
+| Main SPA JavaScript | 102.30 / 32.62 | 105.37 / 33.34 |
+| Main SPA stylesheet | 311.28 / 43.35 | 311.96 / 43.48 |
+| Shared table model | — | 41.05 / 12.18 |
+| Lazy calendar JavaScript | — | 328.01 / 95.50 |
+| Lazy calendar stylesheet | — | 17.01 / 3.78 |
+
+The Vite manifest places the calendar JavaScript and vendor CSS behind the calendar route. The initial import graph excludes those assets, and the production browser test observes their first request on calendar navigation from the case board. Authored calendar colors and focus use the shared theme tokens. The browser test checks the calendar console under the existing CSP.

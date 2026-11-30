@@ -14,7 +14,7 @@ test('supports keyboard case actions and accessible confirmation, storage and re
     await expect(
         page.getByRole('heading', { name: 'Cases', exact: true }),
     ).toBeVisible()
-    await page.getByRole('searchbox').fill(account.scope + '-n-list-1')
+    await page.locator('#case-search').fill(account.scope + '-n-list-1')
     await page.getByRole('button', { name: 'Apply filters' }).click()
     const table = page.getByRole('region', { name: 'Cases', exact: true })
     await expect(
@@ -25,6 +25,18 @@ test('supports keyboard case actions and accessible confirmation, storage and re
             }),
         }),
     ).toBeVisible()
+    const nameSort = table.getByRole('button', { name: 'Sort Name ascending' })
+    await nameSort.focus()
+    await page.keyboard.press('Enter')
+    await expect(
+        table.getByRole('columnheader', {
+            name: 'Sort Name descending',
+            exact: true,
+        }),
+    ).toHaveAttribute('aria-sort', 'ascending')
+    await expect(
+        table.getByRole('button', { name: 'Sort Name descending' }),
+    ).toBeFocused()
     await checkAccessibility(page)
 
     await page.setViewportSize({ width: 375, height: 812 })

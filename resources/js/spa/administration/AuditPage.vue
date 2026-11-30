@@ -19,11 +19,17 @@ import {
     defaultAuditDates,
     type AuditFilters,
 } from './audit-filters'
-import { usePagination } from './pagination'
+import { useRecordTable } from '../tables/use-record-table'
+import { sessionScope } from '../cases/scope'
+import { useSession } from '../session'
 import { useRead, watchForbidden } from './requests'
 
 const { t, locale } = useI18n()
 const api = useApi()
+const session = useSession()
+const scope = computed(() =>
+    session.can('audit.view') ? sessionScope(session.state.value) : undefined,
+)
 const dates = defaultAuditDates()
 const filters = reactive<AuditFilters>({
     ...dates,
@@ -39,21 +45,40 @@ const validated = computed(() => auditFilters(filters))
 const query = shallowRef<AuditQuery>(dates)
 const selected = ref<number>()
 const panel = useTemplateRef('entryPanel')
+watch(
+    scope,
+    () => {
+        const range = defaultAuditDates()
+        Object.assign(filters, range, {
+            event: '',
+            category: '',
+            actor_id: '',
+            subject_kind: '',
+            subject_id: '',
+            case_code: '',
+        })
+        attempted.value = false
+        selected.value = undefined
+        query.value = range
+    },
+    { flush: 'sync' },
+)
 const list = useRead(
-    () => [query.value, locale.value],
+    () => [scope.value, query.value, locale.value],
     (signal) => api.auditEntries(query.value, signal),
+    () => !!scope.value,
 )
 const detail = useRead(
-    () => [selected.value, locale.value],
+    () => [scope.value, selected.value, locale.value],
     (signal) =>
         selected.value === undefined
             ? Promise.reject(new Error('Missing audit selection'))
             : api.auditEntry(selected.value, signal),
-    () => selected.value !== undefined,
+    () => !!scope.value && selected.value !== undefined,
 )
 const { data: rows, pending, error, reload } = list
 const { data: entry, pending: loadingEntry, error: entryError } = detail
-const { page, pages, visible } = usePagination(rows, 20)
+const { page, pages, visible } = useRecordTable({ rows, scope, pageSize: 20 })
 const categories = {
     business: 'auditBusiness',
     security: 'auditSecurity',

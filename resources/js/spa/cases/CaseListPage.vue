@@ -4,12 +4,15 @@ import { useI18n } from 'vue-i18n'
 import { useSession } from '../session'
 import { useErrorText } from '../use-error-text'
 import PageControls from '../administration/PageControls.vue'
-import { usePagination } from '../administration/pagination'
 import RecordTable from '../RecordTable.vue'
+import SortHeader from '../tables/SortHeader.vue'
+import TableControls from '../tables/TableControls.vue'
+import { useRecordTable, type RecordColumn } from '../tables/use-record-table'
 import RequestFeedback from '../administration/RequestFeedback.vue'
 import CaseTags from './CaseTags.vue'
 import CaseTimestamp from './CaseTimestamp.vue'
-import { buildCaseCsv, downloadCaseCsv } from './csv'
+import { describeCaseCsv } from './csv'
+import TableCsvButton from '../tables/TableCsvButton.vue'
 import {
     access,
     canReadTrash,
@@ -134,15 +137,67 @@ const selectors = computed(
             },
         ] as const,
 )
-const rows = computed(() => data.value ?? [])
-const { page, pages, visible: visibleRows } = usePagination(data, 10)
-watch(
-    listScope,
-    () => {
-        page.value = 1
+type Row = CaseRecord | TrashedCase
+const columns = computed<readonly RecordColumn<Row>[]>(() => [
+    { id: 'code', value: (row) => row.code },
+    { id: 'name', value: (row) => row.name },
+    { id: 'type', value: (row) => row.type.name },
+    { id: 'requester', value: (row) => row.requester.name },
+    { id: 'represented', value: (row) => row.represented_client?.name },
+    { id: 'status', value: (row) => row.status.name },
+    {
+        id: 'created',
+        value: (row) => (row.created_at ? Date.parse(row.created_at) : null),
+        search: false,
     },
-    { flush: 'sync' },
+    ...(canViewTags.value
+        ? [
+              {
+                  id: 'tags',
+                  value: (row: Row) =>
+                      row.tags?.map(({ name }) => name).join(', '),
+              },
+          ]
+        : []),
+    ...(props.trashed
+        ? [
+              {
+                  id: 'trashedAt',
+                  value: (row: Row) =>
+                      'deleted_at' in row && row.deleted_at
+                          ? Date.parse(row.deleted_at)
+                          : undefined,
+                  search: false,
+              },
+          ]
+        : []),
+])
+const {
+    page,
+    pages,
+    pageSize,
+    search,
+    sorting,
+    sort,
+    clearSort,
+    visible: visibleRows,
+    filtered,
+} = useRecordTable({
+    rows: data,
+    scope: listScope,
+    columns,
+    locale,
+    pageSize: 10,
+})
+const csvColumns = computed(() =>
+    describeCaseCsv((column) => t(`phaseN.${column}`)),
 )
+const canExport = () =>
+    !props.trashed &&
+    !!listScope.value &&
+    !!data.value &&
+    !pending.value &&
+    !error.value
 
 function apply() {
     filterIssue.value = selectedTags.value.length > 100
@@ -156,25 +211,14 @@ function apply() {
     }
     workspace.saveFilters(kind.value, query)
     filters.value = query
-    page.value = 1
+    clearSort()
     void reload()
 }
 
 function clearFilters() {
     resetDraft({})
+    search.value = ''
     apply()
-}
-function exportCases() {
-    if (
-        !props.trashed &&
-        listScope.value &&
-        rows.value.length &&
-        !pending.value
-    ) {
-        downloadCaseCsv(
-            buildCaseCsv(rows.value, (column) => t(`phaseN.${column}`)),
-        )
-    }
 }
 </script>
 
@@ -236,7 +280,7 @@ function exportCases() {
                 </div>
                 <div class="col-6 col-md-3">
                     <label class="form-label" for="case-sort">{{
-                        t('phaseN.sort')
+                        t('phasePTableServerSort')
                     }}</label>
                     <select
                         id="case-sort"
@@ -257,7 +301,7 @@ function exportCases() {
                 </div>
                 <div class="col-6 col-md-3">
                     <label class="form-label" for="case-direction">{{
-                        t('phaseN.direction')
+                        t('phasePTableServerDirection')
                     }}</label>
                     <select
                         id="case-direction"
@@ -364,46 +408,41 @@ function exportCases() {
                     </button>
                 </div>
             </form>
+            <TableControls
+                v-model:search="search"
+                v-model:page-size="pageSize"
+                :default-size="10"
+            />
+            <TableCsvButton
+                v-if="!trashed"
+                :rows="filtered"
+                :columns="csvColumns"
+                filename="expedflow-cases.csv"
+                :ready="canExport"
+                :label="t('phaseN.exportCsv')"
+            />
             <RequestFeedback
-                v-if="pending || error || rows.length === 0"
                 :pending="pending"
                 :error="error"
-                :empty="rows.length === 0"
+                :empty="filtered.length === 0"
                 :retry="reload"
             />
-            <template v-else>
-                <button
-                    v-if="!trashed"
-                    type="button"
-                    class="btn btn-outline-secondary mb-2"
-                    @click="exportCases"
-                >
-                    {{ t('phaseN.exportCsv') }}
-                </button>
+            <template v-if="data && !pending && !error">
                 <RecordTable
                     :caption="t(trashed ? 'phaseN.trash' : 'phaseN.cases')"
-                    ><template #head>
-                        <th
-                            v-for="column in [
-                                'code',
-                                'name',
-                                'type',
-                                'requester',
-                                'represented',
-                                'status',
-                                'created',
-                            ]"
-                            :key="column"
-                            scope="col"
-                        >
-                            {{ t(`phaseN.${column}`) }}
-                        </th>
-                        <th v-if="canViewTags" scope="col">
-                            {{ t('phaseN.tags') }}
-                        </th>
-                        <th v-if="trashed" scope="col">
-                            {{ t('phaseN.trashedAt') }}
-                        </th>
+                >
+                    <template #head>
+                        <SortHeader
+                            v-for="column in columns"
+                            :key="column.id"
+                            :label="t(`phaseN.${column.id}`)"
+                            :descending="
+                                sorting?.id === column.id
+                                    ? sorting.desc
+                                    : undefined
+                            "
+                            @sort="sort(column.id)"
+                        />
                     </template>
                     <tr v-for="row in visibleRows" :key="row.id">
                         <th scope="row">

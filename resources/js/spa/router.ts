@@ -1,6 +1,8 @@
 import { createRouter, type RouterHistory } from 'vue-router'
 import { administrationRoutes } from './administration/routes'
 import { caseBoardRoute } from './boards/routes'
+import { calendarRoute } from './calendar/routes'
+import { taskRoute } from './tasks/contracts'
 import { caseRouteRecords } from './cases/routes'
 import ForgotPasswordPage from './ForgotPasswordPage.vue'
 import LoginPage from './LoginPage.vue'
@@ -39,6 +41,10 @@ export function createAppRouter(history: RouterHistory) {
             ...caseRouteRecords,
             caseBoardRoute,
             ...taskRoutes,
+            calendarRoute(({ id }) => ({
+                name: taskRoute.detail,
+                params: { taskId: id },
+            })),
             ...administrationRoutes.map((entry) => {
                 const { name, path, permissions } = entry
                 return {

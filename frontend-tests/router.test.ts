@@ -18,3 +18,18 @@ test('recognizes direct auth routes, the protected home and unknown UI paths', a
         )
     }
 })
+
+test('registers the protected calendar and resolves its callback to the accepted task route', async () => {
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/app/calendar')
+    const route = router.currentRoute.value
+    expect(route.name).toBe('phase-p-calendar')
+    expect(route.meta).toMatchObject({
+        requiresSession: true,
+        permissions: ['expedients.view', 'tasks.view', 'calendar.view'],
+    })
+    expect(
+        router.resolve({ name: 'task-detail', params: { taskId: 42 } }).href,
+    ).toBe('/app/tasks/42')
+    expect(router.resolve('/app/calendar/').name).toBe('notFound')
+})

@@ -40,7 +40,9 @@ async function saved(page: Page) {
 }
 
 async function userFilter(page: Page, email: string) {
-    await page.getByRole('searchbox', { name: 'Search' }).fill(email)
+    await page
+        .getByRole('searchbox', { name: 'Search', exact: true })
+        .fill(email)
     await page.getByRole('button', { name: 'Apply filters' }).click()
 }
 

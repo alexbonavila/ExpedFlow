@@ -47,7 +47,7 @@ test('ordinary users manage clients, case types and tags through the application
     )
     await page.getByLabel('Name', { exact: true }).fill(prefix + 'client')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
-    await page.getByRole('searchbox').fill(prefix)
+    await page.locator('#catalog-search').fill(prefix)
     await page.getByRole('button', { name: 'Apply filters' }).click()
     const client = page.getByRole('row').filter({ hasText: prefix + 'client' })
     await expect(client).toBeVisible()
@@ -82,7 +82,7 @@ test('ordinary users manage clients, case types and tags through the application
     await page.getByLabel('Name', { exact: true }).fill(prefix + 'type')
     await page.getByLabel('Code', { exact: true }).fill(available ?? '')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
-    await page.getByRole('searchbox').fill(prefix)
+    await page.locator('#catalog-search').fill(prefix)
     await page.getByRole('button', { name: 'Apply filters' }).click()
     await page.getByRole('button', { name: 'Edit ' + prefix + 'type' }).click()
     await expect(page.getByLabel('Code', { exact: true })).toHaveAttribute(
@@ -104,9 +104,11 @@ test('ordinary users manage clients, case types and tags through the application
     ).toBeVisible()
     await page.getByRole('button', { name: 'Add', exact: true }).click()
     await page.getByLabel('Name', { exact: true }).fill(prefix + 'tag')
-    await page.getByLabel(/Color/).fill('#3388CC')
+    await page
+        .getByRole('textbox', { name: 'Color (#RRGGBB)', exact: true })
+        .fill('#3388CC')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
-    await page.getByRole('searchbox').fill(prefix)
+    await page.locator('#catalog-search').fill(prefix)
     await page.getByRole('button', { name: 'Apply filters' }).click()
     await expect(
         page.getByRole('row').filter({ hasText: prefix + 'tag' }),
@@ -256,7 +258,7 @@ test('creates and edits a case, copies its blueprint, retries storage and upload
     await expect(page.getByText(data.code, { exact: true })).toBeVisible()
 
     await page.goto('/app/clients')
-    await page.getByRole('searchbox').fill(prefix + 'requester')
+    await page.locator('#catalog-search').fill(prefix + 'requester')
     await page.getByRole('button', { name: 'Apply filters' }).click()
     await page
         .getByRole('button', { name: 'Delete ' + prefix + 'requester' })
@@ -334,8 +336,8 @@ test('filters the complete case list, paginates locally and exports localized sp
     const actor = createAccount('ordinary')
     actor.createCaseList()
     await login(page, actor, '/app/cases')
-    await page.getByRole('searchbox').fill(actor.scope + '-n-')
-    await page.getByLabel('Sort by').selectOption({ label: 'Code' })
+    await page.locator('#case-search').fill(actor.scope + '-n-')
+    await page.getByLabel('Initial order').selectOption({ label: 'Code' })
     await page
         .getByRole('combobox', { name: 'Case type', exact: true })
         .selectOption({ label: actor.scope + '-n-list-type' })
