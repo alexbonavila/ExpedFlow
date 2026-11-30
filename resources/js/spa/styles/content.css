@@ -26,3 +26,27 @@
 .expedflow-main a:not(.btn, .alert-link):hover {
     color: var(--expedflow-primary-hover);
 }
+
+.expedflow-board {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem;
+}
+
+.expedflow-board-column {
+    min-width: 0;
+    background: var(--expedflow-surface);
+}
+
+.expedflow-board-list {
+    min-height: 4rem;
+}
+
+.expedflow-board-ghost {
+    opacity: 0.5;
+}
+
+.expedflow-drag-handle {
+    cursor: grab;
+    touch-action: none;
+}
