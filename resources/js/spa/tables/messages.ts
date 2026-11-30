@@ -1,5 +1,7 @@
 export const tableMessages = {
     en: {
+        phasePTableServerSort: 'Initial order',
+        phasePTableServerDirection: 'Initial direction',
         phasePTableSearch: 'Search within results',
         phasePTablePageSize: 'Rows per page',
         phasePTableAscending: 'Sort {field} ascending',
@@ -7,6 +9,8 @@ export const tableMessages = {
         phasePTableRestoreOrder: 'Restore original order for {field}',
     },
     es: {
+        phasePTableServerSort: 'Orden inicial',
+        phasePTableServerDirection: 'Dirección inicial',
         phasePTableSearch: 'Buscar en los resultados',
         phasePTablePageSize: 'Filas por página',
         phasePTableAscending: 'Ordenar {field} de forma ascendente',
@@ -14,6 +18,8 @@ export const tableMessages = {
         phasePTableRestoreOrder: 'Restaurar el orden original de {field}',
     },
     ca: {
+        phasePTableServerSort: 'Ordre inicial',
+        phasePTableServerDirection: 'Direcció inicial',
         phasePTableSearch: 'Cerca dins dels resultats',
         phasePTablePageSize: 'Files per pàgina',
         phasePTableAscending: 'Ordena {field} en ordre ascendent',

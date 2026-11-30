@@ -334,8 +334,8 @@ test('filters the complete case list, paginates locally and exports localized sp
     const actor = createAccount('ordinary')
     actor.createCaseList()
     await login(page, actor, '/app/cases')
-    await page.getByRole('searchbox').fill(actor.scope + '-n-')
-    await page.getByLabel('Sort by').selectOption({ label: 'Code' })
+    await page.locator('#case-search').fill(actor.scope + '-n-')
+    await page.getByLabel('Initial order').selectOption({ label: 'Code' })
     await page
         .getByRole('combobox', { name: 'Case type', exact: true })
         .selectOption({ label: actor.scope + '-n-list-type' })
