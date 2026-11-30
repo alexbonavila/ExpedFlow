@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { roleLabel } from './labels'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApi } from '../api'
@@ -283,7 +284,9 @@ async function confirm() {
                     </button>
                 </form>
                 <template v-else>
-                    <h3 class="h5 text-break">{{ role?.name }}</h3>
+                    <h3 class="h5 text-break">
+                        {{ roleLabel(role?.name ?? '', t) }}
+                    </h3>
                     <p>{{ t('systemRole') }}</p>
                 </template>
                 <PermissionEditor
@@ -361,11 +364,13 @@ async function confirm() {
                     <button
                         type="button"
                         class="btn btn-link text-start text-break p-0"
-                        :aria-label="t('manageRole', { name: entry.name })"
+                        :aria-label="
+                            t('manageRole', { name: roleLabel(entry.name, t) })
+                        "
                         :disabled="pending || refreshRequired"
                         @click="select(entry.id)"
                     >
-                        {{ entry.name }}
+                        {{ roleLabel(entry.name, t) }}
                     </button>
                 </li>
             </ul>

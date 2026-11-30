@@ -10,6 +10,7 @@ const pages = {
     roles: () => import('./administration/RolesPage.vue'),
     statuses: () => import('./administration/StatusesPage.vue'),
     templates: () => import('./administration/TemplatesPage.vue'),
+    audit: () => import('./administration/AuditPage.vue'),
 } as const
 
 declare module 'vue-router' {
@@ -34,12 +35,10 @@ export function createAppRouter(history: RouterHistory) {
             },
             ...administrationRoutes.map((entry) => {
                 const { name, path, permissions } = entry
-                const component = name !== 'audit' ? pages[name] : undefined
                 return {
                     path,
                     name,
-                    component: component ?? SimplePage,
-                    props: component ? false : { title: name },
+                    component: pages[name],
                     meta: {
                         requiresSession: true,
                         permissions,

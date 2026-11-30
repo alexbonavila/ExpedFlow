@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { permissionGroup } from './labels'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PermissionRecord } from './transport'
@@ -37,7 +38,9 @@ const groups = computed(() => {
             :key="group"
             class="border rounded p-3 mb-2"
         >
-            <legend class="float-none w-auto px-2 fs-6">{{ group }}</legend>
+            <legend class="float-none w-auto px-2 fs-6">
+                {{ permissionGroup(group, t) }}
+            </legend>
             <div
                 v-for="entry in entries"
                 :key="entry.key"

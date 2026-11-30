@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { roleLabel } from './labels'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApi } from '../api'
@@ -121,7 +122,7 @@ async function save() {
                     :key="role.id"
                     class="text-break"
                 >
-                    {{ role.name }}
+                    {{ roleLabel(role.name, t) }}
                 </li>
             </ul>
             <p v-else>{{ t('noRoles') }}</p>
@@ -167,7 +168,7 @@ async function save() {
                                 class="form-check-input"
                                 :disabled="own && role.name === 'admin'"
                             />
-                            {{ role.name }}
+                            {{ roleLabel(role.name, t) }}
                         </label>
                     </div>
                 </fieldset>
