@@ -1,8 +1,16 @@
 import { createRouter, type RouterHistory } from 'vue-router'
+import { administrationRoutes } from './administration/routes'
 import ForgotPasswordPage from './ForgotPasswordPage.vue'
 import LoginPage from './LoginPage.vue'
 import ResetPasswordPage from './ResetPasswordPage.vue'
 import SimplePage from './SimplePage.vue'
+
+declare module 'vue-router' {
+    interface RouteMeta {
+        requiresSession?: boolean
+        permissions?: readonly string[]
+    }
+}
 
 export function createAppRouter(history: RouterHistory) {
     return createRouter({
@@ -16,6 +24,15 @@ export function createAppRouter(history: RouterHistory) {
                 props: { title: 'home' },
                 meta: { requiresSession: true },
             },
+            ...administrationRoutes.map(({ name, path, permissions }) => ({
+                path,
+                name,
+                component: SimplePage,
+                props: { title: name },
+                meta: { requiresSession: true, permissions },
+                strict: true,
+                sensitive: true,
+            })),
             {
                 path: '/login',
                 name: 'login',

@@ -2,6 +2,7 @@
 import { computed, inject, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { administrationRoutes, allowed } from './administration/routes'
 import { ApiError } from './api'
 import AppShell from './AppShell.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
@@ -9,7 +10,7 @@ import LanguagePicker from './LanguagePicker.vue'
 import type { Locale } from './locale'
 import { anonymousLocaleKey } from './locale-preference'
 import { useSession } from './session'
-import { signInLocation } from './sign-in'
+import { safeReturn, signInLocation } from './sign-in'
 import { useErrorText } from './use-error-text'
 
 const { t, locale } = useI18n<{ message: Record<string, string> }, Locale>()
@@ -24,6 +25,14 @@ const actionError = shallowRef<unknown>()
 const protectedPage = computed(() => route.meta.requiresSession === true)
 const identity = computed(() =>
     state.value.status === 'authenticated' ? state.value.identity : undefined,
+)
+const denied = computed(
+    () => !!identity.value && !allowed(route.meta.permissions, session.can),
+)
+const links = computed(() =>
+    administrationRoutes.filter((entry) =>
+        allowed(entry.permissions, session.can),
+    ),
 )
 const sessionError = computed(() => {
     if (state.value.status !== 'error') return
@@ -43,7 +52,7 @@ watch(
 )
 watch([protectedPage, state], ([requiresSession, current]) => {
     if (requiresSession && current.status === 'anonymous')
-        void router.replace(signInLocation)
+        void router.replace(signInLocation(safeReturn(router, route.path)))
 })
 
 async function changeLocale(next: Locale): Promise<void> {
@@ -85,6 +94,14 @@ async function logout(): Promise<void> {
                 :to="{ name: 'home' }"
             >
                 {{ t('home') }}
+            </RouterLink>
+            <RouterLink
+                v-for="entry in links"
+                :key="entry.name"
+                class="nav-link px-3 py-2 rounded expedflow-home-link"
+                :to="{ name: entry.name }"
+            >
+                {{ t(entry.name) }}
             </RouterLink>
         </template>
         <template #controls>
@@ -132,7 +149,15 @@ async function logout(): Promise<void> {
             tone="status"
             :message="t('sessionLoading')"
         />
-        <RouterView v-else-if="!protectedPage || identity" />
+        <FeedbackPanel
+            v-else-if="denied"
+            tone="error"
+            :message="t('forbidden')"
+        />
+        <RouterView
+            v-else-if="!protectedPage || identity"
+            :key="identity?.id"
+        />
     </AppShell>
 </template>
 
