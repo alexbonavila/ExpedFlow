@@ -2,17 +2,17 @@ import { onScopeDispose, ref, shallowRef, watch, type WatchSource } from 'vue'
 import { ApiError } from '../api'
 import { useSession } from '../session'
 
-function useAuthorizationFailure(clear: () => void) {
+function useAuthorizationFailure(clear: (error: ApiError) => void) {
     const session = useSession()
 
     return (error: unknown) => {
         if (!(error instanceof ApiError)) return
         if (error.status === 401) {
-            clear()
+            clear(error)
             session.invalidate()
         }
         if (error.status === 403) {
-            clear()
+            clear(error)
             void session.resolve(true)
         }
     }
@@ -35,6 +35,7 @@ export function useRead<T>(
     source: WatchSource<unknown>,
     load: (signal: AbortSignal) => Promise<T>,
     enabled = () => true,
+    onAuthorizationFailure?: (error: ApiError) => void,
 ) {
     const data = shallowRef<T>()
     const error = shallowRef<unknown>()
@@ -47,7 +48,10 @@ export function useRead<T>(
         error.value = undefined
         pending.value = false
     }
-    const authorizationFailure = useAuthorizationFailure(clear)
+    const authorizationFailure = useAuthorizationFailure((error) => {
+        clear()
+        onAuthorizationFailure?.(error)
+    })
 
     async function reload(): Promise<boolean> {
         clear()
@@ -81,8 +85,9 @@ export function useRead<T>(
 }
 
 export function useWrite(
-    clearProtected: () => void,
+    clearProtected: (error: ApiError) => void,
     scope?: WatchSource<unknown>,
+    options: { enabled?: () => boolean; requireRefresh?: boolean } = {},
 ) {
     const session = useSession()
     const pending = ref(false)
@@ -108,6 +113,7 @@ export function useWrite(
     ): Promise<boolean> {
         if (
             pending.value ||
+            options.enabled?.() === false ||
             refreshRequired.value ||
             session.state.value.status !== 'authenticated'
         )
@@ -132,6 +138,7 @@ export function useWrite(
                 authorizationFailure(failure)
                 error.value = failure
                 refreshRequired.value =
+                    options.requireRefresh !== false &&
                     failure instanceof ApiError &&
                     (['network', 'malformed', 'server', 'http'].includes(
                         failure.kind,

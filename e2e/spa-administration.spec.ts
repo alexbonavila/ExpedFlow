@@ -303,11 +303,12 @@ test('admin replaces role memberships and handles an assigned-role deletion conf
     const label = `${admin.scope}-role`
     await openAs(page, admin, rolesPath, 'Roles')
     await addRole(page, label)
-    await page.getByLabel('Account ID').fill(String(target.id))
-    await page.getByRole('button', { name: 'Look up membership' }).click()
     const membership = page.getByRole('region', {
         name: 'Account role membership',
     })
+    const accountId = membership.getByLabel('Account ID')
+    await accountId.fill(String(target.id))
+    await accountId.press('Enter')
     const assigned = membership
         .getByRole('listitem')
         .getByText(label, { exact: true })

@@ -2,7 +2,13 @@
 import { onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-defineProps<{ prompt: string; pending: boolean; disabled?: boolean }>()
+defineProps<{
+    prompt: string
+    pending: boolean
+    disabled?: boolean
+    label?: string
+    destructive?: boolean
+}>()
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
 const { t } = useI18n()
 const cancel = useTemplateRef('cancel')
@@ -24,12 +30,14 @@ onMounted(() => cancel.value?.focus())
             </button>
             <button
                 type="button"
-                class="btn btn-primary"
+                class="btn"
+                :class="destructive ? 'btn-danger' : 'btn-primary'"
                 :disabled="pending || disabled"
                 @click="emit('confirm')"
             >
-                {{ t(pending ? 'saving' : 'confirm') }}
+                {{ pending ? t('saving') : (label ?? t('confirm')) }}
             </button>
         </div>
+        <slot />
     </div>
 </template>

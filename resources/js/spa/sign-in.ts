@@ -15,7 +15,11 @@ export function safeReturn(router: Router, value: unknown): string {
     const target = router.resolve(value)
     return target.path === value &&
         target.matched.some(
-            (record) => record.path === value && record.meta.requiresSession,
+            (record) =>
+                record.meta.requiresSession === true &&
+                (record.path === value ||
+                    (record.path.includes('/:') &&
+                        Object.keys(target.params).length > 0)),
         )
         ? value
         : '/app'

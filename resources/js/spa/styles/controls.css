@@ -21,7 +21,7 @@
     --expedflow-button-active: var(--expedflow-nav);
 }
 
-.expedflow-shell .btn-outline-danger {
+.expedflow-shell :is(.btn-danger, .btn-outline-danger) {
     --expedflow-button-ink: var(--expedflow-danger);
     --expedflow-button-hover: var(--expedflow-danger);
     --expedflow-button-active: var(--expedflow-danger-active);
@@ -38,6 +38,7 @@
         .btn-primary,
         .btn-outline-primary,
         .btn-outline-secondary,
+        .btn-danger,
         .btn-outline-danger,
         .expedflow-nav-toggle
     ) {
@@ -49,7 +50,7 @@
     --bs-btn-active-border-color: var(--expedflow-button-active);
 }
 
-.expedflow-shell .btn-primary {
+.expedflow-shell :is(.btn-primary, .btn-danger) {
     --bs-btn-color: var(--expedflow-surface);
     --bs-btn-bg: var(--expedflow-button-ink);
     --bs-btn-border-color: var(--expedflow-button-ink);

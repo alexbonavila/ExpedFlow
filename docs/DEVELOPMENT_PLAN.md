@@ -145,3 +145,9 @@ Phase M uses `feat/administration-m` from the protected L.1 merge `140a807d67c6a
 ### M10 owner decisions
 
 DRY Vue components, composables and centralized reusable styling are required in the remaining frontend phases. Phase N adopts the shared M10 conventions during integration and retains the M02 service interfaces. Mutation testing is temporarily suspended across all workflow events until Phase Q. Core CI and the existing event policy for performance and dynamic security stay active. [Frontend architecture](ARCHITECTURE.md#m10-shared-frontend-architecture) · [Active CI policy](CI.md#active-mutation-policy)
+
+## Phase N clients and cases frontend
+
+Phase N continues on `feat/clients-expedients-n` from accepted protected `main` at `cfa26a461fa2c4d997da7641cb98911d3ab1eafb`. N01 and N02 establish the capability map and typed API integration. N03–N07 deliver catalogs, active lists and details, creation and editing, separate tag membership, trash, storage operations, incidents and basic CSV export. N08 (`4889b5e`) integrates the screens with the accepted Phase M application and shared controls. N09 (`d458a54`) adds real browser scenarios and the guarded synthetic storage fixture. N10 consolidates verification and publishes one candidate for owner review. Acceptance requires the exact candidate's hosted quality gate, including the three browser engines and real CIFS.
+
+Personal case Kanban preferences, shared task boards and task-instance editing remain Phase O work. Phase P covers the assigned calendar and comprehensive table and export refinements. Phase Q restores mutation execution and verifies the combined system. [Case architecture](ARCHITECTURE.md#phase-n-integration) · [Phase N verification](TESTING.md#phase-n-case-verification)

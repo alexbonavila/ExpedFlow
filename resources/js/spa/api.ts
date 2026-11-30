@@ -3,6 +3,7 @@ import {
     administration,
     type AdministrationPath,
 } from './administration/transport'
+import { createCasesApi, type CaseEndpoint } from './cases/requests'
 import { isLocale, type Locale } from './locale'
 
 export { isLocale, locales, type Locale } from './locale'
@@ -157,6 +158,7 @@ type Endpoint =
     | '/me'
     | '/me/locale'
     | AdministrationPath
+    | CaseEndpoint
 
 type RequestPath =
     | `/api/v1${Endpoint}`
@@ -167,6 +169,7 @@ export interface RequestOptions {
     method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
     signal?: AbortSignal
     body?: object
+    multipart?: FormData
     query?: URLSearchParams
     status?: 200 | 201
 }
@@ -183,12 +186,13 @@ export function createApiClient(
         options: RequestOptions,
         token?: string,
     ): Promise<Response> {
-        const { method, body, signal } = options
+        const { method, body, multipart, signal } = options
         const headers = new Headers({
             Accept: 'application/json',
             'Accept-Language': locale(),
         })
-        if (body !== undefined) headers.set('Content-Type', 'application/json')
+        if (!multipart && body !== undefined)
+            headers.set('Content-Type', 'application/json')
         if (token !== undefined) headers.set('X-XSRF-TOKEN', token)
 
         try {
@@ -196,7 +200,9 @@ export function createApiClient(
                 method,
                 headers,
                 signal,
-                body: body === undefined ? undefined : JSON.stringify(body),
+                body:
+                    multipart ??
+                    (body === undefined ? undefined : JSON.stringify(body)),
                 mode: 'same-origin',
                 credentials: 'same-origin',
                 cache: 'no-store',
@@ -230,13 +236,8 @@ export function createApiClient(
         }
     }
 
-    async function httpError(
-        response: Response,
-        signal?: AbortSignal,
-    ): Promise<ApiError> {
+    function httpError(response: Response, body: unknown): ApiError {
         const status = response.status
-        if (status === 419) refreshCsrf = true
-        const body = await json(response, signal)
         const envelope =
             isObject(body) &&
             typeof body.message === 'string' &&
@@ -267,7 +268,9 @@ export function createApiClient(
             method: 'GET',
             signal,
         })
-        if (!response.ok) throw await httpError(response, signal)
+        if (response.status === 419) refreshCsrf = true
+        if (!response.ok)
+            throw httpError(response, await json(response, signal))
         if (response.status !== 204)
             throw new ApiError('malformed', response.status)
 
@@ -279,7 +282,9 @@ export function createApiClient(
 
     async function request<Result>(
         endpoint: Endpoint,
-        options: RequestOptions,
+        options: RequestOptions & {
+            decodeError?: (value: unknown, status: number) => Result | undefined
+        },
         decode: (value: unknown) => Result | undefined,
     ): Promise<Result> {
         const { method, signal } = options
@@ -291,7 +296,13 @@ export function createApiClient(
             ? (`/api/v1${endpoint}?${options.query}` as const)
             : (`/api/v1${endpoint}` as const)
         const response = await send(path, options, token)
-        if (!response.ok) throw await httpError(response, signal)
+        if (response.status === 419) refreshCsrf = true
+        if (!response.ok) {
+            const body = await json(response, signal)
+            const alternative = options.decodeError?.(body, response.status)
+            if (alternative !== undefined) return alternative
+            throw httpError(response, body)
+        }
         if (response.status !== (options.status ?? 200))
             throw new ApiError('malformed', response.status)
 
@@ -303,6 +314,7 @@ export function createApiClient(
 
     return {
         ...administration(request),
+        cases: createCasesApi(request),
         me: (signal?: AbortSignal) =>
             request('/me', { method: 'GET', signal }, identity),
         login: (body: Credentials, signal?: AbortSignal) =>
