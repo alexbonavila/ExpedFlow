@@ -201,3 +201,31 @@ Phase N registers explicit Laravel shell routes and lazy Vue screens for client,
 The case modules reuse the shared forms, table, pagination, confirmation, feedback and request composables. Domain-specific validation, lifecycle, storage and CSV logic stays in the case modules. The native API client also handles multipart bodies and decodes documented storage retry outcomes, preserving the shared cookie, CSRF, locale, cancellation and error handling. Case screens use the central style modules and Bootstrap utilities. The shared danger button and content link states use existing tokens. Named confirmation and storage regions use the same localized text as their visible headings or prompts for the pinned Firefox build. Spanish, Catalan and English share the same message keys.
 
 Case lists filter and sort through v1, paginate complete responses locally and export all authorized filtered rows as an eight-column localized CSV with UTC timestamps and spreadsheet formula protection. Case creation asks for an explicit status and offers a separate opt-in template copy, subject to effective permissions. Editing submits changed fields and tag replacement is a separate operation. Storage results distinguish a committed case from folder provisioning and upload status. Storage retry targets the existing case, and upload requires confirmation from the API. Trash actions follow the existing cascade and restoration contracts. Permanent case removal leaves files intact.
+
+## Phase O board and task boundaries
+
+Phase O starts from the accepted Phase N merge `9abbf9e923c1c928563f668c85d46737176f0969` and tree `3fa6a9aa67fe60cccd4ac12c7266800b6b691119`. The protected-main workflow passed in attempt 1. [Baseline CI](https://github.com/alexbonavila/ExpedFlow/actions/runs/46467120072)
+
+| Surface | Effective grants and scope |
+|---|---|
+| Case board and private preferences | `expedients.view` and `kanban.manage`. Moving across statuses also requires `expedients.update`. |
+| Shared task board and task detail | Active case and `expedients.view` plus `tasks.view`. Empty catalog columns require `statuses.view`. |
+| Task creation | Active case and `expedients.view` plus `tasks.create`. Status options require `statuses.view`. |
+| Task changes | Task read grants plus the relevant `tasks.update`, `tasks.reorder`, `tasks.assign` or `tasks.delete` grant. Status edits require update and reorder. |
+| Task trash | Task read grants and either `tasks.restore` or restricted `tasks.force-delete`. Each action requires its own grant. |
+| Comments | Task read grants and the matching `task-comments.*` write grant. Trash also requires restore or restricted force-delete. |
+| Checklist | Task read grants. Creation, editing, completion, deletion and ordering require `task-checklists.manage`. |
+
+The existing task and comment trash policies enforce the restore-or-purge requirement beyond the base permissions listed in OpenAPI metadata. Use the policies as the capability boundary.
+
+The board shell shares drag and native move controls. Both produce a record ID, status ID and visible insertion gap. The case command converts that gap into a one-based server position against the complete destination order after removing the moving card. A gap before a visible card anchors to that card, and the last gap appends after trailing hidden cards. The task command uses the complete shared column. SortableJS restores the original DOM placement before Vue applies authoritative state. Session scope and pending writes gate both input methods.
+
+The task detail route uses the name `task-detail` at `/app/tasks/:taskId`. Phase P can link by task ID. Test coverage will separate pure rank and permission checks from real two-session browser persistence, pointer drag and accessible movement on the three required engines.
+
+The implementation shares `KanbanBoard`, `BoardColumn`, and `useSortable` across the case and task boards. The adapter uses SortableJS 1.15.7 directly with `@types/sortablejs` 1.15.9. Both are MIT-licensed npm packages pinned with registry integrity hashes. The existing dependency entries match the Phase N lockfile. Sortable's pointer fallback gives the three engines the same drop lifecycle, including empty-column targets. The adapter isolates groups by mounted board and restores the Vue-rendered DOM before passing one move intent to the controller. Native destination and position selects use the same controller. A successful move or visibility change rereads the board and restores focus to its heading. [SortableJS release](https://github.com/SortableJS/Sortable/releases/tag/1.15.7) · [Type declarations](https://www.npmjs.com/package/@types/sortablejs/v/1.15.9)
+
+The SPA uses its existing request transport for board, task, assignment, comment and checklist calls. Each controller scopes requests to the current account grants and record. Failed authorization clears protected data. A stale ordering or uncertain write requires an authoritative read and a new user action. The case board keeps hidden cards in the canonical order and provides a separate reveal list. Task moves use shared destination positions, and tasks remain visible regardless of assignees.
+
+Phase P can link with `{ name: 'task-detail', params: { taskId } }`. The task ID is globally unique and the active task projection supplies its parent case ID. The route requires both case and task view permissions. The schedule is a nullable civil date and nullable clock time. A date without a time is all-day, and midnight is a timed task. The task frontend stores no duration and makes no time-zone conversion.
+
+The independent Phase P calendar defines a task-location callback. After it synchronizes with accepted Phase O, pass the named route above to that callback and retain the exact dependency pins from each branch when reconciling the lockfile. Phase O leaves the calendar and advanced table modules on their own branch.

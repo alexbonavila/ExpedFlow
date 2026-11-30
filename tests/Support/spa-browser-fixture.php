@@ -36,7 +36,8 @@ try {
     $scope = 'phase-m-'.$identifier;
     $reader = $scope.'-reader';
     $creator = $scope.'-case-creator';
-    if (in_array($action, ['create', 'create-admin', 'create-ordinary', 'create-reader', 'create-case-creator'], true)) {
+    $reorder = $scope.'-kanban-reorder';
+    if (in_array($action, ['create', 'create-admin', 'create-ordinary', 'create-reader', 'create-case-creator', 'create-kanban-reorder'], true)) {
         $password = (string) stream_get_contents(STDIN);
         if (! preg_match('/\A[a-zA-Z0-9_-]{24,72}\z/', $password)) {
             throw new RuntimeException('Invalid synthetic fixture credential.');
@@ -49,7 +50,7 @@ try {
                 $app->make(StatusSeeder::class)->setContainer($app)->__invoke();
             }
         });
-        $id = DB::transaction(function () use ($email, $identifier, $password, $action, $reader, $creator): int {
+        $id = DB::transaction(function () use ($email, $identifier, $password, $action, $reader, $creator, $reorder): int {
             $user = User::factory()->create([
                 'email' => $email,
                 'name' => 'Browser '.substr($identifier, 0, 8),
@@ -58,6 +59,8 @@ try {
             ]);
             match ($action) {
                 'create-admin' => $user->assignRole(User::ADMIN_ROLE),
+                'create-kanban-reorder' => $user->assignRole(Role::create(['name' => $reorder, 'guard_name' => AuthorizationCatalog::GUARD])
+                    ->givePermissionTo([PermissionKey::ViewExpedients->value, PermissionKey::ManagePersonalKanban->value, PermissionKey::ViewTasks->value, PermissionKey::ReorderTasks->value, PermissionKey::ViewStatuses->value])),
                 'create-ordinary' => $user->assignRole(AuthorizationCatalog::ORDINARY_ROLE),
                 'create-case-creator' => $user->assignRole(Role::create(['name' => $creator, 'guard_name' => AuthorizationCatalog::GUARD])
                     ->givePermissionTo([PermissionKey::CreateExpedients->value, PermissionKey::ViewClients->value, PermissionKey::ViewExpedientTypes->value, PermissionKey::ViewStatuses->value])),
@@ -89,8 +92,8 @@ try {
         exit(0);
     }
 
-    if ($action === 'phase-n-list') {
-        withFixtureLock(function () use ($scope): void {
+    if (in_array($action, ['phase-n-list', 'phase-o-board'], true)) {
+        withFixtureLock(function () use ($scope, $action): void {
             $type = fixtureType($scope.'-n-list-type');
             $client = Client::factory()->create(['name' => $scope.'-n-list-client']);
             $status = Status::query()->orderBy('position')->firstOrFail();
@@ -99,11 +102,15 @@ try {
             if ($year === null) {
                 throw new RuntimeException('No isolated year was available for the case list fixture.');
             }
-            $sequence = ExpedientSequence::factory()->create(['year' => $year, 'last_number' => 11]);
-            for ($number = 1; $number <= 11; $number++) {
+            $board = $action === 'phase-o-board';
+            $count = $board ? 3 : 11;
+            $lastPosition = $board ? Expedient::query()->where('status_id', $status->id)->max('column_position') : null;
+            $sequence = ExpedientSequence::factory()->create(['year' => $year, 'last_number' => $count]);
+            for ($number = 1; $number <= $count; $number++) {
                 $name = $number === 11 ? '='.$scope.'-n-formula' : $scope.'-n-list-'.$number;
                 Expedient::factory()->for($type, 'type')->for($client, 'requester')->for($status)->create([
                     'year' => $sequence->year, 'sequence_number' => $number, 'name' => $name,
+                    ...($board ? ['column_position' => (int) $lastPosition + $number] : []),
                 ]);
             }
         });
@@ -173,7 +180,7 @@ try {
         exit(0);
     }
 
-    DB::transaction(function () use ($user, $scope, $creator): void {
+    DB::transaction(function () use ($user, $scope, $creator, $reorder): void {
         $prefix = $scope.'-n-%';
         $cases = Expedient::withTrashed()->where('name', 'like', $prefix)->orWhere('name', 'like', '='.$prefix)->get();
         $listYears = $cases->filter(fn (Expedient $case): bool => $case->year >= 9000)->pluck('year')->unique();
@@ -188,7 +195,7 @@ try {
         if ($managed !== null) {
             deleteFixtureAccount($managed);
         }
-        foreach (AuthorizationCatalog::roles()->whereIn('name', [$scope.'-reader', $creator, $scope.'-role', $scope.'-role-edited'])->get() as $role) {
+        foreach (AuthorizationCatalog::roles()->whereIn('name', [$scope.'-reader', $creator, $reorder, $scope.'-role', $scope.'-role-edited'])->get() as $role) {
             $role->delete();
         }
         deleteFixtureAccount($user);

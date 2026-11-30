@@ -2,6 +2,7 @@
 import { computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { taskRoute } from '../tasks/contracts'
 import { useSession } from '../session'
 import { useErrorText } from '../use-error-text'
 import CaseTags from './CaseTags.vue'
@@ -89,6 +90,18 @@ function complete(operation: keyof typeof messages) {
                 t(trashed ? 'phaseN.backToTrash' : 'phaseN.returnToCases')
             }}</RouterLink
         >
+        <div v-if="entry && !trashed" class="expedflow-actions mb-2">
+            <RouterLink
+                v-if="session.can('tasks.view')"
+                :to="{ name: taskRoute.board, params: { id } }"
+                >{{ t('phaseO.taskBoard') }}</RouterLink
+            >
+            <RouterLink
+                v-if="session.can('tasks.create')"
+                :to="{ name: taskRoute.create, params: { id } }"
+                >{{ t('phaseO.createTask') }}</RouterLink
+            >
+        </div>
         <h1>
             {{
                 entry
