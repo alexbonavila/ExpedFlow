@@ -12,6 +12,8 @@ import {
     validateDraft,
 } from '../resources/js/spa/cases/case-form'
 import CaseListPage from '../resources/js/spa/cases/CaseListPage.vue'
+import IncidentPage from '../resources/js/spa/cases/IncidentPage.vue'
+import { buildCaseCsv } from '../resources/js/spa/cases/csv'
 import {
     caseRouteNames,
     caseRoutes,
@@ -54,6 +56,13 @@ function entry(id: number, data: Partial<CaseRecord> = {}): CaseRecord {
     }
 }
 
+class StorageHttpOutcome {
+    constructor(
+        readonly body: unknown,
+        readonly status: 409 | 503,
+    ) {}
+}
+
 async function setup(
     grants: string[],
     respond: (
@@ -91,7 +100,11 @@ async function setup(
             decode: Decoder<T>,
         ) => {
             calls.push({ path, options })
-            const value = decode(await respond(path, options))
+            const response = await respond(path, options)
+            const value =
+                response instanceof StorageHttpOutcome
+                    ? options.decodeError?.(response.body, response.status)
+                    : decode(response)
             if (value === undefined) throw new ApiError('malformed')
             return value
         },
@@ -566,5 +579,177 @@ describe('Phase N case lifecycle', () => {
             'Return to the list to check its current state',
         )
         page.unmount()
+    })
+})
+
+describe('Phase N storage, incidents and CSV', () => {
+    const grants = ['expedients.view', 'case-files.upload']
+    const sample = new File(['sample'], 'sample.pdf', {
+        type: 'application/pdf',
+    })
+
+    it('treats ordinary case reads as unknown and retries failed setup on the existing case', async () => {
+        let ready = false
+        let unconfirmed = false
+        const { open, calls } = await setup(grants, (path) => {
+            if (path === '/expedients/1') return { data: entry(1) }
+            if (unconfirmed) throw new ApiError('network')
+            if (!ready)
+                return new StorageHttpOutcome(
+                    {
+                        ...storageFailure,
+                        code: 'storage_busy',
+                        message: 'Please wait.',
+                    },
+                    409,
+                )
+            return {
+                status: 'ready',
+                code: 'storage_ready',
+                message: 'Ready.',
+                incident_id: null,
+            }
+        })
+        const wrapper = await open(CaseDetailPage, { id: '1' })
+        expect(wrapper.text()).toContain('Storage status has not been verified')
+        await wrapper
+            .get('section[aria-labelledby="case-storage"] button')
+            .trigger('click')
+        await flushPromises()
+        expect(wrapper.text()).toContain('Please wait.')
+        expect(wrapper.find('a[href^="/app/incidents"]').exists()).toBe(false)
+        expect(calls.map(({ path }) => path)).toEqual([
+            '/expedients/1',
+            '/expedients/1/storage/retry',
+        ])
+        ready = true
+        await wrapper
+            .get('section[aria-labelledby="case-storage"] button')
+            .trigger('click')
+        await flushPromises()
+        expect(wrapper.text()).toContain('Case storage is ready.')
+        unconfirmed = true
+        await wrapper
+            .get('section[aria-labelledby="case-storage"] button')
+            .trigger('click')
+        await flushPromises()
+        expect(wrapper.text()).toContain('Storage status has not been verified')
+        expect(wrapper.text()).not.toContain('Case storage is ready.')
+        wrapper.unmount()
+    })
+
+    it('keeps the file selected on duplicate, lost response and 413, then clears on confirmed upload', async () => {
+        let response: unknown = new StorageHttpOutcome(
+            {
+                status: 'failed',
+                code: 'upload_name_conflict',
+                message: 'Duplicate',
+                incident_id: null,
+            },
+            409,
+        )
+        const { open, calls } = await setup(grants, (path) => {
+            if (path === '/expedients/1') return { data: entry(1) }
+            if (response instanceof ApiError) throw response
+            return response
+        })
+        const wrapper = await open(CaseDetailPage, { id: '1' })
+        const input = wrapper.get<HTMLInputElement>('input[type="file"]')
+        Object.defineProperty(input.element, 'files', { value: [sample] })
+        await input.trigger('change')
+        const submit = async () => {
+            await wrapper.get('form').trigger('submit')
+            await flushPromises()
+        }
+        await submit()
+        expect(wrapper.text()).toContain(
+            'This does not confirm a previous upload.',
+        )
+        expect(
+            wrapper.get('form button[type="submit"]').attributes('disabled'),
+        ).toBeUndefined()
+        response = new ApiError('network')
+        await submit()
+        expect(wrapper.text()).toContain(
+            'The upload result could not be verified.',
+        )
+        expect(
+            calls.filter(({ path }) => path === '/expedients/1/uploads'),
+        ).toHaveLength(2)
+        response = new ApiError('payloadTooLarge', 413)
+        await submit()
+        expect(wrapper.text()).toContain('Choose a smaller file.')
+        response = { code: 'upload_saved', message: 'Saved', case_id: 1 }
+        await submit()
+        expect(wrapper.text()).toContain('Upload confirmed.')
+        expect(
+            wrapper.get('form button[type="submit"]').attributes(),
+        ).toHaveProperty('disabled')
+        expect(calls.at(-1)?.options.multipart?.get('file')).toEqual(sample)
+        wrapper.unmount()
+    })
+
+    it('uses only documented incident filters and preserves historical values without a case fetch', async () => {
+        const row = {
+            id: 7,
+            case_id: null,
+            actor_id: null,
+            case_code: '202600105',
+            message: 'A safe localized message.',
+            created_at: '2026-11-30T08:00:00Z',
+            operation: 'samba_upload',
+            type: 'storage_unavailable',
+        }
+        const { open, calls } = await setup(['incidents.view'], (path) => ({
+            data: path === '/incidents' ? [row] : row,
+        }))
+        const list = await open(IncidentPage)
+        await list.get('#incident-code').setValue('123')
+        await list.get('form').trigger('submit')
+        expect(calls).toHaveLength(1)
+        expect(list.text()).toContain('Enter a nine-digit case code')
+        await list.get('#incident-code').setValue(row.case_code)
+        await list.get('#incident-operation').setValue('samba_upload')
+        await list.get('#incident-type').setValue('storage_unavailable')
+        await list.get('form').trigger('submit')
+        await flushPromises()
+        expect(Object.fromEntries(calls[1].options.query ?? [])).toEqual({
+            case_code: row.case_code,
+            operation: 'samba_upload',
+            type: 'storage_unavailable',
+        })
+        expect(list.text()).toContain('A safe localized message.')
+        list.unmount()
+        const detail = await open(IncidentPage, { id: '7' })
+        expect(detail.text()).toContain('Historical case ID')
+        expect(detail.find('a[href^="/app/cases"]').exists()).toBe(false)
+        expect(calls.map(({ path }) => path)).toEqual([
+            '/incidents',
+            '/incidents',
+            '/incidents/7',
+        ])
+        detail.unmount()
+    })
+
+    it('quotes multiline Unicode and neutralizes formulas in the complete filtered CSV', () => {
+        const rows = Array.from({ length: 11 }, (_, index) => entry(index + 1))
+        rows[0] = entry(1, {
+            name: '\t\u200B=1+1',
+            type: { id: 2, code: '05', name: 'Disseny, "près"\nÉquipe' },
+            requester: { id: 3, name: ' +1' },
+            represented_client: { id: 9, name: '\u0001@SUM(1)' },
+            status: { id: 4, position: 0, name: '-test' },
+        })
+        const csv = buildCaseCsv(rows, (column) => column)
+        expect(csv).toContain(
+            '"\'\t\u200B=1+1","Disseny, ""près""\nÉquipe","\' +1","\'\u0001@SUM(1)","\'-test"',
+        )
+        expect(csv).toContain('"202601105","Case 11"')
+        expect(csv).toContain('"2026-11-30T08:00:00Z"')
+        expect(
+            csv.startsWith(
+                '"code","name","type","requester","represented","status","created","updated"\r\n',
+            ),
+        ).toBe(true)
     })
 })

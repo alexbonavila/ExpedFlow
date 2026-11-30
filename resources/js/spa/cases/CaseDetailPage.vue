@@ -7,6 +7,7 @@ import { useErrorText } from '../use-error-text'
 import CaseTags from './CaseTags.vue'
 import CaseMembership from './CaseMembership.vue'
 import CaseLifecycle from './CaseLifecycle.vue'
+import CaseStoragePanel from './CaseStoragePanel.vue'
 import CaseTimestamp from './CaseTimestamp.vue'
 import {
     access,
@@ -189,6 +190,13 @@ function complete(operation: keyof typeof messages) {
                             if (entry) entry = { ...entry, tags }
                         }
                     "
+                />
+                <CaseStoragePanel
+                    v-if="!trashed"
+                    :key="entry.id"
+                    :id="entry.id"
+                    :scope="scope"
+                    :reject="reject"
                 />
             </template>
         </template>

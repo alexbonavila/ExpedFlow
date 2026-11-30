@@ -6,6 +6,7 @@ import { useErrorText } from '../use-error-text'
 import CasePagination from './CasePagination.vue'
 import CaseTags from './CaseTags.vue'
 import CaseTimestamp from './CaseTimestamp.vue'
+import { buildCaseCsv, downloadCaseCsv } from './csv'
 import {
     access,
     canReadTrash,
@@ -160,6 +161,18 @@ function apply() {
 function clearFilters() {
     resetDraft({})
     apply()
+}
+function exportCases() {
+    if (
+        !props.trashed &&
+        listScope.value &&
+        rows.value.length &&
+        !pending.value
+    ) {
+        downloadCaseCsv(
+            buildCaseCsv(rows.value, (column) => t(`phaseN.${column}`)),
+        )
+    }
 }
 </script>
 
@@ -358,6 +371,14 @@ function clearFilters() {
                 {{ t('phaseN.empty') }}
             </p>
             <template v-else>
+                <button
+                    v-if="!trashed"
+                    type="button"
+                    class="btn btn-outline-secondary mb-2"
+                    @click="exportCases"
+                >
+                    {{ t('phaseN.exportCsv') }}
+                </button>
                 <div
                     class="table-responsive"
                     tabindex="0"

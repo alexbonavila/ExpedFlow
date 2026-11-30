@@ -28,6 +28,7 @@ import {
     type CaseIssues,
 } from './case-form'
 import CaseFieldIssues from './CaseFieldIssues.vue'
+import CaseStoragePanel from './CaseStoragePanel.vue'
 import type { CreatedCase } from './decoders'
 import {
     ambiguousWrite,
@@ -226,6 +227,7 @@ function submit() {
         created.value ||
         creationUnconfirmed.value ||
         copyBlocked.value ||
+        previewPending.value ||
         (draft.copy_template && !canCopy.value)
     )
         return
@@ -313,33 +315,15 @@ function writeError(error: unknown) {
                     {{ t('phaseN.caseCreated') }} · {{ created.data.code }}
                 </h1>
                 <p>{{ created.data.name }}</p>
-                <p
-                    v-if="created.storage.status === 'ready'"
-                    class="alert alert-success"
-                    role="status"
-                >
-                    {{ t('phaseN.storageReady') }}
+                <p v-if="created.storage.status === 'failed'" role="status">
+                    {{ t('phaseN.caseStorageFailed') }}
                 </p>
-                <div v-else class="alert alert-warning" role="status">
-                    <p>{{ t('phaseN.caseStorageFailed') }}</p>
-                    <p class="mb-0">{{ created.storage.message }}</p>
-                    <RouterLink
-                        v-if="
-                            created.storage.incident_id &&
-                            session.can(access.incidents)
-                        "
-                        :to="{
-                            name: caseRouteNames.incident,
-                            params: { id: created.storage.incident_id },
-                        }"
-                    >
-                        {{
-                            t('phaseN.viewIncident', {
-                                id: created.storage.incident_id,
-                            })
-                        }}
-                    </RouterLink>
-                </div>
+                <CaseStoragePanel
+                    :id="created.data.id"
+                    :scope="scope"
+                    :initial="created.storage"
+                    :reject="reject"
+                />
                 <RouterLink
                     v-if="session.can(access.cases)"
                     :to="{
@@ -534,12 +518,24 @@ function writeError(error: unknown) {
                                     type="checkbox"
                                     class="form-check-input"
                                     :disabled="!draft.expedient_type_id"
+                                    :aria-invalid="
+                                        issue('copy_template').length > 0
+                                    "
+                                    :aria-describedby="
+                                        issue('copy_template').length
+                                            ? 'case-copy-issues'
+                                            : undefined
+                                    "
                                 />
                                 <span class="form-check-label">{{
                                     t('phaseN.copyTemplate')
                                 }}</span>
                             </label>
                             <p v-else>{{ t('phaseN.copyUnavailable') }}</p>
+                            <CaseFieldIssues
+                                id="case-copy-issues"
+                                :items="issue('copy_template')"
+                            />
                             <div v-if="draft.copy_template" class="mt-2">
                                 <label
                                     for="case-template-status"

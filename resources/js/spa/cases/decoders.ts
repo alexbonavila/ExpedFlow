@@ -212,13 +212,13 @@ export function checklistItem(templateId: number): Decoder<ChecklistItem> {
     }
 }
 
-export const incidentOperations = [
+export const incidentFilterOperations = [
     'samba_provision',
     'samba_retry',
     'samba_upload',
-    'unknown',
 ] as const
-const storageFailures = [
+const incidentOperations = [...incidentFilterOperations, 'unknown'] as const
+export const incidentFilterTypes = [
     'storage_unavailable',
     'storage_configuration_invalid',
     'storage_unsafe',
@@ -231,9 +231,12 @@ const storageFailures = [
     'storage_not_ready',
     'upload_name_conflict',
     'storage_admission_changed',
+] as const
+const storageFailures = [
+    ...incidentFilterTypes,
     'storage_audit_unrecorded',
 ] as const
-export const incidentTypes = [...storageFailures, 'unknown'] as const
+const incidentTypes = [...storageFailures, 'unknown'] as const
 
 export interface Incident {
     id: number
@@ -247,8 +250,8 @@ export interface Incident {
 }
 export type IncidentQuery = Partial<{
     case_code: string
-    operation: Incident['operation']
-    type: Incident['type']
+    operation: (typeof incidentFilterOperations)[number]
+    type: (typeof incidentFilterTypes)[number]
 }>
 
 export type StorageOutcome = (
