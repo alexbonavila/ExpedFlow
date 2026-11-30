@@ -163,3 +163,21 @@ Explicit recording at authorized write boundaries uses Spatie Activitylog 5.1.5 
 The authenticated actor and administrative target are separate. A verified recovery uses the affected account with the `password_recovery` origin. CLI initialization uses a system actor with the `bootstrap` origin. Deleted models retain numeric IDs in audit history. Comment events capture the original author separately from the actor.
 
 The storage adapter reports a new operation only after it confirms the external change. The application records it in a separate short transaction after the I/O. A verification-only ready retry skips the insert. If post-transfer authorization changes, the original Phase I response and incident behavior still apply and the storage audit reflects the confirmed external change. If the audit insert fails, the API keeps the outcome it already determined. The application attempts a safe operational diagnostic and a separate `storage_audit_unrecorded` incident. A crash between confirmation and the insert can leave a gap. Operators can investigate the incident and storage state using the approved operational procedures. Any later upload remains subject to the existing collision checks.
+
+## Phase M administration boundary
+
+Phase M adds named SPA entry points for users, roles, shared statuses, task templates and read-only audit. Each new entry requires an explicit Laravel view route above the namespace's 404 fallback. The shell contains no protected data. Vue checks effective permissions from `/me` before mounting a protected screen. The v1 API remains the authority for operation grants, reserved role membership and resource scope.
+
+| Surface | Read, payload and status | Write, payload and status |
+| --- | --- | --- |
+| Users | `users.manage` · GET collection (q, sort, direction, active) or account · 200 | Same grant · POST name/email/password and optional locale · 201. PATCH partial profile or confirmed password, POST enable/disable · 200. |
+| Roles and permissions | `roles.manage` · GET collection, role or localized permission catalog · 200 | Same grant · POST name and permission keys · 201. PATCH name, DELETE custom role, PUT complete permission keys · 200. |
+| User membership | `roles.assign` · GET assigned roles and effective keys · 200 | Same grant · PUT complete `role_ids` · 200. Role options independently require `roles.manage`. |
+| Shared statuses | `statuses.view` · GET collection or item · 200 | `statuses.manage` · POST name · 201. PATCH name, DELETE item, PUT complete `status_ids` · 200. |
+| Type selector | `expedient-types.view` · GET catalog of names and two ASCII digit codes · 200 | Outside M. |
+| Templates and checklists | Type view and `task-templates.view` · GET scoped lists or details · 200 | Type view and `task-templates.manage` · POST name and optional nullable template description · 201. PATCH, DELETE, PUT complete `template_ids` or `item_ids` · 200. |
+| Audit | `audit.view` · GET bounded UTC dates and optional event, category, actor, subject or case filters, or GET detail · 200 | Read-only. |
+
+The permission catalog identifies the eight keys that `PermissionKey::restricted()` and `RoleManagement::synchronize()` retain on the reserved administrator and prohibit on other roles. They are `users.manage`, `roles.manage`, `roles.assign`, `statuses.manage`, `expedients.force-delete`, `tasks.force-delete`, `task-comments.force-delete` and `audit.view`. The API enforces self-disable, self-demotion, last active administrator, assigned-role deletion, referenced-status deletion and stale order membership protections.
+
+The real browser tests need guarded synthetic administrator, ordinary and delegated identities. Extend the existing loopback-only fixture for role setup and owned test records. Continue passing credentials through stdin and preserving seeded system grants. Type and tag CRUD remain in N. Advanced lists and CSV remain in P.

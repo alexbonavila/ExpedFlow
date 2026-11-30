@@ -3,7 +3,7 @@ import { createMemoryHistory } from 'vue-router'
 import { ApiError, type ApiClient } from '../resources/js/spa/api'
 import { createAppRouter } from '../resources/js/spa/router'
 import { createSession } from '../resources/js/spa/session'
-import { protectRoutes } from '../resources/js/spa/sign-in'
+import { protectRoutes, safeReturn } from '../resources/js/spa/sign-in'
 
 function fixture() {
     const api = {
@@ -41,3 +41,24 @@ test.each([new ApiError('forbidden', 403), new ApiError('server', 500)])(
         })
     },
 )
+
+test('preserves an exact recognized administration path for sign-in without query or fragment', async () => {
+    const { api, router } = fixture()
+    api.me.mockRejectedValueOnce(new ApiError('unauthenticated', 401))
+
+    await router.push('/app/templates?case=42#untrusted')
+    expect(router.currentRoute.value.fullPath).toBe(
+        '/login?return=/app/templates',
+    )
+})
+
+test.each([
+    '//other.test/app',
+    '/app/unknown',
+    '/app/templates#value',
+    '/app/templates?value',
+    ['/app/templates'],
+])('rejects unsafe return target %j', (value) => {
+    const { router } = fixture()
+    expect(safeReturn(router, value)).toBe('/app')
+})

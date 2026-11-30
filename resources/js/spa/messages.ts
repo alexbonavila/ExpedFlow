@@ -1,6 +1,11 @@
 import type { Locale } from './locale'
 
 const en = {
+    users: 'Users',
+    roles: 'Roles',
+    statuses: 'Shared statuses',
+    templates: 'Task templates',
+    audit: 'Audit history',
     skipToMain: 'Skip to main content',
     navigation: 'Main navigation',
     menu: 'Menu',
@@ -51,6 +56,11 @@ const en = {
 type Messages = Record<keyof typeof en, string>
 
 const es: Messages = {
+    users: 'Usuarios',
+    roles: 'Roles',
+    statuses: 'Estados compartidos',
+    templates: 'Plantillas de tareas',
+    audit: 'Historial de auditoría',
     skipToMain: 'Saltar al contenido principal',
     navigation: 'Navegación principal',
     menu: 'Menú',
@@ -103,6 +113,11 @@ const es: Messages = {
 }
 
 const ca: Messages = {
+    users: 'Usuaris',
+    roles: 'Rols',
+    statuses: 'Estats compartits',
+    templates: 'Plantilles de tasques',
+    audit: 'Historial d’auditoria',
     skipToMain: 'Ves al contingut principal',
     navigation: 'Navegació principal',
     menu: 'Menú',

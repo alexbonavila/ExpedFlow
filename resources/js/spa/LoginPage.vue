@@ -7,6 +7,7 @@ import AuthPage from './AuthPage.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
 import FormField from './FormField.vue'
 import { useSession } from './session'
+import { safeReturn } from './sign-in'
 import SubmitButton from './SubmitButton.vue'
 import { useErrorText } from './use-error-text'
 
@@ -54,7 +55,7 @@ async function submit(): Promise<void> {
             route.name === 'login'
         ) {
             password.value = ''
-            await router.replace({ name: 'home' })
+            await router.replace(safeReturn(router, route.query.return))
         }
     } catch (error) {
         failure.value = error
