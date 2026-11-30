@@ -4,6 +4,7 @@ import {
     type AdministrationPath,
 } from './administration/transport'
 import { createCasesApi, type CaseEndpoint } from './cases/requests'
+import { createBoardApi, type BoardEndpoint } from './boards/requests'
 import { isLocale, type Locale } from './locale'
 
 export { isLocale, locales, type Locale } from './locale'
@@ -159,6 +160,7 @@ type Endpoint =
     | '/me/locale'
     | AdministrationPath
     | CaseEndpoint
+    | BoardEndpoint
 
 type RequestPath =
     | `/api/v1${Endpoint}`
@@ -315,6 +317,7 @@ export function createApiClient(
     return {
         ...administration(request),
         cases: createCasesApi(request),
+        caseBoard: createBoardApi(request),
         me: (signal?: AbortSignal) =>
             request('/me', { method: 'GET', signal }, identity),
         login: (body: Credentials, signal?: AbortSignal) =>

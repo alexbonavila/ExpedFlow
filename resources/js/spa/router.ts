@@ -1,5 +1,6 @@
 import { createRouter, type RouterHistory } from 'vue-router'
 import { administrationRoutes } from './administration/routes'
+import { caseBoardRoute } from './boards/routes'
 import { caseRouteRecords } from './cases/routes'
 import ForgotPasswordPage from './ForgotPasswordPage.vue'
 import LoginPage from './LoginPage.vue'
@@ -35,6 +36,7 @@ export function createAppRouter(history: RouterHistory) {
                 meta: { requiresSession: true },
             },
             ...caseRouteRecords,
+            caseBoardRoute,
             ...administrationRoutes.map((entry) => {
                 const { name, path, permissions } = entry
                 return {

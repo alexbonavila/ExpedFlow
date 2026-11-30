@@ -5,6 +5,7 @@ import { createI18n } from 'vue-i18n'
 import { createWebHistory } from 'vue-router'
 import { apiKey, createApiClient } from './api'
 import App from './App.vue'
+import { boardMessages } from './boards/messages'
 import { casesMessages } from './cases/messages'
 import { casesApiKey } from './cases/scope'
 import { casesWorkspaceKey, createCasesWorkspace } from './cases/workspace'
@@ -39,9 +40,9 @@ const i18n = createI18n({
     locale: readAnonymousLocale(defaultLocale),
     fallbackLocale: 'en',
     messages: {
-        en: { ...messages.en, ...casesMessages.en },
-        es: { ...messages.es, ...casesMessages.es },
-        ca: { ...messages.ca, ...casesMessages.ca },
+        en: { ...messages.en, ...casesMessages.en, ...boardMessages.en },
+        es: { ...messages.es, ...casesMessages.es, ...boardMessages.es },
+        ca: { ...messages.ca, ...casesMessages.ca, ...boardMessages.ca },
     },
 })
 
