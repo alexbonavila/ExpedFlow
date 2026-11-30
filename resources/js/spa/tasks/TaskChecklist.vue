@@ -42,6 +42,10 @@ function cancel() {
     edited.value = undefined
 }
 watch(scope, cancel, { flush: 'sync' })
+function edit(id: number, text: string) {
+    edited.value = id
+    name.value = text
+}
 function save() {
     const text = name.value.trim()
     const id = edited.value
@@ -138,10 +142,7 @@ function reorder(id: number, step: -1 | 1) {
                         type="button"
                         class="btn btn-outline-primary"
                         :disabled="!enabled"
-                        @click="
-                            edited = item.id
-                            name = item.name
-                        "
+                        @click="edit(item.id, item.name)"
                     >
                         {{ t('phaseO.editItem') }}
                     </button>

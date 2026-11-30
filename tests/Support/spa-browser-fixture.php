@@ -89,8 +89,8 @@ try {
         exit(0);
     }
 
-    if ($action === 'phase-n-list') {
-        withFixtureLock(function () use ($scope): void {
+    if (in_array($action, ['phase-n-list', 'phase-o-board'], true)) {
+        withFixtureLock(function () use ($scope, $action): void {
             $type = fixtureType($scope.'-n-list-type');
             $client = Client::factory()->create(['name' => $scope.'-n-list-client']);
             $status = Status::query()->orderBy('position')->firstOrFail();
@@ -99,11 +99,15 @@ try {
             if ($year === null) {
                 throw new RuntimeException('No isolated year was available for the case list fixture.');
             }
-            $sequence = ExpedientSequence::factory()->create(['year' => $year, 'last_number' => 11]);
-            for ($number = 1; $number <= 11; $number++) {
+            $board = $action === 'phase-o-board';
+            $count = $board ? 3 : 11;
+            $lastPosition = $board ? Expedient::query()->where('status_id', $status->id)->max('column_position') : null;
+            $sequence = ExpedientSequence::factory()->create(['year' => $year, 'last_number' => $count]);
+            for ($number = 1; $number <= $count; $number++) {
                 $name = $number === 11 ? '='.$scope.'-n-formula' : $scope.'-n-list-'.$number;
                 Expedient::factory()->for($type, 'type')->for($client, 'requester')->for($status)->create([
                     'year' => $sequence->year, 'sequence_number' => $number, 'name' => $name,
+                    ...($board ? ['column_position' => (int) $lastPosition + $number] : []),
                 ]);
             }
         });

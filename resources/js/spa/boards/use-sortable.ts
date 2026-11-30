@@ -25,6 +25,10 @@ export function useSortable(
                 disabled: !options.enabled(),
                 draggable: '[data-record-id]',
                 handle: '.expedflow-drag-handle',
+                forceFallback: true,
+                fallbackOnBody: true,
+                fallbackTolerance: 4,
+                emptyInsertThreshold: 12,
                 ghostClass: 'expedflow-board-ghost',
                 onStart(event) {
                     original = {

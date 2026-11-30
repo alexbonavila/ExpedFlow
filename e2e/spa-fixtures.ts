@@ -17,6 +17,7 @@ type FixtureAction =
     | 'catalog-clean'
     | 'revoke-reader'
     | 'phase-n-list'
+    | 'phase-o-board'
 
 function command(action: FixtureAction, id: string, input?: string): string {
     try {
@@ -71,6 +72,7 @@ export interface Account {
     scope: string
     createType: (kind?: 'blueprint' | 'checklist') => void
     createCaseList: () => void
+    createBoardCases: () => void
     changeStatusCatalog: () => void
     clearStatusCatalog: () => void
     withStatusCatalog: (work: () => Promise<void>) => Promise<void>
@@ -114,6 +116,9 @@ export const test = base.extend<{
                     },
                     createCaseList: () => {
                         command('phase-n-list', id)
+                    },
+                    createBoardCases: () => {
+                        command('phase-o-board', id)
                     },
                     changeStatusCatalog: () => {
                         command('catalog-add', id)
