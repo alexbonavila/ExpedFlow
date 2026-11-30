@@ -18,14 +18,12 @@ test('supports keyboard case actions and accessible confirmation, storage and re
     await page.getByRole('button', { name: 'Apply filters' }).click()
     const table = page.getByRole('region', { name: 'Cases', exact: true })
     await expect(
-        table
-            .getByRole('row')
-            .filter({
-                has: page.getByRole('cell', {
-                    name: account.scope + '-n-list-1',
-                    exact: true,
-                }),
+        table.getByRole('row').filter({
+            has: page.getByRole('cell', {
+                name: account.scope + '-n-list-1',
+                exact: true,
             }),
+        }),
     ).toBeVisible()
     await checkAccessibility(page)
 
@@ -36,14 +34,12 @@ test('supports keyboard case actions and accessible confirmation, storage and re
             (element) => element.scrollWidth > element.clientWidth,
         ),
     ).toBe(true)
-    const row = table
-        .getByRole('row')
-        .filter({
-            has: page.getByRole('cell', {
-                name: account.scope + '-n-list-1',
-                exact: true,
-            }),
-        })
+    const row = table.getByRole('row').filter({
+        has: page.getByRole('cell', {
+            name: account.scope + '-n-list-1',
+            exact: true,
+        }),
+    })
     const link = row.getByRole('link', { name: /^Open case / })
     await link.focus()
     await page.keyboard.press('Enter')

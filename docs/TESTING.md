@@ -413,3 +413,26 @@ Hosted run `46385018785` measured a 4.35:1 Chromium contrast ratio while the Boo
 The same run's four Firefox administration failures reached axe's `runPartial` in the content process. The original tests reproduced all four crashes locally. Direct axe execution reproduced them too. The pinned Playwright Firefox build 1572 has an upstream ARIA reflection bug when the page and Playwright's isolated selector context both read `ariaLabelledByElements`. The affected named sections and confirmation groups now derive their accessible names from the same localized text as their visible headings and prompts. [Playwright diagnosis](https://github.com/microsoft/playwright/issues/43967) · [Mozilla bug](https://bugzilla.mozilla.org/show_bug.cgi?id=2090055)
 
 Local M10 verification passed formatting, lint, strict type checking, 79 Vitest cases, the production build, 21 Chromium end-to-end cases, and all 21 axe cases across the three engines. Actionlint, ShellCheck and the 53 infrastructure tests passed. The managed local environment required a Firefox content-sandbox launch override after Firefox reported a read-only `/proc/self/uid_map`. The hosted browser configuration retains its normal launch settings.
+
+## Phase N case verification
+
+The case browser specs exercise client, type and tag management, create and edit, explicit blueprint copy, case deletion and restoration, and the separate tag and storage operations. They also cover filtered CSV export across pages, localized navigation, creator-only access and expired sessions. Axe checks keyboard navigation, responsive tables, form error associations, storage controls and destructive confirmation.
+
+Build the SPA and verify the isolated MySQL connection before running Playwright. Run the two suites sequentially when they share `expedflow_test`, and finish any PHP integration suite first.
+
+```sh
+npm run build
+APP_ENV=testing php tests/Support/check-database.php
+npm run test:e2e
+npm run test:a11y
+```
+
+The loopback server creates a fresh mode `0700` directory under `/tmp/expedflow-browser-<24 lowercase hexadecimal characters>`. It checks the testing environment and the database guard before binding the synthetic mount verifier, and removes the directory on shutdown. Random fixture identifiers scope accounts and catalog records to each test. The storage scenario sends a real multipart request, checks the duplicate-name response and verifies that permanent case deletion preserves the uploaded file on the synthetic filesystem. The hosted `storage-integration` job exercises the real CIFS mount separately.
+
+The N09 handoff reported 18 targeted browser and axe passes. The prior consolidated browser result could not be recovered, and the retained workspace reports predated the N09 tree. N10 reused the managed runtime and locked project dependencies, restarted only the isolated test database, and restored the missing pinned Firefox and WebKit binaries.
+
+The new N10 local run passed 116 Vitest tests, ESLint, Prettier, strict Vue type checking and the production build. Prettier initially flagged the Phase N axe spec. Reformatting resolved the failure. The build retained the existing optional font fallback warning. The guarded Pest run at 512 MiB passed 400 tests and 9,696 assertions, including the integration and API contract suites. It measured 97.2% PHP line coverage and 100% measurable type coverage. Composer validation and audit, Pint, Larastan, 53 infrastructure regression tests and the redacted Gitleaks scan passed. The npm high-severity audit gate passed and reported five moderate test-tooling advisories.
+
+The consolidated run passed 74 of 75 end-to-end cases and all 27 axe cases, including all 18 Phase N cases across Chromium, Firefox and WebKit. Firefox timed out in the Phase M role-membership case. A focused diagnostic showed that the timed-out pointer interaction dispatched neither pointer events nor a submit event to the page. The scenario now submits from the account ID field with Enter and still exercises assignment, deletion conflict and removal through the real API. The corrected scenario passed on all three engines. Together, the consolidated and targeted runs cover all 102 cases. The run-specific synthetic storage directories were removed on shutdown.
+
+Local runs used managed Chromium 156, pinned Firefox 159 and pinned WebKit 27.2. Firefox needed writable profile directories and the local content-sandbox override. WebKit used workspace-scoped libraries and a local override for the host library cache check. Hosted Playwright retains its standard settings and requires all three engines. Hosted quality-gate and real CIFS evidence are required for acceptance.
