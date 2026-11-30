@@ -1,4 +1,6 @@
 const en = {
+    checklist: 'Task checklist',
+    editItem: 'Edit checklist item',
     comments: 'Comments',
     activeComments: 'Active comments',
     commentTrash: 'Comment trash',
@@ -40,6 +42,8 @@ const en = {
 }
 type Messages = Record<keyof typeof en, string>
 const es: Messages = {
+    checklist: 'Lista de comprobación de la tarea',
+    editItem: 'Editar elemento de la lista',
     comments: 'Comentarios',
     activeComments: 'Comentarios activos',
     commentTrash: 'Papelera de comentarios',
@@ -79,6 +83,8 @@ const es: Messages = {
     closeHidden: 'Cerrar expedientes ocultos ({count})',
 }
 const ca: Messages = {
+    checklist: 'Llista de comprovació de la tasca',
+    editItem: 'Edita l’element de la llista',
     comments: 'Comentaris',
     activeComments: 'Comentaris actius',
     commentTrash: 'Paperera de comentaris',

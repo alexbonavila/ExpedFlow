@@ -2,14 +2,25 @@ import { action, isObject, type RequestOptions } from '../api'
 import { isId } from '../cases/contracts'
 import { uniqueList } from '../boards/requests'
 import { named, resource, utcInstant, type Decoder } from '../cases/decoders'
-import { assignees, optionalInstant, task, type TaskFields } from './contracts'
+import {
+    assignees,
+    optionalInstant,
+    position,
+    task,
+    type TaskFields,
+} from './contracts'
 
 type TaskPath = `/tasks/${number}`
+type Checklist = `${TaskPath}/checklist`
+type ItemPath = `${Checklist}/${number}`
 type Comments = `${TaskPath}/comments`
 type CommentPath = `${Comments}/${number}`
 type CaseTasks = `/expedients/${number}/tasks`
 export type TaskEndpoint =
     | TaskPath
+    | Checklist
+    | ItemPath
+    | `${Checklist}/order`
     | Comments
     | `${Comments}/trash`
     | CommentPath
@@ -71,6 +82,31 @@ function comment(taskId: number, trashed = false, expectedId?: number) {
     }
 }
 
+function checklistItem(taskId: number, expectedId?: number) {
+    return (value: unknown) => {
+        const item = named(value)
+        if (
+            !item ||
+            !isObject(value) ||
+            value.task_id !== taskId ||
+            (expectedId !== undefined && expectedId !== item.id) ||
+            typeof value.completed !== 'boolean' ||
+            !position(value.position) ||
+            !optionalInstant(value.created_at) ||
+            !optionalInstant(value.updated_at)
+        )
+            return
+        return {
+            ...item,
+            task_id: taskId,
+            completed: value.completed,
+            position: value.position,
+            created_at: value.created_at,
+            updated_at: value.updated_at,
+        }
+    }
+}
+
 export function createTaskApi(
     request: <T>(
         path: TaskEndpoint,
@@ -79,6 +115,47 @@ export function createTaskApi(
     ) => Promise<T>,
 ) {
     return {
+        checklist: (id: number, signal?: AbortSignal) =>
+            request(
+                `/tasks/${id}/checklist`,
+                { method: 'GET', signal },
+                resource(uniqueList(checklistItem(id))),
+            ),
+        addItem: (id: number, name: string) =>
+            request(
+                `/tasks/${id}/checklist`,
+                { method: 'POST', body: { name }, status: 201 },
+                resource(checklistItem(id)),
+            ),
+        updateItem: (
+            id: number,
+            itemId: number,
+            body: { name?: string; completed?: boolean },
+        ) =>
+            request(
+                `/tasks/${id}/checklist/${itemId}`,
+                { method: 'PATCH', body },
+                resource(checklistItem(id, itemId)),
+            ),
+        removeItem: (id: number, itemId: number) =>
+            request(
+                `/tasks/${id}/checklist/${itemId}`,
+                { method: 'DELETE' },
+                action('task_checklist_deleted'),
+            ),
+        orderItems: (id: number, itemIds: number[]) =>
+            request(
+                `/tasks/${id}/checklist/order`,
+                { method: 'PUT', body: { item_ids: itemIds } },
+                resource((value) => {
+                    const items = uniqueList(checklistItem(id))(value)
+                    if (
+                        items?.length === itemIds.length &&
+                        items.every((item, index) => item.id === itemIds[index])
+                    )
+                        return items
+                }),
+            ),
         comments: (id: number, trashed: boolean, signal?: AbortSignal) =>
             request(
                 trashed
