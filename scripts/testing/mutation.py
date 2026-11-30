@@ -57,7 +57,8 @@ def write_json(path, data):
 def configuration():
     files = [
         ROOT / "composer.lock", ROOT / "composer.json", ROOT / "phpunit.xml",
-        ROOT / "tests/Pest.php", ROOT / ".github/actions/php/action.yml", Path(__file__).resolve(),
+        ROOT / "tests/Pest.php", ROOT / ".github/actions/php/action.yml",
+        ROOT / "scripts/testing/check_impact.py", Path(__file__).resolve(),
         *sorted(SUPPORT.glob("*.php")), *sorted(ROOT.glob("scripts/testing/mutation_*.py")), *sorted((ROOT / ".github/workflows").glob("*.yml")),
     ]
     digest = hashlib.sha256()
@@ -320,6 +321,11 @@ def plan(path, count, mode, impact_path=None):
     print(f"{mode}: {len(entries)} mutations across {len({entry['file'] for entry in entries})} files; "
           f"{len(pending)} fresh, {len(reused)} reused from run {history['context']['run'] if history else 'none'}.")
     print(f"Estimated load by worker: {loads}")
+    if pending:
+        print("Fresh mutation reasons: " + json.dumps(Counter(pending.values()), sort_keys=True))
+    if reused and history:
+        print(f"Verified history run {history['context']['run']} attempt {history['context']['attempt']}, "
+              f"artifact {history.get('artifact_id', 'unavailable')}.")
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as stream:
             print("matrix=" + json.dumps({"shard": [int(shard) for shard in shards]}, separators=(",", ":")), file=stream)
@@ -490,6 +496,22 @@ def combine(plan_path, reports_directory, output):
     require(result["passed"], "The evaluated or reconciled mutation score is below the required threshold.")
 
 
+    return result
+
+
+def gate_evidence(result):
+    if output := os.environ.get("GITHUB_OUTPUT"):
+        execution = result["context"]
+        record = {
+            "candidate": {"commit": execution["commit"], "tree": result["lineage"]["tree"]},
+            "run": execution["run"], "attempt": execution["attempt"], "mode": result["mode"],
+            "total": result["total"], "fresh": result["evaluated"], "reused": result["reused"],
+            "detected": result["detected"], "fresh_detected": result["fresh_counts"]["tested"],
+            "workers": len(result["workers"]),
+        }
+        with open(output, "a", encoding="utf-8") as stream:
+            print("record=" + json.dumps(record, separators=(",", ":")), file=stream)
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest="mode", required=True)
@@ -519,7 +541,7 @@ def main():
         run_shard(args.plan, args.shard, args.directory)
     else:
         verify_checkout(read_json(args.plan), context())
-        combine(args.plan, args.reports, args.output)
+        gate_evidence(combine(args.plan, args.reports, args.output))
 
 
 if __name__ == "__main__":

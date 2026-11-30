@@ -133,3 +133,7 @@ Phase K uses `feat/api-k` from protected main `8226928aef720d17be869f7f51712a3a8
 ## Phase L frontend foundation
 
 Phase L uses `feat/frontend-l` from protected main `45ec87c79db76df0c09729f77591a9d3c019d8d5`. The candidate covers L01–L08 with an accessible AdminLTE SPA shell, typed identity transport, real session authentication, password recovery, locale preferences, shared UI controls and browser verification. Owner acceptance follows review of the automatic workflow on the exact pull-request candidate. [Frontend architecture](ARCHITECTURE.md#phase-l-frontend-foundation) · [Testing](TESTING.md#phase-l-browser-verification)
+
+## Phase L.1 CI impact
+
+Phase L.1 starts from the owner-accepted Phase L merge `10b66449170dd7db1300ab5788221252b33d5028` on `feat/ci-impact-l1`. It classifies actual tree changes, allows compatible mutation history across audited browser-only edits, and verifies static PHP evidence from protected main. Existing dynamic, security and browser checks remain fresh. Hosted warm validation follows the protected-main evidence seed and an eligible frontend-only candidate. [CI policy and benchmark](CI.md#phase-l1-input-audit)

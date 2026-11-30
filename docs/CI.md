@@ -321,3 +321,60 @@ The Phase L pull request automatically runs the existing core jobs and increment
 The first automatic run on `478d0f52815669d7334faa42b94ac8d0d7314a2c` found two regressions. The build-free `backend-tests` job returned HTTP 500 from the `/` CSP test because the SPA Vite manifest was absent. The `accessibility` job reported insufficient contrast on the expanded mobile menu button in Chromium, Firefox and WebKit. The backend failure skipped the mutation plan and shards. Mutation aggregation and `quality-gate` rejected the candidate. All 24 E2E checks passed across the three browser engines. [Initial Phase L workflow](https://github.com/alexbonavila/ExpedFlow/actions/runs/46303704873)
 
 The L09 push to PR #19 starts a fresh automatic incremental workflow. The CSP test now provides its own manifest, so the backend and mutation workers can exercise the real renderer without a frontend build. The mobile menu button uses stable high-contrast colors and the browser suite covers its visual states. [PR #19](https://github.com/alexbonavila/ExpedFlow/pull/19)
+
+## Phase L.1 input audit
+
+The owner merged PR #19 at `10b66449170dd7db1300ab5788221252b33d5028`, tree `0b3bd4a7d40969206829e4f51e29d2ea4c480c90`. Its parents are the protected K baseline and the verified L09 head. All 12 core jobs and `quality-gate` passed on the protected-main push. [Accepted PR](https://github.com/alexbonavila/ExpedFlow/pull/19) · [Main core CI](https://github.com/alexbonavila/ExpedFlow/actions/runs/46317713721)
+
+L09 took 89m 10s. Its planner assigned 4,837 fresh mutations across 137 files and reused zero. Eight workers produced 4,233 detections and an 87.51% aggregate. The successful L09 run published `mutation-history-v2` artifact `15332415301`. The accepted K incremental dispatch took 9m 32s with 4,830 reused and zero fresh. L changed routes, Blade, PHP tests and browser fixtures alongside browser source and tooling. The planner conservatively invalidated the mixed change. A standalone browser change was also treated as unattributed by the existing path policy. [L09 CI](https://github.com/alexbonavila/ExpedFlow/actions/runs/46308221309) · [K incremental CI](https://github.com/alexbonavila/ExpedFlow/actions/runs/46272605066)
+
+| Checks | Effective inputs and evidence |
+| --- | --- |
+| Backend quality | PHP and Composer from the pinned action, lockfile, Pint and Larastan configuration, PHP paths and Python tooling tests. Job success covers Composer validation, lint, analysis and tooling tests. |
+| Backend tests and declaration coverage | Restricted MySQL, pinned image, PHP/Xdebug, lockfile, PHPUnit configuration, routes, views, PHP tests, migrations, locale files and fixtures. Produces JUnit, Clover, type metrics and, for mutation events, a per-test coverage and route snapshot. |
+| Database and API contract | Gate on nonempty passing integration and contract suites in that same JUnit report. Contract tests read canonical OpenAPI and historical JSON fixtures. |
+| Frontend quality, Vitest and build | Pinned Node and lockfile, Vue, test sources, build and lint configuration. The build publishes compiled assets for same-run consumers. |
+| Browser E2E and accessibility | Compiled assets, Chromium/Firefox/WebKit, PHP and MySQL, routes, views, guarded browser fixtures, Playwright and axe. Always current. |
+| Security and CodeQL | Composer/npm advisory streams, Gitleaks history and CodeQL runtime. Always current. |
+| Real CIFS | Host kernel mount behavior, pinned MySQL, synthetic Samba, adapter and fixtures. Fresh evidence required. |
+| Mutation | Exact candidate inventory for `app,routes,bootstrap/app.php`, Pest engine, source fingerprints, PHP/Xdebug/PDO/MySQL, coverage and route evidence, accepted tree ancestry and attempt-specific reports. |
+| k6 and ZAP | Compiled assets and live test server on scheduled, release and manual runs. |
+| Quality gate | Exact required job set and event-defined skip/mutation semantics. |
+
+PHPUnit discovers PHP tests under the explicit suites in `phpunit.xml`. The architecture suites inspect PHP types. The SPA nonce test renders from a private synthetic Vite manifest, and the PHP test jobs do not build or read browser modules. Vue, TypeScript and CSS in the audited SPA and test paths are candidates for independent treatment. Browser fixture PHP, Vite and package configuration, Blade, routes, OpenAPI, and verification recipes can affect backend evidence and require explicit scrutiny.
+
+### L.1 hosted benchmark
+
+Use the automatic workflow for the L.1 implementation PR as the cold comparison. Its workflow and verifier inputs changed, so the static quality wrapper must execute fresh and the mutation planner must evaluate compatibility from the complete candidate tree. Record the actual planner result and any fallback reason after that run. L09's 89m 10s came from a mixed application integration. K's 9m 32s came from a verified equivalent-tree incremental dispatch with extended jobs. Neither is a matched browser-only PR.
+
+After owner-approved integration, require a green protected-main push to seed the new static evidence and retain the accepted L.1 mutation history. Use the first legitimate change that is confined to an audited browser module or spec. Compare its full integration tree against both the recorded PR base and the eligible evidence tree. Record the candidate and reference trees, execution event, workflow run and attempt, and static and mutation artifact provenance. An expired artifact or a changed hosted image is an ordinary cold fallback.
+
+The warm target is under 15 minutes from workflow start to the required gate. Record separately any queue delay, elapsed workflow time, static checks reused, fresh core checks, total mutation inventory, evaluated and reused outcomes, reconciled score, and worker count. Verify all browser, build, security and real CIFS results. The expected warm configuration is one reused static check, eleven fresh core checks, zero fresh mutations and no workers, with the planner and aggregate still running. A coverage or runtime difference may legitimately require fresh work. Verify counts and timing from the actual run.
+
+The local tooling fixtures exercise the warm unchanged inventory, a multi-commit frontend branch with a moved backend base, incompatible static evidence, and a mixed or cold fallback. These fixtures establish classifier and gate behavior. Warm hosted validation is pending the protected-main evidence seed and an eligible frontend-only PR. An auxiliary benchmark branch or PR requires separate owner authorization.
+
+### L.1 check policy and evidence
+
+The classifier compares complete tracked Git trees, including blob IDs and modes. It separately reports path class and proof eligibility. Regular Vue, TypeScript and CSS SPA modules and the audited frontend test and browser spec paths can qualify for independent PHP inputs. Declarations, generators, configuration, unknown paths, unsafe modes, cross-scope renames, PHP fixtures, Blade, routes and canonical OpenAPI force fresh work or conservative mutation invalidation. The prose allowlist names individually reviewed documents. Workflow job budgets and pinned upload retention are the only normalized orchestration fields in the mutation recipe.
+
+Only `backend-quality` can reuse a core result. The PR wrapper uses the verifier from a detached checkout of its protected base. The verifier checks same-repository PR identity, the exact integration parents, protected-main ancestry, and full relevant inputs against a successful protected-main push. It also checks the producing job and attempt, fresh validation step, required gate, archive identity and contents, current runner image and effective tooling fingerprint, and passing static check report. The bounded JSON archive is read in memory. Its name includes the producing attempt, and it expires after 30 days. The wrapper runs Composer validation, Pint, Larastan and tooling tests whenever proof is unavailable.
+
+Backend tests stay fresh, including Pest, its real MySQL and build-free SPA fixture, line and type coverage, and the per-test coverage and route snapshot required by mutation planning. Historical static evidence cannot establish equivalence for the live, time-sensitive PHPUnit or MySQL run. The integration and contract outcomes follow the current JUnit suites. Real CIFS stays fresh because a past run cannot establish the current kernel mount behavior. Frontend quality, Vitest, build, all three browser projects, dependency audits, Gitleaks and CodeQL stay fresh.
+
+| Event | Static PHP | PHP suites, frontend, browser, security, CIFS | Mutation | k6 and ZAP |
+| --- | --- | --- | --- | --- |
+| Same-repository PR to protected main | Fresh or verified protected-main evidence for browser-only inputs | Fresh | Incremental | Expected skip |
+| Other PR | Fresh | Fresh | Incremental with fresh execution for forks | Expected skip |
+| Protected-main push | Fresh, eligible to seed static evidence | Fresh | Expected skip | Expected skip |
+| Schedule, release or full dispatch | Fresh | Fresh | Full | Fresh |
+| Incremental dispatch | Fresh | Fresh | Incremental | Fresh |
+
+The planner still generates the candidate mutation inventory. Compatible historical outcomes retain their original run and attempt and must match current source, mutation identity and impact fingerprints. The aggregate reconciles all current IDs and binds the result to the current commit, tree, run and attempt. Only a complete compatible inventory can produce zero workers. The gate independently checks totals, fresh and reconciled thresholds, exact job membership, event policy and candidate binding. Preserve 90% lines, 100% measurable types and 80% mutation thresholds. Historical mutation artifacts retain the existing 90-day policy. Coverage impact and suite evidence retain their existing retention.
+
+For an unexpected fresh run, inspect the PHP static quality and mutation summaries. Compare the full referenced trees, runner versions, scope, recipe, fresh reasons and per-test coverage. Treat missing evidence, expired artifacts, unexpected modes, changes to the verifier and canonical API differences as expected causes for fresh work. Preserve the separate CodeQL alert inventory, five Samba warning cases, release-event verification, incident retention decision and optional workflow filename maintenance.
+
+### L1.09 action pin regression
+
+The new static PHP evidence upload step used a 39-character `actions/upload-artifact` commit reference. The `backend-quality` job failed during setup on attempts 1 and 2 of run `46319574934`. L1.09 restores the same full commit pin used by the other upload steps. The Python tooling suite now checks 40-character hexadecimal pins in workflows and composite action manifests and permits repository-local action references. The new check identified the truncated reference before the correction. [Failed L.1 workflow](https://github.com/alexbonavila/ExpedFlow/actions/runs/46319574934)
+
+Attempt 1 evaluated 4,837 mutations and detected 4,233 for an aggregate score of 87.51%. Attempt 2 retained attempt 1's mutation evidence. Historical reuse requires a successful workflow and gate, and same-run reconciliation requires the current attempt. Both attempts failed the required gate. The successful Phase L and K histories also predate the current workflow recipe. The corrected candidate is expected to execute fresh mutations.

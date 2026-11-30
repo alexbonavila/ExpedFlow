@@ -179,6 +179,10 @@ class MutationAggregationTest(unittest.TestCase):
                     self.reconcile()
                 self.reports[2][field][0] = old_record
 
+def tracked(label):
+    return '100644:' + hashlib.sha1(label.encode()).hexdigest()
+
+
 class IncrementalMutationTest(unittest.TestCase):
     def setUp(self):
         self.a = "app/Http/Controllers/Alpha.php"
@@ -187,8 +191,9 @@ class IncrementalMutationTest(unittest.TestCase):
         self.ta = "tests/Feature/AlphaTest.php"
         self.tb = "tests/Feature/BetaTest.php"
         self.snapshot = {
-            "files": dict.fromkeys((self.a, self.b, self.c, self.ta, self.tb), "original"),
+            "files": dict.fromkeys((self.a, self.b, self.c, self.ta, self.tb), tracked("original")),
             "environment": "a" * 64, "references": {self.a: [self.c]},
+            "recipe": {"workflow": "same-proven-semantic-workflow"},
             "coverage": {"tests": [self.ta, self.tb], "files": {
                 self.a: {self.ta: "hits-a"}, self.b: {self.tb: "hits-b"}, self.c: {},
             }},
@@ -226,7 +231,7 @@ class IncrementalMutationTest(unittest.TestCase):
         return plan, reports
 
     def test_identical_docs_and_orchestration_candidates_have_proven_zero_work(self):
-        for changes in ({}, {"docs/CI.md": "docs"}, {".github/workflows/phase-b.yml": "timeout"}):
+        for changes in ({}, {"docs/CI.md": tracked("docs")}, {".github/workflows/phase-b.yml": tracked("timeout")}):
             with self.subTest(changes=changes):
                 current = self.snapshot | {"files": self.snapshot["files"] | changes}
                 plan, reports = self.manifest(current, self.history, "incremental")
@@ -236,8 +241,17 @@ class IncrementalMutationTest(unittest.TestCase):
                 self.assertTrue(result["passed"])
                 self.assertTrue(all(row["origin"]["run"] == "67" for row in result["results"]))
 
+    def test_frontend_only_change_reconciles_the_entire_inventory_without_workers(self):
+        self.current["files"]["resources/js/spa/AppShell.vue"] = tracked("changed browser view")
+        plan, reports = self.manifest(self.current, self.history, "incremental")
+        result = aggregate(plan, reports, "digest", self.execution)
+        self.assertFalse(plan["shards"])
+        self.assertEqual((result["total"], result["evaluated"], result["reused"]), (3, 0, 3))
+        self.assertTrue(result["passed"])
+        self.assertEqual({row["origin"]["run"] for row in result["results"]}, {"67"})
+
     def test_changed_dependency_invalidates_uncovered_caller_without_retesting_unrelated_source(self):
-        self.current["files"][self.a] = "changed"
+        self.current["files"][self.a] = tracked("changed")
         reasons = file_reasons(self.snapshot, self.current, {self.a, self.b, self.c})
         self.assertEqual(reasons, {self.a: "source-changed", self.b: "verified-equivalent",
                                    self.c: "application-dependency-changed"})
@@ -257,7 +271,7 @@ class IncrementalMutationTest(unittest.TestCase):
         removed = next(key for key, row in self.inventory.items() if row["file"] == self.a)
         old_row = self.inventory.pop(removed)
         del self.current["files"][self.a]
-        self.current["files"][destination] = "original"
+        self.current["files"][destination] = tracked("original")
         self.inventory["e" * 64] = old_row | {"id": "e" * 64, "file": destination}
         plan, reports = self.manifest(self.current, self.history, "incremental")
         result = aggregate(plan, reports, "digest", self.execution)
@@ -267,7 +281,7 @@ class IncrementalMutationTest(unittest.TestCase):
 
     def test_relevant_test_edits_deletions_additions_and_coverage_changes(self):
         current = self.current
-        current["files"][self.ta] = "weaker"
+        current["files"][self.ta] = tracked("weaker")
         sources = {self.a, self.b, self.c}
         self.assertEqual(file_reasons(self.snapshot, current, sources)[self.a], "relevant-test-or-dependency-changed")
         self.assertEqual(file_reasons(self.snapshot, current, sources)[self.b], "verified-equivalent")
@@ -276,7 +290,7 @@ class IncrementalMutationTest(unittest.TestCase):
         current["coverage"]["files"][self.a] = {}
         self.assertEqual(file_reasons(self.snapshot, current, sources)[self.a], "test-coverage-changed")
         new_test = "tests/Feature/NewTest.php"
-        current["files"][new_test] = "new"
+        current["files"][new_test] = tracked("new")
         current["coverage"]["tests"].append(new_test)
         current["coverage"]["files"][self.c] = {new_test: "newly-covered"}
         self.assertEqual(file_reasons(self.snapshot, current, sources)[self.c], "test-coverage-changed")
@@ -285,7 +299,7 @@ class IncrementalMutationTest(unittest.TestCase):
         for path in ("tests/Fixtures/scenario.json", "tests/Pest.php", "config/app.php", "database/migrations/new.php",
                      "app/Policies/Shared.php", "lang/en/messages.php"):
             with self.subTest(path=path):
-                current = self.snapshot | {"files": self.snapshot["files"] | {path: "changed"}}
+                current = self.snapshot | {"files": self.snapshot["files"] | {path: tracked("changed")}}
                 self.assertEqual(set(file_reasons(self.snapshot, current, {self.a, self.b}).values()),
                                  {"shared-or-unattributed-input-changed"})
 
@@ -293,11 +307,11 @@ class IncrementalMutationTest(unittest.TestCase):
         old_route = ["api/v1/alpha", ["GET", "HEAD"], "Alpha", ["api"], {}, None]
         api = "routes/api.php"
         module = "routes/new-module.php"
-        self.snapshot["files"][api] = "old"
+        self.snapshot["files"][api] = tracked("old")
         self.snapshot["route_sources"] = {api: "<?php\n    require __DIR__.'/alpha.php';\n"}
         self.snapshot["routes"] = [old_route]
         current = copy.deepcopy(self.snapshot)
-        current["files"] |= {api: "new", module: "new"}
+        current["files"] |= {api: tracked("new"), module: tracked("new")}
         current["route_sources"][api] += "    require __DIR__.'/new-module.php';\n"
         current["route_sources"][module] = "<?php\nuse Foo\\Widget;\nRoute::get('widgets', [Widget::class, 'index']);\n"
         current["routes"].append(["api/v1/widgets", ["GET", "HEAD"], "Widget@index", ["api"], {}, None])
@@ -332,7 +346,7 @@ class IncrementalMutationTest(unittest.TestCase):
             history_index(self.history, self.execution["commit"])
 
     def test_fresh_required_ids_and_historical_reuse_are_checked_at_aggregation(self):
-        self.current["files"][self.a] = "changed"
+        self.current["files"][self.a] = tracked("changed")
         plan, reports = self.manifest(self.current, self.history, "incremental")
         with self.assertRaisesRegex(ValueError, "reports are missing"):
             aggregate(plan, {}, "digest", self.execution)
@@ -540,6 +554,11 @@ function differentLines(): array {
 
 
 class WorkflowGateTest(unittest.TestCase):
+    binding = {"candidate": {"commit": "a" * 40, "tree": "b" * 40}, "run": "68", "attempt": "1"}
+
+    @classmethod
+    def record(cls, mode, **overrides):
+        return json.dumps(cls.binding | {"mode": mode} | overrides)
     def test_event_requirements_and_explicit_zero_work(self):
         core = (
             "backend-quality", "backend-tests", "database-tests", "frontend-quality",
@@ -554,6 +573,11 @@ class WorkflowGateTest(unittest.TestCase):
             outcomes = {name: {"result": "success"} for name in core + mutation + extended}
             mode = "incremental" if event == "pull_request" else "full"
             outcomes["mutation-plan"]["outputs"] = {"work": "yes", "mode": mode}
+            outcomes["backend-quality"]["outputs"] = {"record": self.record("fresh", check="backend-quality")}
+            outcomes["backend-tests"]["outputs"] = {"database": "passed", "contract": "passed"}
+            outcomes["mutation"]["outputs"] = {"record": self.record(
+                mode, total=100, fresh=100, reused=0, detected=83, fresh_detected=83, workers=8
+            )}
             if event in ("pull_request", "push"):
                 outcomes.update({name: {"result": "skipped"} for name in extended})
             if event == "push":
@@ -567,11 +591,64 @@ class WorkflowGateTest(unittest.TestCase):
                     skipped = outcomes | {"mutation-shards": {"result": "skipped"}}
                     self.assertNotEqual(self.run_gate(gate, event, skipped), 0)
                     skipped["mutation-plan"] = {"result": "success", "outputs": {"work": "no", "mode": mode}}
+                    skipped["mutation"] = {"result": "success", "outputs": {"record": self.record(
+                        mode, total=100, fresh=0, reused=100, detected=83, fresh_detected=0, workers=0
+                    )}}
                     self.assertEqual(self.run_gate(gate, event, skipped) == 0, event == "pull_request")
 
+    def test_reuse_requires_candidate_bound_evidence_and_successful_current_jobs(self):
+        gate = Path(__file__).with_name("quality-gate.sh")
+        required = (
+            "backend-quality", "backend-tests", "database-tests", "api-contract", "frontend-quality",
+            "frontend-tests", "security", "codeql", "build", "e2e", "accessibility", "storage-integration",
+            "mutation-plan", "mutation-shards", "mutation", "performance", "dynamic-security",
+        )
+        reference = {"commit": "c" * 40, "tree": "d" * 40}
+        decision = {"schema": 1, "candidate": self.binding["candidate"], "reference": reference,
+                    "classification": "frontend-only", "checks": {"backend-quality": "proof-required"}}
+        static = self.record("reused", check="backend-quality", decision=decision,
+                             provenance={"run": "12", "attempt": "1", "artifact": "42", "reference": reference})
+        mutation = self.record("incremental", total=100, detected=85, fresh=0, reused=100,
+                               fresh_detected=0, workers=0)
+        outcomes = dict.fromkeys(required, {"result": "success"})
+        outcomes |= {
+            "backend-quality": {"result": "success", "outputs": {"record": static}},
+            "backend-tests": {"result": "success", "outputs": {"database": "passed", "contract": "passed"}},
+            "mutation-plan": {"result": "success", "outputs": {"work": "no", "mode": "incremental"}},
+            "mutation": {"result": "success", "outputs": {"record": mutation}},
+            **dict.fromkeys(("mutation-shards", "performance", "dynamic-security"), {"result": "skipped"}),
+        }
+        self.assertEqual(self.run_gate(gate, "pull_request", outcomes), 0)
+        for field, value in (
+            ("backend-quality", {"result": "success", "outputs": {}}),
+            ("backend-quality", {"result": "cancelled", "outputs": {"record": static}}),
+            ("backend-tests", {"result": "success", "outputs": {"database": "passed"}}),
+            ("storage-integration", {"result": "skipped"}),
+            ("mutation", {"result": "success", "outputs": {"record": mutation.replace('"reused": 100', '"reused": 99')}}),
+            ("mutation", {"result": "success", "outputs": {"record": mutation.replace('"detected": 85', '"detected": 79')}}),
+            ("mutation", {"result": "success", "outputs": {"record": mutation.replace('"attempt": "1"', '"attempt": "2"')}}),
+        ):
+            with self.subTest(field=field, value=value):
+                self.assertNotEqual(self.run_gate(gate, "pull_request", outcomes | {field: value}), 0)
+        bad = json.loads(static) | {"candidate": {"commit": "f" * 40, "tree": "b" * 40}}
+        self.assertNotEqual(self.run_gate(gate, "pull_request", outcomes | {
+            "backend-quality": {"result": "success", "outputs": {"record": json.dumps(bad)}},
+        }), 0)
+        push = outcomes | {name: {"result": "skipped"} for name in ("mutation", "mutation-plan", "mutation-shards")}
+        self.assertNotEqual(self.run_gate(gate, "push", push), 0)
+        extended = outcomes | {name: {"result": "success"} for name in ("performance", "dynamic-security")}
+        self.assertNotEqual(self.run_gate(gate, "workflow_dispatch", extended, "incremental"), 0)
+        extended["backend-quality"] = {"result": "success", "outputs": {
+            "record": self.record("fresh", check="backend-quality")
+        }}
+        self.assertEqual(self.run_gate(gate, "workflow_dispatch", extended, "incremental"), 0)
+        self.assertNotEqual(self.run_gate(gate, "workflow_dispatch", extended, "full"), 0)
+
     @staticmethod
-    def run_gate(gate, event, outcomes):
+    def run_gate(gate, event, outcomes, dispatch_mode="full"):
         return subprocess.run(
-            ["bash", str(gate), event], env=dict(os.environ, NEEDS_RESULTS=json.dumps(outcomes)),
+            ["bash", str(gate), event, "a" * 40, "b" * 40],
+            env=dict(os.environ, GITHUB_RUN_ID="68", GITHUB_RUN_ATTEMPT="1",
+                     DISPATCH_MUTATION_MODE=dispatch_mode, NEEDS_RESULTS=json.dumps(outcomes)),
             capture_output=True, check=False,
         ).returncode
