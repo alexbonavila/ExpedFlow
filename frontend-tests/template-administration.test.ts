@@ -21,16 +21,14 @@ const template = {
 
 async function fixture(permissions: string[]) {
     const api = {
-        me: vi
-            .fn()
-            .mockResolvedValue({
-                id: 1,
-                name: 'Fixture',
-                email: 'fixture@example.test',
-                active: true,
-                locale: 'en',
-                permissions,
-            }),
+        me: vi.fn().mockResolvedValue({
+            id: 1,
+            name: 'Fixture',
+            email: 'fixture@example.test',
+            active: true,
+            locale: 'en',
+            permissions,
+        }),
         login: vi.fn(),
         logout: vi.fn(),
         updateLocale: vi.fn(),

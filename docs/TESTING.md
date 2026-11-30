@@ -381,3 +381,25 @@ L09 local verification passed ten Pest tests with 75 assertions, three shell com
 Run `python3 -B -m unittest discover -s scripts/testing -p 'test_*.py'` from the activated runtime. The suite exercises real Git tree comparisons, classifier boundaries, artifact and provenance fixtures, current inventory reconciliation and event-specific gate decisions. The deliberate below-threshold fixture exercises rejection. Local unit success is evidence about the implementation, and the protected-main evidence seed is required for a hosted warm benchmark.
 
 The consolidated pass ran 51 tooling tests, Bash syntax checking on `scripts/testing/quality-gate.sh`, ShellCheck, Actionlint, strict Composer validation, Pint and Larastan. All passed. The guarded build-free security-header and SPA routing run passed ten tests with 75 assertions. The guarded contract suite passed 22 tests with 5,572 assertions. After restoring the existing compiled assets, the baseline Chromium harness passed on loopback port 8017. The hosting workflow retains fresh browser and real CIFS verification. L.1 ran no local full mutation suite.
+
+## Phase M administration verification
+
+The Playwright specifications exercise the compiled application through the real Sanctum session, CSRF and MySQL APIs. They cover account changes and credential revocation, role grant replacement and assignment conflicts, shared status ordering and referenced deletion, template and checklist scope, audit detail and denial, locale persistence, and 401/403 state clearing. Axe covers mobile navigation and account errors, the permission editor and inline confirmation, keyboard ordering, audit filters and the ordinary template management form.
+
+The guarded fixture owns each synthetic account and its test-specific records. The status scenarios serialize changes to the shared catalog using a MySQL advisory lock. The role and checklist scenarios use separate short tests to keep the existing timeout and leave the hosted projects and axe rules intact.
+
+The consolidated local checks include frontend lint, formatting, strict type checking, 77 Vitest tests and a Vite build. The build emitted the existing optional font fallback warning. Guarded routing, security, account, role, catalog, audit and API contract regression tests passed 77 tests with 6,282 assertions. Composer validation, Pint, Larastan, Actionlint and 52 CI tooling tests passed. Composer reported no security advisories. npm passed the high-severity gate and reported five moderate test-tooling advisories.
+
+```sh
+npm run lint
+npm run format:check
+npm run typecheck
+npm test
+npm run build
+APP_ENV=testing php tests/Support/check-database.php
+php artisan test --compact tests/Feature/{SpaRouting,SecurityHeaders,UserManagement,UserAuthorization,RoleManagement,StatusCatalog,TaskTemplateCatalog,TemplateCopy,IdentityAudit,CatalogAudit}Test.php tests/Contract
+EXPEDFLOW_TEST_PORT=8017 npm run test:e2e -- --project=chromium --workers=1
+EXPEDFLOW_TEST_PORT=8017 npm run test:a11y -- --project=chromium --workers=1
+```
+
+The consolidated Chromium run passed 21 end-to-end and seven axe scenarios, including the Phase B and L regressions. Targeted WebKit runs covered the administration scenarios using the existing local browser libraries. The local environment reproduced Firefox's page-creation crash on a blank page. Hosted CI retains all three browser projects. Full mutation testing and real CIFS evidence remain with the hosted workflow.

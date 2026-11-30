@@ -10,16 +10,14 @@ const first = { id: 1, name: 'First', position: 0 }
 const second = { id: 2, name: 'Second', position: 1 }
 
 async function fixture(canManage: boolean) {
-    const me = vi
-        .fn()
-        .mockResolvedValue({
-            id: 1,
-            name: 'Fixture',
-            email: 'fixture@example.test',
-            active: true,
-            locale: 'en',
-            permissions: [],
-        })
+    const me = vi.fn().mockResolvedValue({
+        id: 1,
+        name: 'Fixture',
+        email: 'fixture@example.test',
+        active: true,
+        locale: 'en',
+        permissions: [],
+    })
     const session = createSession(
         { me, login: vi.fn(), logout: vi.fn(), updateLocale: vi.fn() },
         vi.fn(),
