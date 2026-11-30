@@ -1,6 +1,8 @@
 .expedflow-calendar-grid {
     --fc-classic-primary: var(--expedflow-primary);
     --fc-classic-primary-foreground: var(--expedflow-surface);
+    --fc-classic-event: var(--expedflow-primary);
+    --fc-classic-event-contrast: var(--expedflow-surface);
     --fc-classic-background: var(--expedflow-surface);
     --fc-classic-foreground: var(--expedflow-ink);
     --fc-classic-faint-foreground: var(--expedflow-muted-ink);

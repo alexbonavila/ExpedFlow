@@ -183,7 +183,7 @@ const options = computed<CalendarOptions>(() => {
 </script>
 
 <template>
-    <section :aria-label="t('phasePCalendar')">
+    <section class="expedflow-calendar" :aria-label="t('phasePCalendar')">
         <h1>{{ t('phasePCalendar') }}</h1>
         <div v-if="denied" class="alert alert-warning" role="alert">
             {{ t('forbidden') }}

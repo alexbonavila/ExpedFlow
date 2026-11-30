@@ -1,5 +1,6 @@
 .expedflow-shell :focus-visible,
-.expedflow-shell .btn:focus {
+.expedflow-shell .btn:focus,
+.expedflow-calendar a:focus {
     outline: 3px solid var(--expedflow-focus);
     outline-offset: 3px;
 }

@@ -6,6 +6,7 @@ use App\Models\ExpedientSequence;
 use App\Models\ExpedientType;
 use App\Models\Status;
 use App\Models\Tag;
+use App\Models\Task;
 use App\Models\TaskTemplate;
 use App\Models\TaskTemplateChecklistItem;
 use App\Models\User;
@@ -118,6 +119,55 @@ try {
         exit(0);
     }
 
+    if ($action === 'calendar-grants') {
+        $grants = [PermissionKey::ViewExpedients->value, PermissionKey::ViewTasks->value, PermissionKey::ViewCalendar->value];
+        $missing = trim((string) stream_get_contents(STDIN));
+        if ($missing !== '' && ! in_array($missing, $grants, true)) {
+            throw new RuntimeException('Invalid calendar fixture grant.');
+        }
+        $role = Role::findOrCreate($scope.'-calendar', AuthorizationCatalog::GUARD);
+        $role->syncPermissions(array_values(array_diff($grants, [$missing])));
+        $user->assignRole($role);
+
+        exit(0);
+    }
+
+    if ($action === 'calendar-tasks') {
+        $peerScope = trim((string) stream_get_contents(STDIN));
+        if (! preg_match('/\Aphase-m-([a-f0-9]{24})\z/', $peerScope, $matches)) {
+            throw new RuntimeException('Invalid calendar fixture peer.');
+        }
+        $peer = User::query()->where('email', 'phase-l-'.$matches[1].'@example.test')->sole();
+        DB::transaction(function () use ($user, $peer, $scope): void {
+            $active = Expedient::query()->where('name', $scope.'-n-list-1')->sole();
+            $deleted = Expedient::query()->where('name', $scope.'-n-list-2')->sole();
+            $records = [
+                ['Personal all day', '2028-02-29', null, [$user->id]],
+                ['Peer only', '2028-02-29', '12:30:00', [$peer->id]],
+                ['Shared midnight', '2028-02-29', '00:00:00', [$user->id, $peer->id]],
+                ['Unassigned calendar task', '2028-02-29', null, []],
+                ['Undated calendar task', null, null, [$user->id]],
+                ['Trashed calendar task', '2028-02-29', null, [$user->id]],
+                ['Deleted parent calendar task', '2028-02-29', null, [$user->id]],
+                ['DST gap calendar task', '2028-03-26', '02:30:00', [$user->id]],
+                ['Year boundary calendar task', '2029-01-01', '23:59:00', [$user->id]],
+            ];
+            foreach ($records as $index => [$name, $date, $time, $assignees]) {
+                $case = $index === 6 ? $deleted : $active;
+                $task = Task::factory()->for($case)->for($case->status)->create([
+                    'name' => $name, 'scheduled_date' => $date, 'scheduled_time' => $time, 'position' => $index + 1,
+                ]);
+                $task->assignees()->attach($assignees);
+                if ($index === 5) {
+                    $task->delete();
+                }
+            }
+            $deleted->delete();
+        });
+
+        exit(0);
+    }
+
     if ($action === 'catalog-add') {
         $status = Status::query()->where('name', $scope.'-status-edited')->sole();
         Status::factory()->create(['name' => $scope.'-status-stale', 'position' => Status::query()->max('position') + 1]);
@@ -195,7 +245,7 @@ try {
         if ($managed !== null) {
             deleteFixtureAccount($managed);
         }
-        foreach (AuthorizationCatalog::roles()->whereIn('name', [$scope.'-reader', $creator, $reorder, $scope.'-role', $scope.'-role-edited'])->get() as $role) {
+        foreach (AuthorizationCatalog::roles()->whereIn('name', [$scope.'-reader', $creator, $reorder, $scope.'-role', $scope.'-role-edited', $scope.'-calendar'])->get() as $role) {
             $role->delete();
         }
         deleteFixtureAccount($user);
