@@ -1,4 +1,9 @@
 const en = {
+    comments: 'Comments',
+    activeComments: 'Active comments',
+    commentTrash: 'Comment trash',
+    addComment: 'Add comment',
+    editComment: 'Edit comment',
     taskTrash: 'Task trash',
     assignees: 'Assignees',
     editAssignments: 'Edit assignments',
@@ -35,6 +40,11 @@ const en = {
 }
 type Messages = Record<keyof typeof en, string>
 const es: Messages = {
+    comments: 'Comentarios',
+    activeComments: 'Comentarios activos',
+    commentTrash: 'Papelera de comentarios',
+    addComment: 'Añadir comentario',
+    editComment: 'Editar comentario',
     taskTrash: 'Papelera de tareas',
     assignees: 'Personas asignadas',
     editAssignments: 'Editar asignaciones',
@@ -69,6 +79,11 @@ const es: Messages = {
     closeHidden: 'Cerrar expedientes ocultos ({count})',
 }
 const ca: Messages = {
+    comments: 'Comentaris',
+    activeComments: 'Comentaris actius',
+    commentTrash: 'Paperera de comentaris',
+    addComment: 'Afegeix un comentari',
+    editComment: 'Edita el comentari',
     taskTrash: 'Paperera de tasques',
     assignees: 'Persones assignades',
     editAssignments: 'Edita les assignacions',

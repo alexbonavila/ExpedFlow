@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import TaskComments from './TaskComments.vue'
 import TaskAssignments from './TaskAssignments.vue'
 import LifecycleActions from './LifecycleActions.vue'
 import { useI18n } from 'vue-i18n'
@@ -160,6 +161,7 @@ function update(fields: TaskFields) {
             :disabled="!enabled"
             @apply="remove"
         />
+        <TaskComments :key="data.task.id" :task-id="data.task.id" />
         <TaskAssignments :key="data.task.id" :task-id="data.task.id" />
     </template>
 </template>

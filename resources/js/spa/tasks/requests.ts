@@ -1,12 +1,19 @@
 import { action, isObject, type RequestOptions } from '../api'
+import { isId } from '../cases/contracts'
 import { uniqueList } from '../boards/requests'
 import { named, resource, utcInstant, type Decoder } from '../cases/decoders'
-import { assignees, task, type TaskFields } from './contracts'
+import { assignees, optionalInstant, task, type TaskFields } from './contracts'
 
 type TaskPath = `/tasks/${number}`
+type Comments = `${TaskPath}/comments`
+type CommentPath = `${Comments}/${number}`
 type CaseTasks = `/expedients/${number}/tasks`
 export type TaskEndpoint =
     | TaskPath
+    | Comments
+    | `${Comments}/trash`
+    | CommentPath
+    | `${CommentPath}/${'restore' | 'force-delete'}`
     | CaseTasks
     | `${CaseTasks}/trash`
     | `${TaskPath}/${'move' | 'restore' | 'force-delete' | 'assignees' | 'assignee-candidates'}`
@@ -26,6 +33,44 @@ function scopedTask(id?: number, parent?: number, status?: number) {
     }
 }
 
+function comment(taskId: number, trashed = false, expectedId?: number) {
+    return (value: unknown) => {
+        if (!isObject(value)) return
+        const {
+            id,
+            task_id,
+            author,
+            author_user_id,
+            body,
+            created_at,
+            updated_at,
+            deleted_at,
+        } = value
+        if (
+            !isId(id) ||
+            (expectedId !== undefined && id !== expectedId) ||
+            task_id !== taskId ||
+            !isId(author_user_id) ||
+            !isObject(author) ||
+            author.id !== author_user_id ||
+            (author.name !== null && typeof author.name !== 'string') ||
+            typeof body !== 'string' ||
+            !optionalInstant(created_at) ||
+            !optionalInstant(updated_at) ||
+            (trashed ? !utcInstant(deleted_at) : deleted_at !== undefined)
+        )
+            return
+        return {
+            id,
+            task_id: taskId,
+            author: { id: author_user_id, name: author.name },
+            body,
+            created_at,
+            updated_at,
+        }
+    }
+}
+
 export function createTaskApi(
     request: <T>(
         path: TaskEndpoint,
@@ -34,6 +79,44 @@ export function createTaskApi(
     ) => Promise<T>,
 ) {
     return {
+        comments: (id: number, trashed: boolean, signal?: AbortSignal) =>
+            request(
+                trashed
+                    ? `/tasks/${id}/comments/trash`
+                    : `/tasks/${id}/comments`,
+                { method: 'GET', signal },
+                resource(uniqueList(comment(id, trashed))),
+            ),
+        addComment: (id: number, body: string) =>
+            request(
+                `/tasks/${id}/comments`,
+                { method: 'POST', body: { body }, status: 201 },
+                resource(comment(id)),
+            ),
+        editComment: (id: number, commentId: number, body: string) =>
+            request(
+                `/tasks/${id}/comments/${commentId}`,
+                { method: 'PATCH', body: { body } },
+                resource(comment(id, false, commentId)),
+            ),
+        removeComment: (id: number, commentId: number) =>
+            request(
+                `/tasks/${id}/comments/${commentId}`,
+                { method: 'DELETE' },
+                action('task_comment_deleted'),
+            ),
+        restoreComment: (id: number, commentId: number) =>
+            request(
+                `/tasks/${id}/comments/${commentId}/restore`,
+                { method: 'POST' },
+                resource(comment(id, false, commentId)),
+            ),
+        purgeComment: (id: number, commentId: number) =>
+            request(
+                `/tasks/${id}/comments/${commentId}/force-delete`,
+                { method: 'POST' },
+                action('task_comment_force_deleted'),
+            ),
         remove: (id: number) =>
             request(
                 `/tasks/${id}`,
