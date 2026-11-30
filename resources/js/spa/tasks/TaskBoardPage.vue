@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import RequestFeedback from '../administration/RequestFeedback.vue'
 import { useApi } from '../api'
@@ -13,6 +13,7 @@ import { useTaskScope } from './use-task-scope'
 const props = defineProps<{ id: string }>()
 const { t } = useI18n()
 const api = useApi()
+const heading = useTemplateRef('heading')
 const parent = computed(() => parseId(props.id))
 const { scope, can, reject, denied, retry } = useTaskScope(
     parent,
@@ -45,6 +46,7 @@ const state = useBoardState(
             }))
     },
     reject,
+    true,
 )
 const {
     data,
@@ -58,13 +60,28 @@ const {
     saved,
     refreshRequired,
 } = state
+const tasks = computed(
+    () =>
+        new Map(
+            data.value?.flatMap(({ cards }) =>
+                cards.map((task) => [task.id, task]),
+            ),
+        ),
+)
 const canMove = () => !!scope.value && can('tasks.reorder')
-function move(intent: MoveIntent) {
+async function move(intent: MoveIntent) {
     const id = parent.value
     if (!id || !data.value || !canMove()) return
     const position = insertionPosition(data.value, intent)
     if (position !== undefined)
-        void persist(() => api.tasks.move(intent.id, id, intent.to, position))
+        if (
+            await persist(() =>
+                api.tasks.move(intent.id, id, intent.to, position),
+            )
+        ) {
+            await nextTick()
+            heading.value?.focus()
+        }
 }
 </script>
 
@@ -75,7 +92,7 @@ function move(intent: MoveIntent) {
         >{{ t('phaseN.viewCase') }}</RouterLink
     >
     <div class="expedflow-page-heading mb-3">
-        <h1>{{ t('phaseO.taskBoard') }}</h1>
+        <h1 ref="heading" tabindex="-1">{{ t('phaseO.taskBoard') }}</h1>
         <div class="expedflow-actions">
             <RouterLink
                 v-if="data && trashGrants.some(can)"
@@ -123,6 +140,23 @@ function move(intent: MoveIntent) {
                     }"
                     >{{ card.name }}</RouterLink
                 >
+                <p v-if="tasks.get(card.id)?.scheduled_date" class="small mb-1">
+                    {{ tasks.get(card.id)?.scheduled_date }}
+                    {{
+                        tasks.get(card.id)?.scheduled_time ?? t('phaseO.allDay')
+                    }}
+                </p>
+                <ul
+                    v-if="tasks.get(card.id)?.assignees.length"
+                    class="list-unstyled small mb-1"
+                >
+                    <li
+                        v-for="person in tasks.get(card.id)?.assignees"
+                        :key="person.id"
+                    >
+                        {{ person.name }}
+                    </li>
+                </ul>
             </template>
         </KanbanBoard>
     </template>

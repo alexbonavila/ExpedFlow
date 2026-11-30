@@ -3,7 +3,8 @@ import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { test as base, expect, type Page } from '@playwright/test'
 
-type AccountKind = 'admin' | 'ordinary' | 'reader' | 'case-creator'
+type AccountKind =
+    'admin' | 'ordinary' | 'reader' | 'case-creator' | 'kanban-reorder'
 type FixtureAction =
     | 'create'
     | `create-${AccountKind}`

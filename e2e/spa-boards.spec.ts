@@ -51,7 +51,7 @@ test('case preferences stay private and real case drag changes the shared status
     createAccount,
 }) => {
     const actor = createAccount('ordinary')
-    const peer = createAccount('ordinary')
+    const peer = createAccount('kanban-reorder')
     actor.createBoardCases()
     const prefix = actor.scope + '-n-list-'
     await open(page, actor, '/app/board')
@@ -79,6 +79,18 @@ test('case preferences stay private and real case drag changes the shared status
         const other = await context.newPage()
         await open(other, peer, '/app/board')
         await expect.poll(() => names(cards(other, prefix))).toEqual(initial)
+        await cards(other, prefix)
+            .first()
+            .getByRole('button', { name: /^Move / })
+            .press('Enter')
+        await expect(
+            other
+                .getByRole('combobox', { name: 'Destination status' })
+                .getByRole('option'),
+        ).toHaveCount(1)
+        await other
+            .getByRole('button', { name: 'Cancel', exact: true })
+            .press('Enter')
         const first = own.nth(0)
         const path = await first.getByRole('link').getAttribute('href')
         await first.getByRole('button', { name: /^Hide / }).click()
@@ -135,7 +147,7 @@ test('real task drag to an empty status and keyboard moves are shared', async ({
     // This scenario creates two tasks and verifies three independent board reads.
     test.setTimeout(60_000)
     const actor = createAccount('ordinary')
-    const peer = createAccount('ordinary')
+    const peer = createAccount('kanban-reorder')
     actor.createBoardCases()
     await open(page, actor, '/app/board')
     const prefix = actor.scope + '-n-list-'
@@ -167,26 +179,36 @@ test('real task drag to an empty status and keyboard moves are shared', async ({
                 .nth(1)
                 .getByRole('link', { name: 'Second shared task' }),
         ).toBeVisible()
-        await second
+        await expect(
+            other.getByRole('link', { name: 'Create task', exact: true }),
+        ).toHaveCount(0)
+        await cards(other, 'Second shared task')
             .getByRole('button', { name: 'Move Second shared task' })
             .press('Enter')
-        await page
+        await other
             .getByRole('combobox', { name: 'Destination status' })
             .selectOption({ index: 0 })
-        await page
+        await other
             .getByRole('combobox', { name: 'Position', exact: true })
             .selectOption({ label: '1' })
-        await page
+        await other
             .getByRole('button', { name: 'Save', exact: true })
             .press('Enter')
-        await expect
-            .poll(() => names(columns.first().locator('[data-record-id]')))
-            .toEqual(['Second shared task', 'First shared task'])
-        await other.reload()
         await expect
             .poll(() =>
                 names(
                     other
+                        .locator('[data-status-id]')
+                        .first()
+                        .locator('[data-record-id]'),
+                ),
+            )
+            .toEqual(['Second shared task', 'First shared task'])
+        await page.reload()
+        await expect
+            .poll(() =>
+                names(
+                    page
                         .locator('[data-status-id]')
                         .first()
                         .locator('[data-record-id]'),
@@ -272,4 +294,108 @@ test('task details save a checklist, comment and separate assignment', async ({
     await expect(
         assignments.getByRole('listitem').getByText(peer.name),
     ).toBeVisible()
+})
+
+test('an independently trashed task restores with its midnight schedule', async ({
+    page,
+    createAccount,
+}) => {
+    const actor = createAccount('ordinary')
+    actor.createBoardCases()
+    await open(page, actor, '/app/board')
+    await cards(page, actor.scope + '-n-list-')
+        .first()
+        .getByRole('link')
+        .click()
+    await page.getByRole('link', { name: 'Create task' }).click()
+    await page
+        .getByRole('textbox', { name: 'Name', exact: true })
+        .fill('Midnight review')
+    await page
+        .getByRole('combobox', { name: 'Destination status' })
+        .selectOption({ index: 1 })
+    await page.getByLabel('Scheduled date').fill('2028-02-29')
+    await page.getByLabel('Scheduled time').fill('00:00')
+    await page.getByRole('button', { name: 'Save', exact: true }).press('Enter')
+    await page
+        .getByRole('link', { name: 'Midnight review', exact: true })
+        .click()
+    await expect(page.getByText('2028-02-29 00:00:00')).toBeVisible()
+    await page
+        .getByRole('button', { name: 'Move to trash', exact: true })
+        .click()
+    await page
+        .getByRole('group', { name: 'Move this record to the trash?' })
+        .getByRole('button', { name: 'Move to trash', exact: true })
+        .press('Enter')
+    await page.getByRole('link', { name: 'Task trash', exact: true }).click()
+    await expect(
+        page.getByText('Midnight review', { exact: true }),
+    ).toBeVisible()
+    await expect(
+        page.getByRole('button', { name: 'Delete permanently', exact: true }),
+    ).toHaveCount(0)
+    await page.getByRole('button', { name: 'Restore', exact: true }).click()
+    await page
+        .getByRole('group', { name: 'Restore this record?' })
+        .getByRole('button', { name: 'Restore', exact: true })
+        .press('Enter')
+    await expect(
+        page.getByText('Midnight review', { exact: true }),
+    ).toHaveCount(0)
+    await page.getByRole('link', { name: 'Task board', exact: true }).click()
+    await page
+        .getByRole('link', { name: 'Midnight review', exact: true })
+        .click()
+    await expect(page.getByText('2028-02-29 00:00:00')).toBeVisible()
+})
+
+test('task form, populated task board and deletion confirmation meet WCAG A and AA @a11y', async ({
+    page,
+    createAccount,
+}) => {
+    test.setTimeout(60_000)
+    const actor = createAccount('ordinary')
+    actor.createBoardCases()
+    await page.setViewportSize({ width: 390, height: 800 })
+    await open(page, actor, '/app/board')
+    await cards(page, actor.scope + '-n-list-')
+        .first()
+        .getByRole('link')
+        .click()
+    await page.getByRole('link', { name: 'Task board', exact: true }).click()
+    await expect(
+        page.getByRole('heading', { name: 'Task board' }),
+    ).toBeVisible()
+    const boardPath = new URL(page.url()).pathname
+    await page.getByRole('link', { name: 'Create task', exact: true }).click()
+    const name = page.getByRole('textbox', { name: 'Name', exact: true })
+    await expect(name).toBeVisible()
+    await checkAccessibility(page)
+    await name.fill('Accessible task')
+    await page
+        .getByRole('combobox', { name: 'Destination status' })
+        .selectOption({ index: 1 })
+    await page.getByRole('button', { name: 'Save', exact: true }).press('Enter')
+    await expect(
+        page.getByRole('link', { name: 'Accessible task', exact: true }),
+    ).toBeVisible()
+    await page.goto(boardPath)
+    const task = page.getByRole('link', {
+        name: 'Accessible task',
+        exact: true,
+    })
+    await expect(task).toBeVisible()
+    await checkAccessibility(page)
+    await task.click()
+    await page
+        .getByRole('button', { name: 'Move to trash', exact: true })
+        .press('Enter')
+    const confirmation = page.getByRole('group', {
+        name: 'Move this record to the trash?',
+    })
+    await expect(
+        confirmation.getByRole('button', { name: 'Cancel' }),
+    ).toBeFocused()
+    await checkAccessibility(page)
 })

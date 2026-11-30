@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import RequestFeedback from '../administration/RequestFeedback.vue'
 import { useApi } from '../api'
@@ -16,6 +16,7 @@ const api = useApi()
 const { scope, reject, denied, retry } = useCaseAccess(
     () => session.can('expedients.view') && session.can('kanban.manage'),
 )
+const heading = useTemplateRef('heading')
 const showHidden = ref(false)
 watch(
     scope,
@@ -38,7 +39,7 @@ const {
     writeError,
     saved,
     refreshRequired,
-} = useBoardState(localized, api.caseBoard.list, reject)
+} = useBoardState(localized, api.caseBoard.list, reject, true)
 const hiddenCount = computed(
     () =>
         data.value?.flatMap(({ cards }) => cards.filter(({ hidden }) => hidden))
@@ -55,21 +56,27 @@ const entries = computed(
 function canMove(from: number, to: number) {
     return !!scope.value && (from === to || session.can('expedients.update'))
 }
-function move(intent: MoveIntent) {
+async function move(intent: MoveIntent) {
     if (!data.value || !canMove(intent.from, intent.to)) return
     const position = insertionPosition(data.value, intent)
     if (position !== undefined)
-        void persist(() => api.caseBoard.move(intent.id, intent.to, position))
+        await perform(() => api.caseBoard.move(intent.id, intent.to, position))
 }
 function setHidden(id: number, hidden: boolean) {
     if (entries.value.get(id)?.hidden === !hidden)
-        void persist(() => api.caseBoard.hide(id, hidden))
+        void perform(() => api.caseBoard.hide(id, hidden))
+}
+async function perform(write: () => Promise<unknown>) {
+    if (await persist(write)) {
+        await nextTick()
+        heading.value?.focus()
+    }
 }
 </script>
 
 <template>
     <div class="expedflow-page-heading mb-3">
-        <h1>{{ t('phaseO.caseBoard') }}</h1>
+        <h1 ref="heading" tabindex="-1">{{ t('phaseO.caseBoard') }}</h1>
         <button
             type="button"
             class="btn btn-outline-primary"

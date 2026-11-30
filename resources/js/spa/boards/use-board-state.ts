@@ -7,6 +7,7 @@ export function useBoardState<T>(
     scope: Readonly<Ref<string | undefined>>,
     load: (signal: AbortSignal) => Promise<T>,
     reject: (error: unknown) => void,
+    reconcileValidation = false,
 ) {
     const read = useScopedRead(scope, load, reject)
     const write = useWrite(
@@ -36,13 +37,16 @@ export function useBoardState<T>(
     ) {
         if (!enabled.value) return
         if (await write.run(request, apply)) {
-            await read.reload()
+            return read.reload()
         } else if (
             write.error.value instanceof ApiError &&
-            [404, 409, 422].includes(write.error.value.status ?? 0)
+            (write.error.value.status === 404 ||
+                write.error.value.status === 409 ||
+                (reconcileValidation && write.error.value.status === 422))
         ) {
             write.refreshRequired.value = true
         }
+        return false
     }
     async function refresh() {
         if (!busy.value) await write.refresh(read.reload)
