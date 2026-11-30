@@ -47,7 +47,7 @@ test('ordinary users manage clients, case types and tags through the application
     )
     await page.getByLabel('Name', { exact: true }).fill(prefix + 'client')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
-    await page.getByRole('searchbox').fill(prefix)
+    await page.locator('#catalog-search').fill(prefix)
     await page.getByRole('button', { name: 'Apply filters' }).click()
     const client = page.getByRole('row').filter({ hasText: prefix + 'client' })
     await expect(client).toBeVisible()
@@ -82,7 +82,7 @@ test('ordinary users manage clients, case types and tags through the application
     await page.getByLabel('Name', { exact: true }).fill(prefix + 'type')
     await page.getByLabel('Code', { exact: true }).fill(available ?? '')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
-    await page.getByRole('searchbox').fill(prefix)
+    await page.locator('#catalog-search').fill(prefix)
     await page.getByRole('button', { name: 'Apply filters' }).click()
     await page.getByRole('button', { name: 'Edit ' + prefix + 'type' }).click()
     await expect(page.getByLabel('Code', { exact: true })).toHaveAttribute(
@@ -106,7 +106,7 @@ test('ordinary users manage clients, case types and tags through the application
     await page.getByLabel('Name', { exact: true }).fill(prefix + 'tag')
     await page.getByLabel(/Color/).fill('#3388CC')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
-    await page.getByRole('searchbox').fill(prefix)
+    await page.locator('#catalog-search').fill(prefix)
     await page.getByRole('button', { name: 'Apply filters' }).click()
     await expect(
         page.getByRole('row').filter({ hasText: prefix + 'tag' }),
@@ -256,7 +256,7 @@ test('creates and edits a case, copies its blueprint, retries storage and upload
     await expect(page.getByText(data.code, { exact: true })).toBeVisible()
 
     await page.goto('/app/clients')
-    await page.getByRole('searchbox').fill(prefix + 'requester')
+    await page.locator('#catalog-search').fill(prefix + 'requester')
     await page.getByRole('button', { name: 'Apply filters' }).click()
     await page
         .getByRole('button', { name: 'Delete ' + prefix + 'requester' })

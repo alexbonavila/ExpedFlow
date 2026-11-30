@@ -47,6 +47,7 @@ export function useRecordTable<T extends { id: number }>(options: {
     columns?: Input<readonly RecordColumn<T>[]>
     locale?: Input<string>
     pageSize: number
+    initialSort?: string
 }) {
     const locale = computed(() => toValue(options.locale) ?? 'en')
     const collator = computed(
@@ -86,6 +87,12 @@ export function useRecordTable<T extends { id: number }>(options: {
             sortFn: (left, right) => left.original.id - right.original.id,
         },
     ])
+    const defaultSorting = options.initialSort
+        ? [
+              { id: options.initialSort, desc: false },
+              { id: tieBreak, desc: false },
+          ]
+        : []
     const table = useTable<typeof features, T>({
         features,
         data,
@@ -99,6 +106,7 @@ export function useRecordTable<T extends { id: number }>(options: {
             ).includes(normalize(String(query).trim(), locale.value)),
         autoResetPageIndex: false,
         initialState: {
+            sorting: defaultSorting,
             pagination: { pageIndex: 0, pageSize: options.pageSize },
         },
     })
@@ -129,7 +137,7 @@ export function useRecordTable<T extends { id: number }>(options: {
     const sorting = computed(() => table.atoms.sorting.get()[0])
 
     function clearSort() {
-        table.setSorting([])
+        table.setSorting(defaultSorting)
         table.setPageIndex(0)
     }
 

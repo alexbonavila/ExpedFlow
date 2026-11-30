@@ -1,5 +1,6 @@
 export const tableMessages = {
     en: {
+        phasePTableExport: 'Export filtered rows as CSV',
         phasePTableServerSort: 'Initial order',
         phasePTableServerDirection: 'Initial direction',
         phasePTableSearch: 'Search within results',
@@ -9,6 +10,7 @@ export const tableMessages = {
         phasePTableRestoreOrder: 'Restore original order for {field}',
     },
     es: {
+        phasePTableExport: 'Exportar filas filtradas a CSV',
         phasePTableServerSort: 'Orden inicial',
         phasePTableServerDirection: 'Dirección inicial',
         phasePTableSearch: 'Buscar en los resultados',
@@ -18,6 +20,7 @@ export const tableMessages = {
         phasePTableRestoreOrder: 'Restaurar el orden original de {field}',
     },
     ca: {
+        phasePTableExport: 'Exporta les files filtrades a CSV',
         phasePTableServerSort: 'Ordre inicial',
         phasePTableServerDirection: 'Direcció inicial',
         phasePTableSearch: 'Cerca dins dels resultats',

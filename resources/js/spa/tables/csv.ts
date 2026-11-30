@@ -5,7 +5,7 @@ export interface CsvColumn<T> {
     value: (row: T) => CsvValue
 }
 
-type CsvFilename =
+export type CsvFilename =
     | 'expedflow-cases.csv'
     | 'expedflow-clients.csv'
     | 'expedflow-case-types.csv'

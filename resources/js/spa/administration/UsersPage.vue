@@ -5,15 +5,24 @@ import { useI18n } from 'vue-i18n'
 import { useApi } from '../api'
 import FormField from '../FormField.vue'
 import { useSession } from '../session'
+import { sessionScope } from '../cases/scope'
+import SortHeader from '../tables/SortHeader.vue'
+import TableControls from '../tables/TableControls.vue'
+import TableCsvButton from '../tables/TableCsvButton.vue'
+import { useRecordTable, type RecordColumn } from '../tables/use-record-table'
 import ConfirmAction from './ConfirmAction.vue'
 import PageControls from './PageControls.vue'
 import PasswordEditor from './PasswordEditor.vue'
 import RequestFeedback from './RequestFeedback.vue'
 import RoleMembership from './RoleMembership.vue'
 import UserEditor from './UserEditor.vue'
-import { usePagination } from './pagination'
 import { useRead, useWrite, watchForbidden } from './requests'
-import type { UserCreate, UserProfile, UserQuery } from './transport'
+import type {
+    UserCreate,
+    UserProfile,
+    UserQuery,
+    UserRecord,
+} from './transport'
 
 const { t, locale } = useI18n()
 const api = useApi()
@@ -21,7 +30,7 @@ const session = useSession()
 const query = shallowRef<UserQuery>({})
 const nameFilter = ref('')
 const activeFilter = ref<'' | '1' | '0'>('')
-const sort = ref<NonNullable<UserQuery['sort']>>('id')
+const serverSort = ref<NonNullable<UserQuery['sort']>>('id')
 const direction = ref<NonNullable<UserQuery['direction']>>('asc')
 const selected = ref<number>()
 const mode = ref<'create' | 'profile' | 'password' | 'active'>()
@@ -35,24 +44,85 @@ const editorTitle = computed(() =>
     ),
 )
 const heading = useTemplateRef('editorHeading')
-const filters = computed(() => [locale.value, query.value])
-const users = useRead(filters, (signal) => api.users(query.value, signal))
+const scope = computed(() =>
+    session.can('users.manage') ? sessionScope(session.state.value) : undefined,
+)
+watch(
+    scope,
+    () => {
+        close()
+        nameFilter.value = ''
+        activeFilter.value = ''
+        serverSort.value = 'id'
+        direction.value = 'asc'
+        query.value = {}
+    },
+    { flush: 'sync' },
+)
+const filters = computed(() => [scope.value, locale.value, query.value])
+const users = useRead(
+    filters,
+    (signal) => api.users(query.value, signal),
+    () => !!scope.value,
+)
 const account = useRead(
-    selected,
+    () => [scope.value, selected.value],
     (signal) =>
         selected.value === undefined
             ? Promise.reject(new Error('Missing selection'))
             : api.user(selected.value, signal),
-    () => selected.value !== undefined,
+    () => !!scope.value && selected.value !== undefined,
 )
-const write = useWrite(() => {
-    users.clear()
-    close()
-})
+const write = useWrite(
+    () => {
+        users.clear()
+        close()
+    },
+    scope,
+    { enabled: () => !!scope.value },
+)
 const { data: rows, pending: loading, error: listError } = users
 const { data: user, pending: loadingUser, error: userError } = account
 const { pending, error, success, refreshRequired } = write
-const { page, pages, visible } = usePagination(rows)
+const columns: readonly RecordColumn<UserRecord>[] = [
+    { id: 'name', value: (row) => row.name },
+    { id: 'email', value: (row) => row.email },
+    { id: 'language', value: (row) => row.locale.toUpperCase() },
+    {
+        id: 'accountState',
+        value: (row) => t(row.active ? 'active' : 'inactive'),
+    },
+]
+const csvColumns = computed(() =>
+    columns.map((column) => ({
+        label: t(column.id),
+        value: column.value,
+    })),
+)
+const {
+    page,
+    pages,
+    pageSize,
+    search,
+    sorting,
+    sort,
+    clearSort,
+    visible,
+    filtered,
+} = useRecordTable({
+    rows,
+    scope,
+    columns,
+    locale,
+    pageSize: 15,
+})
+const canExport = () =>
+    !!scope.value &&
+    !!rows.value &&
+    !loading.value &&
+    !listError.value &&
+    !pending.value &&
+    !refreshRequired.value
 const own = computed(
     () =>
         session.state.value.status === 'authenticated' &&
@@ -73,10 +143,11 @@ watchForbidden(listError, close)
 watchForbidden(userError, users.clear)
 
 function applyFilters() {
+    clearSort()
     query.value = {
         q: nameFilter.value.trim() || undefined,
         active: activeFilter.value || undefined,
-        sort: sort.value,
+        sort: serverSort.value,
         direction: direction.value,
     }
 }
@@ -180,10 +251,13 @@ async function toggle() {
                 </FormField>
             </div>
             <div class="col-md-6 col-xl-2">
-                <FormField v-slot="{ attributes }" :label="t('sortBy')">
+                <FormField
+                    v-slot="{ attributes }"
+                    :label="t('phasePTableServerSort')"
+                >
                     <select
                         v-bind="attributes"
-                        v-model="sort"
+                        v-model="serverSort"
                         class="form-select"
                     >
                         <option value="id">{{ t('recordId') }}</option>
@@ -193,7 +267,10 @@ async function toggle() {
                 </FormField>
             </div>
             <div class="col-md-6 col-xl-3">
-                <FormField v-slot="{ attributes }" :label="t('sortDirection')">
+                <FormField
+                    v-slot="{ attributes }"
+                    :label="t('phasePTableServerDirection')"
+                >
                     <select
                         v-bind="attributes"
                         v-model="direction"
@@ -212,7 +289,7 @@ async function toggle() {
     <RequestFeedback
         :pending="loading"
         :error="listError"
-        :empty="rows?.length === 0"
+        :empty="!!rows && filtered.length === 0"
         :retry="users.reload"
     />
     <RequestFeedback
@@ -284,13 +361,32 @@ async function toggle() {
             @cancel="show('profile')"
         />
     </section>
-    <div v-if="visible.length" class="card card-body">
-        <RecordTable :caption="t('users')">
+    <div v-if="scope" class="card card-body">
+        <TableControls
+            v-model:search="search"
+            v-model:page-size="pageSize"
+            :default-size="15"
+        />
+        <TableCsvButton
+            :rows="filtered"
+            :columns="csvColumns"
+            filename="expedflow-users.csv"
+            :ready="canExport"
+        />
+        <RecordTable
+            v-if="rows && !loading && !listError"
+            :caption="t('users')"
+        >
             <template #head>
-                <th scope="col">{{ t('name') }}</th>
-                <th scope="col">{{ t('email') }}</th>
-                <th scope="col">{{ t('language') }}</th>
-                <th scope="col">{{ t('accountState') }}</th>
+                <SortHeader
+                    v-for="column in columns"
+                    :key="column.id"
+                    :label="t(column.id)"
+                    :descending="
+                        sorting?.id === column.id ? sorting.desc : undefined
+                    "
+                    @sort="sort(column.id)"
+                />
             </template>
             <tr v-for="entry in visible" :key="entry.id">
                 <th scope="row">

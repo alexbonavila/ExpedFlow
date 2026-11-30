@@ -5,20 +5,29 @@ import { useI18n } from 'vue-i18n'
 import { useApi } from '../api'
 import TextField from '../TextField.vue'
 import { useSession } from '../session'
+import { sessionScope } from '../cases/scope'
+import RecordTable from '../RecordTable.vue'
+import SortHeader from '../tables/SortHeader.vue'
+import TableControls from '../tables/TableControls.vue'
+import TableCsvButton from '../tables/TableCsvButton.vue'
+import { useRecordTable, type RecordColumn } from '../tables/use-record-table'
 import ConfirmAction from './ConfirmAction.vue'
 import PageControls from './PageControls.vue'
 import PermissionEditor from './PermissionEditor.vue'
 import RequestFeedback from './RequestFeedback.vue'
 import RoleMembership from './RoleMembership.vue'
 import { useFieldErrors } from './feedback'
-import { usePagination } from './pagination'
 import { useRead, useWrite } from './requests'
-import { isIdentifier } from './transport'
+import { isIdentifier, type RoleRecord } from './transport'
 
 const { t, locale } = useI18n()
 const api = useApi()
 const session = useSession()
 const canManage = computed(() => session.can('roles.manage'))
+const identityScope = computed(() => sessionScope(session.state.value))
+const scope = computed(() =>
+    canManage.value ? identityScope.value : undefined,
+)
 const selected = ref<number>()
 const editing = ref(false)
 const roleName = ref('')
@@ -29,54 +38,62 @@ const editorTitle = computed(() =>
     t(selected.value === undefined ? 'createRole' : 'roleDetails'),
 )
 const heading = useTemplateRef('heading')
-const search = ref('')
 const memberInput = ref('')
 const memberId = ref<number>()
 const catalogRevision = ref(0)
 const invalidId = ref(false)
 const list = useRead(
-    canManage,
+    scope,
     (signal) => api.roles(signal),
-    () => canManage.value,
+    () => !!scope.value,
 )
 const catalog = useRead(
-    () => [locale.value, canManage.value],
+    () => [locale.value, scope.value],
     (signal) => api.permissions(signal),
-    () => canManage.value,
+    () => !!scope.value,
 )
 const record = useRead(
-    () => [selected.value, canManage.value],
+    () => [selected.value, scope.value],
     (signal) =>
         selected.value === undefined
             ? Promise.reject(new Error('Missing role'))
             : api.role(selected.value, signal),
-    () => selected.value !== undefined && canManage.value,
+    () => selected.value !== undefined && !!scope.value,
 )
 const write = useWrite(() => {
     list.clear()
     record.clear()
     catalog.clear()
     close()
-}, canManage)
+}, scope)
 const { data: roles, pending: loadingList, error: listError } = list
 const { data: options, pending: loadingCatalog, error: catalogError } = catalog
 const { data: role, pending: loadingRole, error: roleError } = record
 const { pending, error, success, refreshRequired } = write
 const field = useFieldErrors(() => error.value)
-const filtered = computed(() =>
-    roles.value
-        ?.filter((entry) =>
-            entry.name
-                .toLocaleLowerCase(locale.value)
-                .includes(search.value.trim().toLocaleLowerCase(locale.value)),
-        )
-        .sort(
-            (left, right) =>
-                left.name.localeCompare(right.name, locale.value) ||
-                left.id - right.id,
-        ),
-)
-const { page, pages, visible } = usePagination(filtered)
+const columns: readonly RecordColumn<RoleRecord>[] = [
+    { id: 'name', value: (row) => roleLabel(row.name, t) },
+    { id: 'recordId', value: (row) => row.id },
+]
+const csvColumns = computed(() => [
+    { label: t('name'), value: columns[0]!.value },
+])
+const { page, pages, pageSize, search, sorting, sort, visible, filtered } =
+    useRecordTable({
+        rows: roles,
+        scope,
+        columns,
+        locale,
+        pageSize: 15,
+        initialSort: 'name',
+    })
+const canExport = () =>
+    !!scope.value &&
+    !!roles.value &&
+    !loadingList.value &&
+    !listError.value &&
+    !pending.value &&
+    !refreshRequired.value
 const system = computed(
     () => role.value?.name === 'admin' || role.value?.name === 'user',
 )
@@ -97,9 +114,24 @@ watch(role, (entry) => {
         permissions.value = [...entry.permissions]
     }
 })
-watch(canManage, (allowed) => {
-    if (!allowed) close()
-})
+watch(
+    scope,
+    () => {
+        close()
+        roleName.value = ''
+        permissions.value = []
+    },
+    { flush: 'sync' },
+)
+watch(
+    identityScope,
+    () => {
+        memberId.value = undefined
+        memberInput.value = ''
+        invalidId.value = false
+    },
+    { flush: 'sync' },
+)
 watch(
     [editing, selected],
     () => {
@@ -338,33 +370,53 @@ async function confirm() {
                 </div>
             </template>
         </section>
-        <section v-if="roles" class="card card-body mb-3">
-            <TextField
-                :label="t('search')"
-                v-model="search"
-                type="search"
-                maxlength="125"
+        <section class="card card-body mb-3">
+            <TableControls
+                v-model:search="search"
+                v-model:page-size="pageSize"
+                :default-size="15"
             />
-            <p v-if="!visible.length" class="mb-0">{{ t('noRecords') }}</p>
-            <ul v-else class="list-group">
-                <li
-                    v-for="entry in visible"
-                    :key="entry.id"
-                    class="list-group-item"
-                >
-                    <button
-                        type="button"
-                        class="btn btn-link text-start text-break p-0"
-                        :aria-label="
-                            t('manageRole', { name: roleLabel(entry.name, t) })
+            <TableCsvButton
+                :rows="filtered"
+                :columns="csvColumns"
+                filename="expedflow-roles.csv"
+                :ready="canExport"
+            />
+            <RequestFeedback :empty="!!roles && filtered.length === 0" />
+            <RecordTable
+                v-if="roles && !loadingList && !listError"
+                :caption="t('roles')"
+            >
+                <template #head>
+                    <SortHeader
+                        v-for="column in columns"
+                        :key="column.id"
+                        :label="t(column.id)"
+                        :descending="
+                            sorting?.id === column.id ? sorting.desc : undefined
                         "
-                        :disabled="pending || refreshRequired"
-                        @click="select(entry.id)"
-                    >
-                        {{ roleLabel(entry.name, t) }}
-                    </button>
-                </li>
-            </ul>
+                        @sort="sort(column.id)"
+                    />
+                </template>
+                <tr v-for="entry in visible" :key="entry.id">
+                    <th scope="row">
+                        <button
+                            type="button"
+                            class="btn btn-link text-start text-break p-0"
+                            :aria-label="
+                                t('manageRole', {
+                                    name: roleLabel(entry.name, t),
+                                })
+                            "
+                            :disabled="pending || refreshRequired"
+                            @click="select(entry.id)"
+                        >
+                            {{ roleLabel(entry.name, t) }}
+                        </button>
+                    </th>
+                    <td>{{ entry.id }}</td>
+                </tr>
+            </RecordTable>
             <PageControls v-model="page" :pages="pages" />
         </section>
     </template>
