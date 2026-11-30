@@ -1,4 +1,22 @@
 const en = {
+    trash: 'Case trash',
+    trashedCase: 'Trashed case details',
+    trashedAt: 'Moved to trash',
+    backToTrash: 'Back to case trash',
+    softDelete: 'Move to trash',
+    restore: 'Restore case',
+    purge: 'Permanently delete',
+    confirmSoftDelete:
+        'Move {code} · {name} to the trash? Its active tasks will move to the trash too. Storage files and folders will stay in place.',
+    confirmRestore:
+        'Restore {code} · {name}? Tasks moved to the trash with the case will be restored. Tasks trashed separately will stay in the trash.',
+    confirmPurge:
+        'Permanently delete {code} · {name}? This cannot be undone. Storage files and folders will stay in place.',
+    caseRemoved: 'Case moved to the trash.',
+    caseRestored: 'Case restored.',
+    casePurged: 'Case permanently deleted.',
+    lifecycleMissing:
+        'This case is no longer available in this view. Return to the list to check its current state.',
     editCase: 'Edit case',
     caseSaved: 'Case updated.',
     caseCreated: 'Case created',
@@ -104,6 +122,24 @@ const en = {
 type Messages = Record<keyof typeof en, string>
 
 const es: Messages = {
+    trash: 'Papelera de expedientes',
+    trashedCase: 'Detalles del expediente en la papelera',
+    trashedAt: 'Enviado a la papelera',
+    backToTrash: 'Volver a la papelera',
+    softDelete: 'Enviar a la papelera',
+    restore: 'Restaurar expediente',
+    purge: 'Eliminar definitivamente',
+    confirmSoftDelete:
+        '¿Enviar {code} · {name} a la papelera? Sus tareas activas también se enviarán a la papelera. Los archivos y las carpetas se conservarán.',
+    confirmRestore:
+        '¿Restaurar {code} · {name}? Se restaurarán las tareas enviadas a la papelera con el expediente. Las tareas eliminadas por separado seguirán en la papelera.',
+    confirmPurge:
+        '¿Eliminar definitivamente {code} · {name}? Esta acción es irreversible. Los archivos y las carpetas se conservarán.',
+    caseRemoved: 'Expediente enviado a la papelera.',
+    caseRestored: 'Expediente restaurado.',
+    casePurged: 'Expediente eliminado definitivamente.',
+    lifecycleMissing:
+        'El expediente ya no está disponible en esta vista. Vuelve a la lista para comprobar su estado.',
     editCase: 'Editar expediente',
     caseSaved: 'Expediente actualizado.',
     caseCreated: 'Expediente creado',
@@ -211,6 +247,24 @@ const es: Messages = {
 }
 
 const ca: Messages = {
+    trash: 'Paperera d’expedients',
+    trashedCase: 'Detalls de l’expedient a la paperera',
+    trashedAt: 'Enviat a la paperera',
+    backToTrash: 'Torna a la paperera',
+    softDelete: 'Envia a la paperera',
+    restore: 'Restaura l’expedient',
+    purge: 'Suprimeix definitivament',
+    confirmSoftDelete:
+        'Vols enviar {code} · {name} a la paperera? Les seves tasques actives també s’hi enviaran. Els fitxers i les carpetes es conservaran.',
+    confirmRestore:
+        'Vols restaurar {code} · {name}? Es restauraran les tasques enviades a la paperera amb l’expedient. Les tasques suprimides per separat hi continuaran.',
+    confirmPurge:
+        'Vols suprimir definitivament {code} · {name}? Aquesta acció és irreversible. Els fitxers i les carpetes es conservaran.',
+    caseRemoved: 'Expedient enviat a la paperera.',
+    caseRestored: 'Expedient restaurat.',
+    casePurged: 'Expedient suprimit definitivament.',
+    lifecycleMissing:
+        'L’expedient ja no està disponible en aquesta vista. Torna a la llista per comprovar-ne l’estat.',
     editCase: 'Edita l’expedient',
     caseSaved: 'Expedient actualitzat.',
     caseCreated: 'Expedient creat',

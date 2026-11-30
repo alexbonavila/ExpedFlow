@@ -1,54 +1,98 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '../session'
 import { useErrorText } from '../use-error-text'
 import CaseTags from './CaseTags.vue'
 import CaseMembership from './CaseMembership.vue'
+import CaseLifecycle from './CaseLifecycle.vue'
 import CaseTimestamp from './CaseTimestamp.vue'
-import { access, caseRouteNames, parseId } from './contracts'
+import {
+    access,
+    canReadTrash,
+    caseRouteNames,
+    parseId,
+    type CaseRecord,
+    type TrashedCase,
+} from './contracts'
 import { useCaseAccess, useCasesApi, useScopedRead } from './scope'
+import { useCasesWorkspace } from './workspace'
 
-const props = defineProps<{ id: string }>()
-const { t } = useI18n()
+const props = defineProps<{ id: string; trashed?: boolean }>()
+const { t, locale } = useI18n()
+const router = useRouter()
+const workspace = useCasesWorkspace()
 const errorText = useErrorText()
 const api = useCasesApi()
 const session = useSession()
 const { scope, denied, reject, retry } = useCaseAccess(() =>
-    session.can(access.cases),
+    props.trashed ? canReadTrash(session.can) : session.can(access.cases),
 )
 const caseId = computed(() => parseId(props.id))
 const readScope = computed(() =>
-    caseId.value && scope.value ? `${scope.value}:${caseId.value}` : undefined,
+    caseId.value && scope.value
+        ? `${scope.value}:${caseId.value}:${props.trashed === true}`
+        : undefined,
 )
 const {
     data: entry,
     pending,
     error,
     reload,
-} = useScopedRead(
+} = useScopedRead<CaseRecord | TrashedCase>(
     readScope,
     (signal) => {
         const id = caseId.value
         if (id === undefined) throw new Error('Case ID was not available')
-        return api.detail(
-            id,
-            { include: session.can(access.tags[0]) ? 'tags' : undefined },
-            signal,
-        )
+        const query = {
+            include: session.can(access.tags[0])
+                ? ('tags' as const)
+                : undefined,
+        }
+        return props.trashed
+            ? api.trashed(id, query, signal)
+            : api.detail(id, query, signal)
     },
     reject,
 )
+watch(locale, () => {
+    void reload()
+})
+
+const messages = {
+    softDelete: 'caseRemoved',
+    restore: 'caseRestored',
+    purge: 'casePurged',
+}
+function complete(operation: keyof typeof messages) {
+    const goToTrash =
+        operation === 'softDelete'
+            ? canReadTrash(session.can)
+            : operation === 'purge' || !session.can(access.cases)
+    workspace.announce(goToTrash ? 'trash' : 'active', messages[operation])
+    entry.value = undefined
+    void router.push({
+        name: goToTrash ? caseRouteNames.trash : caseRouteNames.cases,
+    })
+}
 </script>
 
 <template>
     <section>
-        <RouterLink :to="{ name: caseRouteNames.cases }">{{
-            t('phaseN.returnToCases')
-        }}</RouterLink>
+        <RouterLink
+            :to="{
+                name: trashed ? caseRouteNames.trash : caseRouteNames.cases,
+            }"
+            >{{
+                t(trashed ? 'phaseN.backToTrash' : 'phaseN.returnToCases')
+            }}</RouterLink
+        >
         <h1>
             {{
-                entry ? `${entry.code} · ${entry.name}` : t('phaseN.caseDetail')
+                entry
+                    ? `${entry.code} · ${entry.name}`
+                    : t(trashed ? 'phaseN.trashedCase' : 'phaseN.caseDetail')
             }}
         </h1>
         <div v-if="denied" class="alert alert-warning" role="alert">
@@ -102,6 +146,12 @@ const {
                 <dd class="col-sm-9">
                     <CaseTimestamp :value="entry.updated_at" />
                 </dd>
+                <template v-if="'deleted_at' in entry">
+                    <dt class="col-sm-3">{{ t('phaseN.trashedAt') }}</dt>
+                    <dd class="col-sm-9">
+                        <CaseTimestamp :value="entry.deleted_at" />
+                    </dd>
+                </template>
                 <template v-if="entry.tags">
                     <dt class="col-sm-3">{{ t('phaseN.tags') }}</dt>
                     <dd class="col-sm-9"><CaseTags :tags="entry.tags" /></dd>
@@ -109,7 +159,7 @@ const {
             </dl>
             <template v-if="entry">
                 <RouterLink
-                    v-if="session.can(access.update)"
+                    v-if="!trashed && session.can(access.update)"
                     :to="{
                         name: caseRouteNames.edit,
                         params: { id: entry.id },
@@ -117,8 +167,17 @@ const {
                     class="btn btn-outline-primary mb-3"
                     >{{ t('phaseN.editCase') }}</RouterLink
                 >
+                <CaseLifecycle
+                    :key="`lifecycle-${entry.id}-${trashed}`"
+                    :entry="entry"
+                    :trashed="trashed === true"
+                    :scope="scope"
+                    :reject="reject"
+                    @completed="complete"
+                />
                 <CaseMembership
                     v-if="
+                        !trashed &&
                         session.can(access.tags[0]) &&
                         session.can(access.tagAssociation)
                     "

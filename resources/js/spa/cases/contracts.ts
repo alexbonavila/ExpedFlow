@@ -155,3 +155,7 @@ export const caseRouteNames = {
     incidents: 'phase-n-incidents',
     incident: 'phase-n-incident',
 } as const
+
+export function canReadTrash(can: (permission: string) => boolean): boolean {
+    return can(access.restore) || can(access.purge)
+}

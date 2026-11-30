@@ -4,15 +4,26 @@ import type { CaseQuery } from './contracts'
 import { sessionScope } from './scope'
 
 export function createCasesWorkspace(session: Session) {
+    let notice: { kind: 'active' | 'trash'; message: string } | undefined
     let filters: Partial<Record<'active' | 'trash', CaseQuery>> = {}
     watch(
         () => sessionScope(session.state.value),
         () => {
             filters = {}
+            notice = undefined
         },
         { flush: 'sync' },
     )
     return {
+        announce: (kind: 'active' | 'trash', message: string) => {
+            notice = { kind, message }
+        },
+        takeNotice: (kind: 'active' | 'trash') => {
+            if (notice?.kind !== kind) return undefined
+            const message = notice.message
+            notice = undefined
+            return message
+        },
         readFilters: (kind: 'active' | 'trash') => filters[kind] ?? {},
         saveFilters: (kind: 'active' | 'trash', query: CaseQuery) => {
             filters[kind] = { ...query }

@@ -6,19 +6,32 @@ import { useErrorText } from '../use-error-text'
 import CasePagination from './CasePagination.vue'
 import CaseTags from './CaseTags.vue'
 import CaseTimestamp from './CaseTimestamp.vue'
-import { access, caseRouteNames, type CaseQuery } from './contracts'
+import {
+    access,
+    canReadTrash,
+    caseRouteNames,
+    type CaseQuery,
+    type CaseRecord,
+    type TrashedCase,
+} from './contracts'
 import { paginate } from './pagination'
 import { useCaseAccess, useCasesApi, useScopedRead } from './scope'
 import { useCasesWorkspace } from './workspace'
 
-const { t } = useI18n()
+const props = defineProps<{ trashed?: boolean }>()
+const { t, locale } = useI18n()
 const errorText = useErrorText()
 const api = useCasesApi()
 const session = useSession()
 const workspace = useCasesWorkspace()
+const kind = computed(() => (props.trashed ? 'trash' : 'active'))
 const { scope, denied, reject, retry } = useCaseAccess(() =>
-    session.can(access.cases),
+    props.trashed ? canReadTrash(session.can) : session.can(access.cases),
 )
+const listScope = computed(() =>
+    scope.value ? `${scope.value}:${kind.value}` : undefined,
+)
+const notice = shallowRef('')
 const canViewTags = computed(() => session.can(access.tags[0]))
 const draft = reactive<CaseQuery>({})
 const selectedTags = shallowRef<number[]>([])
@@ -41,25 +54,29 @@ function resetDraft(query: CaseQuery) {
 }
 
 watch(
-    scope,
+    listScope,
     (current) => {
-        const saved = current ? workspace.readFilters('active') : {}
+        const saved = current ? workspace.readFilters(kind.value) : {}
         resetDraft(saved)
         filters.value = saved
+        notice.value = current ? (workspace.takeNotice(kind.value) ?? '') : ''
     },
     { immediate: true, flush: 'sync' },
 )
 
-const { data, pending, error, reload } = useScopedRead(
-    scope,
-    (signal) =>
-        api.activeCases(
-            {
-                ...filters.value,
-                include: canViewTags.value ? 'tags' : undefined,
-            },
-            signal,
-        ),
+const { data, pending, error, reload } = useScopedRead<
+    (CaseRecord | TrashedCase)[]
+>(
+    listScope,
+    (signal) => {
+        const query: CaseQuery = {
+            ...filters.value,
+            include: canViewTags.value ? 'tags' : undefined,
+        }
+        return props.trashed
+            ? api.trash(query, signal)
+            : api.activeCases(query, signal)
+    },
     reject,
 )
 const {
@@ -79,6 +96,11 @@ const {
     },
     reject,
 )
+
+watch(locale, () => {
+    void reload()
+    void reloadCatalogs()
+})
 
 const selectors = computed(
     () =>
@@ -112,7 +134,7 @@ const selectors = computed(
 const rows = computed(() => data.value ?? [])
 const { page, pages, visibleRows } = paginate(() => rows.value)
 watch(
-    scope,
+    listScope,
     () => {
         page.value = 1
     },
@@ -129,7 +151,7 @@ function apply() {
                 ? [...selectedTags.value]
                 : undefined,
     }
-    workspace.saveFilters('active', query)
+    workspace.saveFilters(kind.value, query)
     filters.value = query
     page.value = 1
     void reload()
@@ -143,7 +165,7 @@ function clearFilters() {
 
 <template>
     <section>
-        <h1>{{ t('phaseN.cases') }}</h1>
+        <h1>{{ t(trashed ? 'phaseN.trash' : 'phaseN.cases') }}</h1>
         <div v-if="denied" class="alert alert-warning" role="alert">
             {{ t('forbidden') }}
             <button
@@ -155,8 +177,24 @@ function clearFilters() {
             </button>
         </div>
         <template v-else-if="scope">
+            <p v-if="notice" class="alert alert-success" role="status">
+                {{ t(`phaseN.${notice}`) }}
+            </p>
             <RouterLink
-                v-if="session.can(access.create)"
+                v-if="
+                    trashed
+                        ? session.can(access.cases)
+                        : canReadTrash(session.can)
+                "
+                :to="{
+                    name: trashed ? caseRouteNames.cases : caseRouteNames.trash,
+                }"
+                class="btn btn-outline-secondary me-2 mb-3"
+            >
+                {{ t(trashed ? 'phaseN.returnToCases' : 'phaseN.trash') }}
+            </RouterLink>
+            <RouterLink
+                v-if="!trashed && session.can(access.create)"
                 :to="{ name: caseRouteNames.create }"
                 class="btn btn-primary mb-3"
             >
@@ -324,7 +362,7 @@ function clearFilters() {
                     class="table-responsive"
                     tabindex="0"
                     role="region"
-                    :aria-label="t('phaseN.cases')"
+                    :aria-label="t(trashed ? 'phaseN.trash' : 'phaseN.cases')"
                 >
                     <table class="table table-striped align-middle">
                         <thead>
@@ -347,6 +385,9 @@ function clearFilters() {
                                 <th v-if="canViewTags" scope="col">
                                     {{ t('phaseN.tags') }}
                                 </th>
+                                <th v-if="trashed" scope="col">
+                                    {{ t('phaseN.trashedAt') }}
+                                </th>
                             </tr>
                         </thead>
                         <tbody>
@@ -354,7 +395,9 @@ function clearFilters() {
                                 <th scope="row">
                                     <RouterLink
                                         :to="{
-                                            name: caseRouteNames.detail,
+                                            name: trashed
+                                                ? caseRouteNames.trashed
+                                                : caseRouteNames.detail,
                                             params: { id: row.id },
                                         }"
                                         :aria-label="
@@ -383,6 +426,9 @@ function clearFilters() {
                                         v-if="row.tags"
                                         :tags="row.tags"
                                     />
+                                </td>
+                                <td v-if="trashed && 'deleted_at' in row">
+                                    <CaseTimestamp :value="row.deleted_at" />
                                 </td>
                             </tr>
                         </tbody>

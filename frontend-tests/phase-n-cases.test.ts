@@ -468,3 +468,103 @@ describe('Phase N case editing and membership', () => {
         wrapper.unmount()
     })
 })
+
+describe('Phase N case lifecycle', () => {
+    const deleted = { ...entry(1), deleted_at: '2026-11-30T08:05:00Z' }
+
+    it('makes the trash available with restore alone and uses a verified restore outcome', async () => {
+        const { open, calls, router } = await setup(
+            ['expedients.restore'],
+            (path, options) => {
+                if (options.method === 'POST') return { data: entry(1) }
+                if (path === '/expedients/trash') return { data: [deleted] }
+                return { data: deleted }
+            },
+        )
+        const list = await open(CaseListPage, { trashed: true })
+        expect(list.text()).toContain('Moved to trash')
+        expect(list.get('tbody a').attributes('href')).toBe(
+            '/app/cases/trash/1',
+        )
+        expect(list.find('a[href="/app/cases"]').exists()).toBe(false)
+        list.unmount()
+        const page = await open(CaseDetailPage, { id: '1', trashed: true })
+        expect(page.find('[data-operation="purge"]').exists()).toBe(false)
+        await page.get('[data-operation="restore"]').trigger('click')
+        expect(page.get('[role="group"]').text()).toContain(
+            'Tasks trashed separately will stay in the trash',
+        )
+        expect(
+            calls.filter(({ options }) => options.method === 'POST'),
+        ).toHaveLength(0)
+        await page.get('[role="group"] .btn-primary').trigger('click')
+        await flushPromises()
+        expect(calls.at(-1)).toMatchObject({
+            path: '/expedients/1/restore',
+            options: { method: 'POST' },
+        })
+        expect(router.currentRoute.value.name).toBe(caseRouteNames.trash)
+        page.unmount()
+        const refreshed = await open(CaseListPage, { trashed: true })
+        expect(refreshed.text()).toContain('Case restored.')
+        refreshed.unmount()
+    })
+
+    it('requires permanent-delete confirmation on trash and clears the case on authorization failure', async () => {
+        const { open, calls } = await setup(
+            ['expedients.view', 'expedients.force-delete'],
+            (_path, options) => {
+                if (options.method === 'POST')
+                    throw new ApiError('forbidden', 403)
+                return { data: deleted }
+            },
+        )
+        const active = await open(CaseDetailPage, { id: '1' })
+        expect(active.find('[data-operation="purge"]').exists()).toBe(false)
+        active.unmount()
+        const trashed = await open(CaseDetailPage, { id: '1', trashed: true })
+        await trashed.get('[data-operation="purge"]').trigger('click')
+        expect(trashed.text()).toContain('This cannot be undone')
+        expect(trashed.text()).toContain(
+            'Storage files and folders will stay in place.',
+        )
+        await trashed
+            .get('[role="group"] .btn-outline-secondary')
+            .trigger('click')
+        expect(
+            calls.filter(({ options }) => options.method === 'POST'),
+        ).toHaveLength(0)
+        await trashed.get('[data-operation="purge"]').trigger('click')
+        await trashed.get('[role="group"] .btn-danger').trigger('click')
+        await flushPromises()
+        expect(trashed.text()).toContain('You do not have permission')
+        expect(trashed.text()).not.toContain('Case 1')
+        expect(calls.at(-1)?.path).toBe('/expedients/1/force-delete')
+        trashed.unmount()
+    })
+
+    it('moves active cases to trash only after confirmation and reports a stale lifecycle 404', async () => {
+        const { open, calls } = await setup(
+            ['expedients.view', 'expedients.delete'],
+            (_path, options) => {
+                if (options.method === 'DELETE')
+                    throw new ApiError('notFound', 404)
+                return { data: entry(1) }
+            },
+        )
+        const page = await open(CaseDetailPage, { id: '1' })
+        await page.get('[data-operation="softDelete"]').trigger('click')
+        expect(page.text()).toContain(
+            'Its active tasks will move to the trash too',
+        )
+        expect(calls).toHaveLength(1)
+        await page.get('[role="group"] .btn-danger').trigger('click')
+        await flushPromises()
+        expect(calls).toHaveLength(2)
+        expect(calls[1].options.method).toBe('DELETE')
+        expect(page.text()).toContain(
+            'Return to the list to check its current state',
+        )
+        page.unmount()
+    })
+})
