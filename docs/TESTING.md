@@ -607,3 +607,26 @@ APP_ENV=testing PAO_DISABLE=1 vendor/bin/pest tests/Unit/SambaMountTest.php --di
 APP_ENV=testing PAO_DISABLE=1 vendor/bin/pest tests/Feature/{SambaProvisioning,SambaUpload,CaseStorageLock,SambaIncident,ExpedientLifecycle}Test.php tests/Integration/{CombinedCaseStorage,StandaloneSambaAuthorization}Test.php --display-warnings --fail-on-warning --colors=never
 APP_ENV=testing bash scripts/testing/storage.sh --check-unmounted
 ```
+
+### Q06 Authenticated performance and bundle observations
+
+Run `bash scripts/testing/performance.sh` after building the frontend and checking the dedicated testing database. The pinned k6 image runs the existing welcome smoke with its original checks and thresholds, followed by three ordinary sessions for 30 seconds and a dedicated administrator session for 10 seconds. The sessions use CSRF and browser-style login and check identity, tenant-free assignment scope, counts and JSON responses. The transactional synthetic dataset contains 240 active cases, one trashed case, 1,200 active tasks, one independently trashed task, six statuses, 60 clients, 12 types, 12 tags, shared assignments, 60 comments, 60 checklist items and 20 case preferences hidden for one actor. The wrapper cleans up these records and credentials on exit. The authenticated engineering threshold is p95 below 1,000 ms for each operation, with at least 99% checks and fewer than 1% failed HTTP requests.
+
+The instrumented isolated run recorded 57 welcome requests at 10.88/s, 114 successful checks, no HTTP failures and p50/p95/p99 of 166/187/230 ms. Authenticated k6 recorded 284 requests at 7.06/s, 284 successful checks, no HTTP failures and p50/p95/p99 of 352/444/673 ms, including login. Per-operation measurements follow in milliseconds, bytes and SQL statements.
+
+| Operation | p50 | p95 | p99 | Payload p95 | SQL p95 |
+|---|---:|---:|---:|---:|---:|
+| Cases with tags | 246 | 584 | 769 | 149,446 | 10 |
+| Board | 355 | 413 | 434 | 22,791 | 9 |
+| Case detail | 362 | 401 | 406 | 543 | 9 |
+| Tasks | 365 | 389 | 394 | 2,163 | 11 |
+| Calendar | 393 | 413 | 436 | 114,866 | 8 |
+| Clients | 364 | 427 | 457 | 8,820 | 5 |
+| Types | 341 | 563 | 651 | 840 | 5 |
+| Tags | 329 | 407 | 598 | 1,932 | 5 |
+| Users | 113 | 173 | 390 | 602 | 5.15 |
+| Roles | 114 | 161 | 301 | 1,393 | 6 |
+
+`EXPEDFLOW_PROFILE_READS=1 EXPEDFLOW_MEASURE_BROWSER=1 bash scripts/testing/performance.sh` also captures diagnostic aggregate counts and local Chromium interactions. Profiling first exposed runner-dependent VU numbering and repeated database-guard work inside instrumented requests. Explicit actor indices and the existing server-start guard keep these measurements scoped and repeatable. Query counts remained bounded across the seeded records. The largest payloads were the tag-expanded case list and the 480 assigned calendar entries. Chromium measured 641 ms for server filtering, 20 ms for local filtering, 49 ms for the next page, 513 ms for opening the board, 630 ms for lazy calendar navigation and 498 ms for switching to agenda. These are isolated samples on the development server.
+
+The Q06 Vite manifest and gzip measurements in bytes were main JS 104,206/32,962, main CSS 311,956/43,483, shared table 41,046/12,179 and calendar JS 328,429/95,648 with CSS 17,010/3,778. Relative to P, main JS decreased 1,167 raw bytes and lazy calendar JS increased 415 raw bytes after the shared validation change. The browser requested the calendar chunk and its CSS on calendar navigation.

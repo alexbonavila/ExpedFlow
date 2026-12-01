@@ -12,7 +12,7 @@ export const options = {
 }
 
 export default function () {
-  const response = http.get('http://127.0.0.1:8001/', { timeout: '2s' })
+  const response = http.get((__ENV.TEST_BASE_URL || 'http://127.0.0.1:8001') + '/', { timeout: '2s' })
   check(response, {
     'welcome status is 200': (result) => result.status === 200,
     'welcome page has the application title': (result) =>

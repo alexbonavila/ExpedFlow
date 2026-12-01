@@ -2,10 +2,15 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
+port=${EXPEDFLOW_TEST_PORT:-8001}
+if [[ ! "$port" =~ ^[1-9][0-9]{3,4}$ ]] || (( port > 65535 )); then
+  printf '%s\n' 'EXPEDFLOW_TEST_PORT must be a valid nonprivileged port.' >&2
+  exit 1
+fi
 log_dir=test-results/services
 mkdir -p "$log_dir"
-if curl --noproxy '*' --silent --max-time 1 --output /dev/null http://127.0.0.1:8001/up; then
-  printf '%s\n' 'Port 8001 is already serving HTTP.' >&2
+if curl --noproxy '*' --silent --max-time 1 --output /dev/null "http://127.0.0.1:$port/up"; then
+  printf 'Port %s is already serving HTTP.\n' "$port" >&2
   exit 1
 fi
 
@@ -16,7 +21,7 @@ for ((attempt=0; attempt<30; attempt++)); do
   if ! kill -0 "$server" 2>/dev/null; then
     break
   fi
-  if curl --noproxy '*' --silent --fail --max-time 1 --output /dev/null http://127.0.0.1:8001/up; then
+  if curl --noproxy '*' --silent --fail --max-time 1 --output /dev/null "http://127.0.0.1:$port/up"; then
     "$@"
     exit
   fi
