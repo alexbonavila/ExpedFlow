@@ -43,6 +43,7 @@ try {
             foreach (User::query()->where('email', 'like', $prefix)->get() as $user) {
                 DB::table('sessions')->where('user_id', $user->id)->delete();
                 DB::table('activity_log')->where('causer_type', $user->getMorphClass())->where('causer_id', $user->id)->delete();
+                $user->tokens()->delete();
                 $user->delete();
             }
         });
