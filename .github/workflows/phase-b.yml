@@ -464,7 +464,7 @@ jobs:
 
   mutation-shards:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 180
     needs: [backend-tests, mutation-plan]
     if: needs.backend-tests.outputs.mutation_policy == 'enabled' && needs.mutation-plan.outputs.work == 'yes'
     strategy:
