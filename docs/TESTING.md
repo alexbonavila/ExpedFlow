@@ -640,3 +640,44 @@ The guarded SecurityHeaders, SessionIdentity, DomainAuthorization, DeletionAutho
 ### Q08 Mutation workflow controls
 
 The 54-test infrastructure suite passed using `python3 -B -m unittest discover -s scripts/testing -p 'test_*.py'`. The tests cover all five event types, strict enabled and historical suspended policy binding, manual defaults and valid/invalid choices, both worker ceilings, nonmanual override rejection, full zero reuse, incremental zero work, failed or missing jobs, fresh/global thresholds and candidate/attempt reconciliation. Actionlint 1.7.12 with ShellCheck 0.10.0, standalone ShellCheck, Bash syntax and Action pin tests passed. The existing pinned Pest adapter, impact preparation, planner, worker and history reconciliation provide execution. The fresh full mutation run is reserved for the exact published Q10 candidate. [Event and acceptance policy](CI.md#active-mutation-policy)
+
+### Q09 Combined local verification
+
+The guarded coverage run passed 406 PHP tests and 9,720 assertions with zero failures, errors, skips or warnings. The JUnit report contains 53 Unit, 223 Feature, 104 Integration, four Architecture and 22 Contract cases. The suite-evidence check independently found successful, nonempty Integration and Contract reports. Pest displays 97.1% line coverage. Clover records 4,811 of 4,952 executable statements covered (97.15%). Measurable type coverage is 100%. The case count matches P. The dangling-link regression adds two assertions and all five previously warning-marked mount cases now pass. Mutation impact preparation succeeded from the full coverage XML and JUnit.
+
+The combined run passed all 137 Vitest cases across 25 files, ESLint, Prettier, Vue typing, Vite build, strict Composer validation, Pint, Larastan, the 54 tooling tests, Actionlint and ShellCheck. The Vite build still emits the optional `fontaine` optimized font fallback warning. The locked assets build and load successfully. Composer and production npm audits passed. The full npm audit exited 1 with the Critical development-only advisory and five Moderate entries. Redacted Gitleaks scanned 178 commits and found no leaks. The unmounted CIFS check refused the operation and left the underlying path empty. Native CIFS requires the hosted gate.
+
+```sh
+APP_ENV=testing php tests/Support/check-database.php
+APP_ENV=testing PAO_DISABLE=1 XDEBUG_MODE=coverage php -d memory_limit=512M vendor/bin/pest --coverage --min=90 --coverage-clover=coverage/clover.xml --coverage-xml=test-results/mutation-coverage --log-junit=test-results/phpunit.xml
+GITHUB_OUTPUT=/tmp/expedflow-q-suite-evidence python3 -B scripts/testing/suite-evidence.py
+APP_ENV=testing composer test:types
+python3 -B scripts/testing/mutation.py prepare test-results/mutation-coverage test-results/phpunit.xml test-results/mutation-impact.json
+npm run test:e2e -- --workers=1
+npm run test:a11y -- --workers=1
+EXPEDFLOW_MEASURE_BROWSER=1 bash scripts/testing/performance.sh
+bash scripts/testing/zap.sh
+```
+
+The sequential end-to-end run passed 102 cases, 34 each in Chromium, Firefox and WebKit. It exercised the production build on guarded MySQL and loopback port 8017. The local browser runtime used managed Chromium 156.0.8078.79, pinned Firefox 159.0 and WebKit 27.2. Firefox used the documented local content sandbox setting. WebKit used workspace libraries and the local host-preflight setting. The hosted jobs use the repository's browser setup.
+
+| Compiled asset | Accepted P raw / gzip bytes | Combined Q raw / gzip bytes |
+|---|---:|---:|
+| Main SPA JavaScript | 105,373 / 33,339 | 104,206 / 32,959 |
+| Main SPA stylesheet | 311,956 / 43,483 | 312,120 / 43,537 |
+| Shared table model | 41,046 / 12,180 | 41,046 / 12,179 |
+| Calendar JavaScript | 328,014 / 95,502 | 328,429 / 95,645 |
+| Calendar stylesheet | 17,010 / 3,778 | 17,010 / 3,778 |
+
+The final Vite manifest has five entries in the main eager graph. The shared table chunk and calendar JavaScript and CSS stay outside that graph. The browser observes both calendar assets on route navigation.
+
+The separate axe run passed all 36 checks, 12 per engine. Both browser HTML reports are nonempty. The final authenticated run checks exact actor assignment and private board preferences, treats an HTTP 200 response with invalid fixture content as a run failure, and measures UTF-8 bytes for localized responses. A synthetic failure on the pinned k6 image returned exit 110 and a multilingual payload check confirmed byte counting.
+
+| k6 workload | Requests | Throughput | Successful checks | HTTP failures | p50 / p95 / p99 |
+|---|---:|---:|---:|---:|---:|
+| Original welcome smoke | 50 | 9.47/s | 100 of 100 | 0 | 175 / 456 / 478 ms |
+| Guarded authenticated reads | 262 | 6.48/s | 262 of 262 | 0 | 358 / 562 / 679 ms |
+
+The welcome smoke kept its established p95 threshold below 500 ms. Its p95 was 187 ms in Q06 and 456 ms on the combined build. Authenticated case detail was the slowest operation by p95 at 576 ms, within the proposed 1,000 ms engineering target. The tag-expanded list and calendar remain the principal response payloads. The combined Chromium sample measured 646 ms server filtering, 21 ms local filtering, 61 ms pagination, 938 ms board opening, 727 ms lazy calendar navigation and 607 ms agenda switching. These are measurements from the guarded PHP development server.
+
+Both passive ZAP plans passed on the combined build. The public JSON and HTML reports are nonempty. The sanitized authenticated report contains one site, 14 successful fixed API requests and zero alerts. A guarded cleanup query found zero remaining synthetic users, cases and ZAP test tokens. Hosted native CIFS, the independent CodeQL inventory and a passing full npm gate remain acceptance requirements.
