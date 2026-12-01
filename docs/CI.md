@@ -406,3 +406,11 @@ The M09 candidate was classified `mixed-or-unknown`. The five deep-link view reg
 ### M10 regression coverage
 
 The gate tests exercise the suspended policy across all five events. They reject missing mutation jobs, unexpected mutation execution, missing or inconsistent policy reporting, legacy manual mutation overrides and failed, cancelled or unexpectedly skipped required jobs. The enabled-policy tests retain the candidate-bound mutation and historical evidence checks for Phase Q.
+
+## Phase Q exact-candidate handoff
+
+The implementation branch starts at the accepted Phase P merge on protected `main`. Its checkpoint history is the publication ledger. The required `quality-gate` still demands a current successful result and the exact job inventory. The full npm audit currently fails on a Critical development dependency advisory. The owner directed that pins be retained, so the existing security gate still applies.
+
+Dispatch `phase-b.yml` once for the verified Q10 branch SHA without passing inputs while the default branch has the older dispatch interface. Check the resulting run's workflow, branch, candidate, attempt and status. The restored branch defaults use full mode and up to eight workers. Require a nonempty fresh inventory, zero reuse, at least 80% detection, all workers successful and evidence tied to the exact candidate tree and producing attempt. Validate real CIFS, k6, both passive ZAP scopes, every core check and the quality gate. The mutation impact, plan and worker diagnostics retain seven days. The reconciled history retains 90 days. The first run's counts, duration and artifact digests belong in the hosted evidence after execution.
+
+Continue on owner request when the full run finishes. Open the final PR after exact-candidate success and compare the automatic incremental run's merge tree with the validated candidate tree. Verify eligibility and report the actual fresh/reused counts and worker outcomes, including a zero-work result only if verified. A changed candidate or integrated tree requires its own compatible evidence. The owner controls integration. R owns published-release event verification and deployment operations.

@@ -53,7 +53,7 @@ Code and documentation agree, relevant tests are reproducible, mandatory gates p
 - Reuse the stabilized ExpedFlow environment. Source `/workspace/.expedflow-runtime/activate.sh` in each new Bash shell before running PHP, Composer, Artisan or project tests.
 - Run targeted local tests for changed behavior. Phase Q enables incremental mutation on PRs and full mutation on schedules, published releases and manual runs by default. Manual runs support incremental mode and four or eight workers. Protected main pushes run core checks. Maintain the 80% mutation, 90% PHP line and 100% measurable type coverage thresholds. Phase Q acceptance requires a complete fresh mutation run on the published candidate followed by verified incremental CI on the final PR.
 - Repeat a successful check only when a relevant change or a specific failure warrants it. Use existing reports and avoid repeated inspection of unchanged process states or logs.
-- Push the candidate and initiate the required hosted workflows. Record the commit SHA and workflow IDs and URLs. End the task once they are recorded and leave long-running checks to finish independently.
+- Push and verify the exact candidate before initiating its required hosted workflows. Record the commit SHA, workflow IDs, attempts, URLs and observed status. Leave long-running checks to finish independently. For the first Phase Q acceptance run, dispatch one manual full workflow using the restored branch defaults while the default branch has the previous dispatch interface. The final incremental PR follows successful full validation on owner continuation.
 - Resume hosted investigation on owner follow-up or when a specific known failure requires it. Hosted verification remains mandatory before acceptance.
 
 ===
