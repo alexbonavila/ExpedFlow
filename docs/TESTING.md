@@ -576,3 +576,13 @@ Phase P recorded 406 PHP cases including five Samba warnings, 9,718 assertions, 
 | R12 Versioned API and quality | `ApiV1SpecificationTest` and phase contract suites across 107 OpenAPI operations on 68 paths and 39 permission keys. CI requires line/types, database/contract, frontend, three browsers, axe, security, CodeQL, build and real CIFS evidence. |
 
 The focused Q work covers duplicate civil validation and scoped transport, backend transaction and contract parity, cross-feature browser lifecycle, the five Samba warnings, representative authenticated performance, CSP resource warnings, upstream alert access and authenticated passive coverage. Q08 restores the existing mutation planner and evidence-verification policy. Scheduled, release and manual runs must exercise extended runtime checks. Exact final acceptance requires a fresh full run followed by the incremental PR gate. The mutation impact and plan artifacts retain seven days, mutation history retains 90 days, and verified static evidence retains 30 days.
+
+
+### Q03 Backend contract and transaction verification
+
+The canonical v1 document and Laravel endpoint families were checked through the full Contract directory, including the consumer-side schema validator. The guarded focused run also covered browser and bearer credentials, effective grants, account and role lifecycle, annual numbering, rejected case/task transitions, parent-scoped assignment and comments, checklist replacement, authored audit changes, bounded reads, calendar filtering and storage incidents. The MySQL contention cases exercised concurrent identity writes, numbering, case/status and catalog locks, task ordering and lifecycle. The run passed 162 tests with 7,389 assertions. Existing contention and rollback tests already verify the persisted state after failed writes.
+
+```sh
+APP_ENV=testing php tests/Support/check-database.php
+APP_ENV=testing php artisan test --compact tests/Contract tests/Feature/{SessionIdentity,PasswordRecovery,PersonalToken,RoleManagement,DeletionAuthorization,DomainAuthorization,ExpedientApi,ExpedientLifecycle,TemplateCopy,TaskAssignee,TaskComment,TaskChecklist,TaskCalendar,IdentityAudit,SambaIncident,ApiListQuery}Test.php tests/Integration/{AuditRetention,CatalogContention,ConcurrentIdentity,ExpedientContention,TaskContention}Test.php
+```
