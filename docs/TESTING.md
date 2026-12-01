@@ -586,3 +586,12 @@ The canonical v1 document and Laravel endpoint families were checked through the
 APP_ENV=testing php tests/Support/check-database.php
 APP_ENV=testing php artisan test --compact tests/Contract tests/Feature/{SessionIdentity,PasswordRecovery,PersonalToken,RoleManagement,DeletionAuthorization,DomainAuthorization,ExpedientApi,ExpedientLifecycle,TemplateCopy,TaskAssignee,TaskComment,TaskChecklist,TaskCalendar,IdentityAudit,SambaIncident,ApiListQuery}Test.php tests/Integration/{AuditRetention,CatalogContention,ConcurrentIdentity,ExpedientContention,TaskContention}Test.php
 ```
+
+### Q04 Cross-feature browser and accessibility verification
+
+The calendar browser test now revokes the calendar grant from the signed-in, read-only actor after an authorized task was visible. The next real refresh receives 403, clears protected event content and removes the calendar navigation entry after identity revalidation. This follows the existing malformed-response, expiry and account-switch assertions in the same scenario. The production route inventory contained no `_phase-b` route. The targeted Playwright run passed 12 cases across Chromium, Firefox and WebKit, covering permission revocation and stale calendar reads, calendar keyboard/axe, two-session board privacy and drag, and case and type CSV downloads. The full Phase M–P browser matrix remains part of Q09.
+
+```sh
+APP_ENV=production php artisan route:list --json --path=_phase-b
+EXPEDFLOW_TEST_PORT=8017 node_modules/.bin/playwright test e2e/spa-calendar.spec.ts e2e/spa-boards.spec.ts e2e/spa-phase-p-tables.spec.ts --grep 'calendar rejects|calendar grid|case preferences|sorts all applied' --workers=2
+```
