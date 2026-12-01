@@ -56,6 +56,9 @@ final class MountedShare
     public function createDirectory(PinnedDirectory $parent, string $name): PinnedDirectory
     {
         $path = $this->path($parent, $name);
+        if ($this->entry($parent, $name) !== null) {
+            throw new StorageFailure(Failure::Conflict);
+        }
         $this->check();
         if (! @mkdir($path, 0770)) {
             throw new StorageFailure($this->entry($parent, $name) === null ? Failure::Transfer : Failure::Conflict);
@@ -70,6 +73,11 @@ final class MountedShare
     {
         $path = $this->path($parent, $name);
         clearstatcache(true, $path);
+        if (! is_link($path) && ! file_exists($path)) {
+            $this->check();
+
+            return null;
+        }
         $stat = @lstat($path);
         if ($stat === false) {
             $this->check();
@@ -140,6 +148,9 @@ final class MountedShare
     public function write(PinnedDirectory $parent, string $name, mixed $input, int $size, Failure $collision = Failure::Conflict): string
     {
         $path = $this->path($parent, $name);
+        if ($this->entry($parent, $name) !== null) {
+            throw new StorageFailure($collision);
+        }
         $this->check();
         $stream = @fopen($path, 'xb');
         if ($stream === false) {

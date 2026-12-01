@@ -595,3 +595,15 @@ The calendar browser test now revokes the calendar grant from the signed-in, rea
 APP_ENV=production php artisan route:list --json --path=_phase-b
 EXPEDFLOW_TEST_PORT=8017 node_modules/.bin/playwright test e2e/spa-calendar.spec.ts e2e/spa-boards.spec.ts e2e/spa-phase-p-tables.spec.ts --grep 'calendar rejects|calendar grid|case preferences|sorts all applied' --workers=2
 ```
+
+### Q05 Storage warnings and recovery
+
+Running Pest with `PAO_DISABLE=1` exposed the five baseline `readlink(): No such file or directory` warnings in `PinnedDirectory::descriptors`. The transient descriptor opened by `scandir` closes before the snapshot is inspected. Descriptor discovery now tests whether the proc entry exists without reading its target. The device, inode and mount-ID checks still bind the newly opened descriptor. That correction exposed two existing warnings for expected missing entries and name collisions. Quiet existence and link probes handle those paths, while the actual file open remains exclusive and the operation still verifies the mount and entry. A dangling symlink regression checks that an absent target still fails closed.
+
+The six mount unit cases passed with 79 assertions and zero warnings. A guarded serial rerun passed all 29 storage and lifecycle cases with 439 assertions and zero warnings. An earlier pair of test invocations overlapped and caused migration collisions inside the disposable schema. Both processes exited before the database guard and serial rerun. The missing-mount script rejected the operation and verified that the underlying directory stayed empty. Live CIFS remains a hosted gate because this workspace lacks the native mount tools. The MySQL log contains historical `sha256_password` plugin deprecations, distinct from the five PHP storage warnings. No database authentication setting changed.
+
+```sh
+APP_ENV=testing PAO_DISABLE=1 vendor/bin/pest tests/Unit/SambaMountTest.php --display-warnings --fail-on-warning --colors=never
+APP_ENV=testing PAO_DISABLE=1 vendor/bin/pest tests/Feature/{SambaProvisioning,SambaUpload,CaseStorageLock,SambaIncident,ExpedientLifecycle}Test.php tests/Integration/{CombinedCaseStorage,StandaloneSambaAuthorization}Test.php --display-warnings --fail-on-warning --colors=never
+APP_ENV=testing bash scripts/testing/storage.sh --check-unmounted
+```

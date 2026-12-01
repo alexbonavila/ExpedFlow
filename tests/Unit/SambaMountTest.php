@@ -77,6 +77,7 @@ it('retains a partial copy and refuses unsafe paths, symlinks and a changed moun
     try {
         mkdir($fixture->root.'/EXPEDIENTES');
         symlink($fixture->root, $fixture->root.'/EXPEDIENTES/link');
+        symlink($fixture->root.'/absent', $fixture->root.'/EXPEDIENTES/dangling');
         $share = new MountedShare($fixture->configuration(), $fixture);
         $parent = $share->directory('EXPEDIENTES');
         $input = SambaFixture::stream(str_repeat('a', 1048577));
@@ -85,6 +86,7 @@ it('retains a partial copy and refuses unsafe paths, symlinks and a changed moun
         fclose($input);
         expect(filesize($fixture->root.'/EXPEDIENTES/partial.pdf'))->toBe(1048577);
         expect(fn () => $share->directory('EXPEDIENTES/link'))->toThrow(StorageFailure::class, Failure::Unsafe->value);
+        expect(fn () => $share->directory('EXPEDIENTES/dangling'))->toThrow(StorageFailure::class, Failure::Unsafe->value);
         expect(fn () => $share->directory('EXPEDIENTES/../other'))->toThrow(StorageFailure::class, Failure::Unsafe->value);
         expect(fn () => $share->directory('EXPEDIENTES/partial.pdf'))->toThrow(StorageFailure::class, Failure::Unsafe->value);
         expect($share->directory('EXPEDIENTES/missing'))->toBeNull();
