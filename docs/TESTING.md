@@ -551,3 +551,28 @@ EXPEDFLOW_TEST_PORT=8017 npm run test:e2e -- e2e/spa-administration.spec.ts e2e/
 ```
 
 All 15 focused reruns passed. Together with the consolidated run, the current tests verify all 102 end-to-end scenarios and all 36 axe scenarios, covering the accepted Phase M, N and O flows and the integrated Phase P calendar and tables. Local Firefox used the managed content sandbox override and writable profile paths. Local WebKit used the pinned browser and workspace libraries with the documented host cache preflight override. The hosted checks use the repository configuration for all three engines. Real CIFS remains a mandatory hosted check on the exact Phase P candidate. No candidate mutation execution or mutation evidence preparation was performed.
+
+## Phase Q validation inventory
+
+### Q01 accepted baseline and traceability
+
+PR #24 was merged by the owner at `81522fe32453801e9b86d12ba34789fc87464eaf`. The protected branch and accepted candidate `3f12920a6c5280b38f4492e67f9e9aa2bfb8ecec` both have tree `09a462162fb13a8626789f0f6db7ce48efc7396a`. GitHub reported success for all 13 mandatory jobs, including real CIFS and `quality-gate`, on candidate workflow `46531091109` and protected-main workflow `46532400199`, both attempt 1. Phase P suspended mutation and its PR and push events skipped the extended checks. The branch rules require a PR and the strict, up-to-date `quality-gate` check, prohibit deletion and non-fast-forward updates. [Phase P candidate](https://github.com/alexbonavila/ExpedFlow/actions/runs/46531091109) · [Protected main](https://github.com/alexbonavila/ExpedFlow/actions/runs/46532400199)
+
+Phase P recorded 406 PHP cases including five Samba warnings, 9,718 assertions, 97.2% line and 100% measurable type coverage, 104 integration and 22 contract cases, 137 Vitest cases, 102 E2E cases and 36 axe cases. These are historical comparison results. Q starts with PHP 8.4.28 and Xdebug 3.4.5, Composer 2.8.8 locally, MySQL 8.4.13 on the accepted image pin, Node 24.22.3 and npm 11.19.1. The dedicated loopback MySQL guard passed. Installed dependencies match the baseline lockfiles, including Laravel 13.44.1, Pest 5.3.7, PHPUnit 13.4.7, OpenAPI PSR-7 Validator 0.24, Playwright 1.65.1 and the accepted SortableJS, FullCalendar, Temporal and TanStack pins. The locked k6, ZAP and Gitleaks images and pinned Playwright Firefox/WebKit files are present. The workspace lacks `mount.cifs` and `sudo`, so native CIFS requires the hosted Linux job.
+
+| Requirement | Existing executable evidence to verify |
+| --- | --- |
+| R01 Single installation and scope | `ApplicationTest`, `SpaRoutingTest` and `SecurityHeadersTest` exercise shell, test route and security boundaries. Operational deployment verification belongs to R. |
+| R02 Identity, effective grants and locales | `SessionIdentityTest`, `PasswordRecoveryTest`, `PersonalTokenTest`, `UserAuthorizationTest`, `RoleManagementTest`, `IdentityLocalizationTest`, `ConcurrentIdentityTest` and SPA auth, administration and recovery specs. |
+| R03 Client catalog and use | `ClientCatalogTest`, `ExpedientApiTest`, `CatalogContentionTest` and the case browser spec. |
+| R04 Types, templates, cases and annual numbering | `ExpedientTypeCatalogTest`, `TaskTemplateCatalogTest`, `TemplateCopyTest`, `ExpedientApiTest` and `ExpedientContentionTest`. |
+| R05 Tasks, assignment, comments and checklists | `TaskApiTest`, `TaskAssigneeTest`, `TaskCommentTest`, `TaskChecklistTest`, `TaskAuditTest`, `TaskContentionTest` and the task board browser spec. |
+| R06 Shared status catalog | `StatusCatalogTest`, `TaskCatalogIntegrationTest`, `CatalogContentionTest` and administration browser scenarios. |
+| R07 Private case and shared task boards | `PersonalKanbanTest`, `TaskContentionTest`, `phase-o-ordering.test.ts` and two-session `spa-boards.spec.ts`. |
+| R08 Tags, tables, CSV and calendars | `TagCatalogTest`, `ApiListQueryTest`, `TaskCalendarTest`, Phase P frontend tests and real browser calendar and CSV tests. |
+| R09 Lifecycle and record integrity | `ExpedientLifecycleTest`, `TaskLifecycleTest`, `DeletionAuthorizationTest`, `TaskContentionTest` and case and board browser specs. |
+| R10 Samba, upload and recovery | `SambaMountTest`, `SambaProvisioningTest`, `SambaUploadTest`, `CaseStorageLockTest`, `CombinedCaseStorageTest`, case browser storage flow and separately hosted `SambaCifsTest`. |
+| R11 Audit and incidents | `AuditRecorderTest`, `AuditRetentionTest`, domain audit suites, `SambaIncidentTest`, Phase J contract coverage and the audit browser flow. Incident retention remains an owner decision. |
+| R12 Versioned API and quality | `ApiV1SpecificationTest` and phase contract suites across 107 OpenAPI operations on 68 paths and 39 permission keys. CI requires line/types, database/contract, frontend, three browsers, axe, security, CodeQL, build and real CIFS evidence. |
+
+The focused Q work covers duplicate civil validation and scoped transport, backend transaction and contract parity, cross-feature browser lifecycle, the five Samba warnings, representative authenticated performance, CSP resource warnings, upstream alert access and authenticated passive coverage. Q08 restores the existing mutation planner and evidence-verification policy. Scheduled, release and manual runs must exercise extended runtime checks. Exact final acceptance requires a fresh full run followed by the incremental PR gate. The mutation impact and plan artifacts retain seven days, mutation history retains 90 days, and verified static evidence retains 30 days.
