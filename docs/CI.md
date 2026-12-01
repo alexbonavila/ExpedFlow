@@ -2,11 +2,19 @@
 
 ## Active mutation policy
 
-The owner suspended mutation testing until Phase Q starting in M10. `EXPEDFLOW_MUTATION_POLICY=suspended-until-q` applies to pull requests, pushes to `main`, schedules, published releases and manual dispatches. The backend job continues ordinary line and type coverage and reports the policy in the run summary. The workflow skips mutation impact preparation and upload, historical discovery, planning, workers and aggregation.
+Phase Q sets `EXPEDFLOW_MUTATION_POLICY=enabled`. The backend job reports this policy on every event and uploads candidate-bound mutation impact for events that plan mutations. Core checks include native CIFS and remain required on every event. The existing protected-base verifier can reuse only eligible backend static evidence on pull requests.
 
-Manual dispatch runs without mutation inputs and retains performance and dynamic security checks. GitHub rejects the former `mutation_mode` and `mutation_shards` inputs on the suspended workflow. The quality gate requires the policy report and skipped outcomes for all three mutation jobs. It continues requiring the exact job inventory, successful core jobs and event-specific outcomes for performance and ZAP. Missing, failed, cancelled and unexpectedly skipped required checks fail the gate. The 90% PHP line and 100% measurable type coverage gates stay active.
+| Event | Mutation mode | Maximum workers | k6 and passive ZAP |
+|---|---|---:|---|
+| Pull request | Incremental with verified history | 8 | Skipped |
+| Protected `main` push | Skipped | 0 | Skipped |
+| Daily schedule at 02:17 UTC | Full | 8 | Required |
+| Published release | Full | 8 | Required |
+| Manual dispatch | Full by default, incremental offered | 8 by default, 4 offered | Required |
 
-Existing mutation history remains under its established retention. The planner, workers, verifier, classifier, reconciliation code, infrastructure regression tests and 80% score threshold remain available. Re-enable mutation in Phase Q and require a complete fresh inventory before acceptance. Restore the incremental policy for subsequent development after establishing the new baseline. Earlier sections record historical execution modes, commands and benchmarks. The warm incremental benchmark can resume after Phase Q.
+The manual inputs are `mutation_mode` and `mutation_shards`. The current default branch still exposes the historical M10 dispatch interface, so dispatch the first Q candidate without inputs and verify the resulting branch run. Require a fresh evaluation of the entire nonempty inventory and zero reused entries. On owner follow-up after the exact run succeeds, open the automatic incremental PR on that same candidate. The existing history verifier governs reuse.
+
+The gate requires the exact job inventory, backend policy and suite outputs, successful required jobs and candidate/tree/run/attempt binding. It validates the event mode, the selected worker ceiling, full inventory reconciliation and the 80% global and fresh mutation thresholds. The 90% PHP line and 100% measurable type coverage thresholds stay active. M10's historical suspension and evidence remain documented below.
 
 ## Objective
 
@@ -27,7 +35,7 @@ Configure GitHub Actions after establishing Laravel and the repository in A and 
 | e2e | Playwright, MySQL, temporary server and production build in Chromium, Firefox and WebKit | PR, push to main, nightly |
 | accessibility | axe-core on actual harness or application pages | PR, push to main, nightly |
 | storage-integration | Disposable Samba, a smoke test and real tests as they become available | PR, push to main, nightly |
-| mutation | Pest Mutation with a retained 80% threshold | Suspended on all events until Phase Q |
+| mutation | Pest Mutation with an 80% threshold | Pull request, schedule, release, manual dispatch |
 | performance | k6, a performance budget and a synthetic dataset | Nightly and release |
 | dynamic-security | OWASP ZAP against an authorized temporary instance | Nightly and release |
 | quality-gate | Explicit aggregate of mandatory results | PR, push to main |
@@ -78,7 +86,7 @@ Run all applicable checks on a specific commit. Use real PHP, MySQL, Vue, browse
 
 ## ExpedFlow CI configuration
 
-ExpedFlow CI runs on pull requests, pushes to `main`, a daily UTC schedule, release publication and manual dispatch. All events require the core jobs. Performance and passive ZAP are required for scheduled, release and manual events. Main pushes run core checks. The aggregate gate checks the exact job inventory and required outcomes, including the expected mutation skips under the active M10 policy.
+ExpedFlow CI runs on pull requests, pushes to `main`, a daily UTC schedule, release publication and manual dispatch. All events require the core jobs. Performance and passive ZAP are required for scheduled, release and manual events. Main pushes run core checks. The aggregate gate checks the exact job inventory and required outcomes, including the event-specific mutation mode and the expected mutation skips on protected main pushes.
 
 The backend test job runs each Pest suite once and captures line coverage, type coverage and JUnit. The `database-tests` and `api-contract` jobs verify the nonempty Integration and Contract suite outcomes from that report. Each job that uses MySQL gets a separate service. It provisions a random password for the restricted testing account and passes values to later steps through the GitHub environment file with masking. Keep all credentials and reports scoped to synthetic data. Frontend and browser jobs install from the npm lock. The E2E and accessibility jobs each install all three browser engines. CodeQL analyzes JavaScript and TypeScript in a dedicated job. Laravel PHP gets Larastan, Pest and the dependency audit.
 

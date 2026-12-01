@@ -574,7 +574,9 @@ class WorkflowGateTest(unittest.TestCase):
             mode = "incremental" if event == "pull_request" else "full"
             outcomes["mutation-plan"]["outputs"] = {"work": "yes", "mode": mode}
             outcomes["backend-quality"]["outputs"] = {"record": self.record("fresh", check="backend-quality")}
-            outcomes["backend-tests"]["outputs"] = {"database": "passed", "contract": "passed"}
+            outcomes["backend-tests"]["outputs"] = {
+                "database": "passed", "contract": "passed", "mutation_policy": "enabled",
+            }
             outcomes["mutation"]["outputs"] = {"record": self.record(
                 mode, total=100, fresh=100, reused=0, detected=83, fresh_detected=83, workers=8
             )}
@@ -587,7 +589,24 @@ class WorkflowGateTest(unittest.TestCase):
                 for name in mutation + extended:
                     self.assertNotEqual(self.run_gate(gate, event, outcomes | {name: {"result": "failure"}}), 0)
                     self.assertNotEqual(self.run_gate(gate, event, {k: v for k, v in outcomes.items() if k != name}), 0)
+                for policy in (None, "suspended-until-q", "unknown"):
+                    backend = dict(outcomes["backend-tests"]["outputs"])
+                    if policy is None:
+                        del backend["mutation_policy"]
+                    else:
+                        backend["mutation_policy"] = policy
+                    bad = outcomes | {"backend-tests": {"result": "success", "outputs": backend}}
+                    self.assertNotEqual(self.run_gate(gate, event, bad), 0)
+                if event != "workflow_dispatch":
+                    self.assertNotEqual(self.run_gate(gate, event, outcomes, "incremental"), 0)
+                    self.assertNotEqual(self.run_gate(gate, event, outcomes, dispatch_shards="4"), 0)
                 if event != "push":
+                    self.assertNotEqual(self.run_gate(gate, event, outcomes | {
+                        "mutation-plan": {"result": "skipped"},
+                    }), 0)
+                    self.assertNotEqual(self.run_gate(gate, event, outcomes | {
+                        "mutation": {"result": "cancelled"},
+                    }), 0)
                     skipped = outcomes | {"mutation-shards": {"result": "skipped"}}
                     self.assertNotEqual(self.run_gate(gate, event, skipped), 0)
                     skipped["mutation-plan"] = {"result": "success", "outputs": {"work": "no", "mode": mode}}
@@ -642,6 +661,7 @@ class WorkflowGateTest(unittest.TestCase):
                 if event == "workflow_dispatch":
                     for mode in ("full", "incremental"):
                         self.assertNotEqual(self.run_gate(gate, event, outcomes, mode, policy), 0)
+                    self.assertNotEqual(self.run_gate(gate, event, outcomes, policy=policy, dispatch_shards="4"), 0)
                 if extended_result == "skipped":
                     for job in extended:
                         bad = outcomes | {job: {"result": "success"}}
@@ -664,7 +684,9 @@ class WorkflowGateTest(unittest.TestCase):
         outcomes = dict.fromkeys(required, {"result": "success"})
         outcomes |= {
             "backend-quality": {"result": "success", "outputs": {"record": static}},
-            "backend-tests": {"result": "success", "outputs": {"database": "passed", "contract": "passed"}},
+            "backend-tests": {"result": "success", "outputs": {
+                "database": "passed", "contract": "passed", "mutation_policy": "enabled",
+            }},
             "mutation-plan": {"result": "success", "outputs": {"work": "no", "mode": "incremental"}},
             "mutation": {"result": "success", "outputs": {"record": mutation}},
             **dict.fromkeys(("mutation-shards", "performance", "dynamic-security"), {"result": "skipped"}),
@@ -695,12 +717,57 @@ class WorkflowGateTest(unittest.TestCase):
         self.assertEqual(self.run_gate(gate, "workflow_dispatch", extended, "incremental"), 0)
         self.assertNotEqual(self.run_gate(gate, "workflow_dispatch", extended, "full"), 0)
 
+    def test_manual_choices_bind_the_mode_and_worker_limit_to_current_evidence(self):
+        gate = Path(__file__).with_name("quality-gate.sh")
+        jobs = (
+            "backend-quality", "backend-tests", "database-tests", "frontend-quality", "frontend-tests",
+            "api-contract", "security", "codeql", "build", "e2e", "accessibility", "storage-integration",
+            "mutation-plan", "mutation-shards", "mutation", "performance", "dynamic-security",
+        )
+        event = "workflow_dispatch"
+        outcomes = dict.fromkeys(jobs, {"result": "success"})
+        outcomes["backend-quality"] = {"result": "success", "outputs": {
+            "record": self.record("fresh", check="backend-quality"),
+        }}
+        outcomes["backend-tests"] = {"result": "success", "outputs": {
+            "database": "passed", "contract": "passed", "mutation_policy": "enabled",
+        }}
+        for mode, fresh in (("full", 100), ("incremental", 50)):
+            outcomes["mutation-plan"] = {"result": "success", "outputs": {"work": "yes", "mode": mode}}
+            for workers in (4, 8):
+                record = {
+                    "total": 100, "fresh": fresh, "reused": 100 - fresh, "workers": workers,
+                    "detected": 85, "fresh_detected": 85 if mode == "full" else 40,
+                }
+                outcomes["mutation"] = {"result": "success", "outputs": {"record": self.record(mode, **record)}}
+                with self.subTest(mode=mode, workers=workers):
+                    self.assertEqual(self.run_gate(gate, event, outcomes, mode, dispatch_shards="8"), 0)
+                    self.assertEqual(self.run_gate(gate, event, outcomes, mode, dispatch_shards="4") == 0, workers == 4)
+                    for invalid in ("0", "04", "5", "9", "8; true"):
+                        self.assertNotEqual(self.run_gate(gate, event, outcomes, mode, dispatch_shards=invalid), 0)
+                    for invalid in ("skipped", "FULL", "incremental; true"):
+                        self.assertNotEqual(self.run_gate(gate, event, outcomes, invalid), 0)
+                    for invalid in (
+                        {"workers": 9}, {"workers": 0}, {"detected": 79, "fresh_detected": 39},
+                        {"fresh_detected": 39}, {"attempt": "2"},
+                        {"candidate": {"commit": "a" * 40, "tree": "f" * 40}},
+                    ):
+                        bad = outcomes | {"mutation": {"result": "success", "outputs": {
+                            "record": self.record(mode, **(record | invalid)),
+                        }}}
+                        self.assertNotEqual(self.run_gate(gate, event, bad, mode), 0)
+                    if mode == "full":
+                        bad = outcomes | {"mutation": {"result": "success", "outputs": {
+                            "record": self.record(mode, **(record | {"fresh": 95, "reused": 5})),
+                        }}}
+                        self.assertNotEqual(self.run_gate(gate, event, bad, mode), 0)
+
     @staticmethod
-    def run_gate(gate, event, outcomes, dispatch_mode="", policy="enabled"):
+    def run_gate(gate, event, outcomes, dispatch_mode="", policy="enabled", dispatch_shards=""):
         return subprocess.run(
             ["bash", str(gate), event, "a" * 40, "b" * 40],
             env=dict(os.environ, GITHUB_RUN_ID="68", GITHUB_RUN_ATTEMPT="1",
                      EXPEDFLOW_MUTATION_POLICY=policy, DISPATCH_MUTATION_MODE=dispatch_mode,
-                     NEEDS_RESULTS=json.dumps(outcomes)),
+                     DISPATCH_MUTATION_SHARDS=dispatch_shards, NEEDS_RESULTS=json.dumps(outcomes)),
             capture_output=True, check=False,
         ).returncode
