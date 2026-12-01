@@ -1,8 +1,9 @@
 import { inject, type InjectionKey } from 'vue'
 import { ApiError, isObject } from '../api'
 import { isCaseCode, isId } from '../cases/contracts'
-import { list, resource, type Decoder } from '../cases/decoders'
-import { isCivilDate, isCivilTime, type CalendarRange } from './civil-date'
+import { resource, uniqueList, type Decoder } from '../cases/decoders'
+import { clockTime } from '../civil-schedule'
+import { isCivilDate, type CalendarRange } from './civil-date'
 
 export const calendarPermissions = [
     'expedients.view',
@@ -55,7 +56,7 @@ const task: Decoder<CalendarTask> = (value) => {
         hasText(expedient_name) &&
         hasText(name) &&
         isCivilDate(scheduled_date) &&
-        (scheduled_time === null || isCivilTime(scheduled_time)) &&
+        (scheduled_time === null || clockTime(scheduled_time, true)) &&
         all_day === (scheduled_time === null)
     ) {
         return {
@@ -72,11 +73,10 @@ const task: Decoder<CalendarTask> = (value) => {
 }
 
 function decodeCalendar(range: CalendarRange): Decoder<CalendarTask[]> {
-    const decode = resource(list(task))
+    const decode = resource(uniqueList(task))
     return (value) => {
         const tasks = decode(value)
-        if (!tasks || new Set(tasks.map(({ id }) => id)).size !== tasks.length)
-            return
+        if (!tasks) return
         if (
             tasks.every(
                 ({ scheduled_date }) =>

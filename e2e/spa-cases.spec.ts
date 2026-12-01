@@ -131,6 +131,15 @@ test('creates and edits a case, copies its blueprint, retries storage and upload
     createAccount,
 }) => {
     test.setTimeout(60_000)
+    const blockedImages: string[] = []
+    page.on('console', (message) => {
+        if (
+            /img-src/i.test(message.text()) &&
+            /data:image/i.test(message.text())
+        ) {
+            blockedImages.push(message.text())
+        }
+    })
     const actor = createAccount('ordinary')
     const prefix = actor.scope + '-n-'
     actor.createType('checklist')
@@ -148,6 +157,8 @@ test('creates and edits a case, copies its blueprint, retries storage and upload
     const id = (name: string) => page.locator(`#case-form-${name}`)
     await page.getByLabel('Name', { exact: true }).fill(prefix + 'case')
     await id('expedient_type_id').selectOption({ label: actor.scope + '-type' })
+    await expect(id('expedient_type_id')).toHaveCSS('background-image', 'none')
+    expect(blockedImages).toEqual([])
     await id('requester_client_id').selectOption({
         label: prefix + 'requester',
     })
@@ -244,7 +255,11 @@ test('creates and edits a case, copies its blueprint, retries storage and upload
     expect(readFileSync(target)).toEqual(sample.buffer)
 
     await page.getByRole('link', { name: 'View case', exact: true }).click()
-    await page.getByRole('checkbox', { name: prefix + 'label' }).check()
+    const label = page.getByRole('checkbox', { name: prefix + 'label' })
+    await label.check()
+    await expect(label).toBeChecked()
+    await expect(label).toHaveCSS('background-image', 'none')
+    expect(blockedImages).toEqual([])
     await page.getByRole('button', { name: 'Save tags' }).click()
     await expect(page.getByText('Tag membership saved.')).toBeVisible()
     await expect(page.locator('dl')).toContainText(prefix + 'label')

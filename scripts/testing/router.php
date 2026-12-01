@@ -1,8 +1,10 @@
 <?php
 
 use App\Support\Samba\MountVerifier;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\BootProviders;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
 use Tests\Support\SambaFixture;
 use Tests\Support\TestingDatabase;
@@ -37,25 +39,39 @@ if (is_string($asset) && is_file($asset) && (in_array($asset, $staticFiles, true
 }
 
 $storage = getenv('EXPEDFLOW_BROWSER_STORAGE_ROOT');
-if ($storage === false || $storage === '') {
+$hasStorage = is_string($storage) && $storage !== '';
+$profile = getenv('EXPEDFLOW_PROFILE_READS') === '1' && is_string($uri)
+    && str_starts_with($uri, '/api/v1/') && ($_SERVER['REQUEST_METHOD'] ?? null) === 'GET';
+if (! $hasStorage && ! $profile) {
     require $public.'/index.php';
 
     return;
 }
 if (PHP_SAPI !== 'cli-server' || getenv('APP_ENV') !== 'testing'
     || ($_SERVER['REMOTE_ADDR'] ?? null) !== '127.0.0.1'
-    || preg_match('~^/tmp/expedflow-browser-[a-f0-9]{24}$~D', $storage) !== 1
-    || realpath($storage) !== $storage || (fileperms($storage) & 0777) !== 0700) {
+    || ($hasStorage && (preg_match('~^/tmp/expedflow-browser-[a-f0-9]{24}$~D', $storage) !== 1
+        || realpath($storage) !== $storage || (fileperms($storage) & 0777) !== 0700))) {
     throw new RuntimeException('Refusing browser storage outside the guarded loopback fixture.');
 }
 
 define('LARAVEL_START', microtime(true));
 require $public.'/../vendor/autoload.php';
 $app = require $public.'/../bootstrap/app.php';
-$app->afterBootstrapping(BootProviders::class, function (Application $app) use ($storage): void {
-    TestingDatabase::assertSafe($app);
-    $fixture = new SambaFixture($storage);
-    $app['config']->set('samba', $fixture->settings());
-    $app->instance(MountVerifier::class, $fixture);
+$app->afterBootstrapping(BootProviders::class, function (Application $app) use ($storage, $hasStorage, $profile): void {
+    if ($hasStorage) {
+        TestingDatabase::assertSafe($app);
+        $fixture = new SambaFixture($storage);
+        $app['config']->set('samba', $fixture->settings());
+        $app->instance(MountVerifier::class, $fixture);
+    }
+    if ($profile) {
+        $queries = 0;
+        $app['events']->listen(QueryExecuted::class, static function () use (&$queries): void {
+            $queries++;
+        });
+        $app['events']->listen(RequestHandled::class, static function (RequestHandled $event) use (&$queries): void {
+            $event->response->headers->set('X-ExpedFlow-Test-Query-Count', (string) $queries);
+        });
+    }
 });
 $app->handleRequest(Request::capture());

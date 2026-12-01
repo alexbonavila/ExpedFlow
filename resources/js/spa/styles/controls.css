@@ -2,6 +2,16 @@
     width: auto;
 }
 
+/* Bootstrap embeds control indicators as data URLs. Use native indicators under CSP. */
+.expedflow-shell :is(.form-select, .form-check-input) {
+    appearance: auto;
+    background-image: none;
+}
+
+.expedflow-shell .form-check-input {
+    accent-color: var(--expedflow-primary);
+}
+
 /* Resolve contrasting foreground and background pairs together. */
 .expedflow-shell .btn {
     --bs-btn-focus-box-shadow: none;

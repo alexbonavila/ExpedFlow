@@ -39,7 +39,7 @@ final class PinnedDirectory
                 throw new StorageFailure(Failure::Unsafe);
             }
 
-            foreach (array_diff_key(self::descriptors(), $before) as $descriptor => $_target) {
+            foreach (array_diff(self::descriptors(), $before) as $descriptor) {
                 $fd = '/proc/self/fd/'.$descriptor;
                 $info = @file_get_contents('/proc/self/fdinfo/'.$descriptor);
                 $stat = @stat($fd);
@@ -55,7 +55,7 @@ final class PinnedDirectory
         }
     }
 
-    /** @return array<int, string> */
+    /** @return list<int> */
     private static function descriptors(): array
     {
         $entries = @scandir('/proc/self/fd');
@@ -64,11 +64,15 @@ final class PinnedDirectory
         }
         $descriptors = [];
         foreach ($entries as $entry) {
-            if (ctype_digit($entry)) {
-                $target = @readlink('/proc/self/fd/'.$entry);
-                if ($target !== false) {
-                    $descriptors[(int) $entry] = $target;
-                }
+            if (! ctype_digit($entry)) {
+                continue;
+            }
+
+            // The scan's own descriptor closes before scandir returns.
+            $fd = '/proc/self/fd/'.$entry;
+            clearstatcache(true, $fd);
+            if (is_link($fd)) {
+                $descriptors[] = (int) $entry;
             }
         }
 

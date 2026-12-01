@@ -1,7 +1,12 @@
 import { action, isObject, type RequestOptions } from '../api'
 import { isId } from '../cases/contracts'
-import { uniqueList } from '../boards/requests'
-import { named, resource, utcInstant, type Decoder } from '../cases/decoders'
+import {
+    named,
+    resource,
+    uniqueList,
+    utcInstant,
+    type Decoder,
+} from '../cases/decoders'
 import {
     assignees,
     optionalInstant,

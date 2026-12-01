@@ -9,13 +9,23 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      mutation_mode:
+        description: Mutation validation mode
+        type: choice
+        options: [incremental, full]
+        default: full
+      mutation_shards:
+        description: Maximum number of isolated mutation runners
+        type: choice
+        options: ['4', '8']
+        default: '8'
 
 permissions:
   contents: read
 
 env:
-  # Owner-authorized through Phase Q. The gate reads this same policy.
-  EXPEDFLOW_MUTATION_POLICY: suspended-until-q
+  EXPEDFLOW_MUTATION_POLICY: enabled
   MUTATION_REF_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
   MUTATION_REF_BASE: ${{ github.event.pull_request.base.sha || '' }}
   MUTATION_TRUSTED_BRANCH: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.head_ref || github.ref_name) || '' }}
@@ -435,10 +445,12 @@ jobs:
           path: test-results/mutation-impact
       - id: plan
         env:
-          SHARD_COUNT: '8'
-          MUTATION_MODE: ${{ github.event_name == 'pull_request' && 'incremental' || 'full' }}
+          SHARD_COUNT: ${{ (github.event_name == 'workflow_dispatch' && inputs.mutation_shards) || '8' }}
+          MUTATION_MODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.mutation_mode) || (github.event_name == 'pull_request' && 'incremental') || 'full' }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          case "$SHARD_COUNT" in 4|8) ;; *) echo "Invalid mutation worker count." >&2; exit 1 ;; esac
+          case "$MUTATION_MODE" in full|incremental) ;; *) echo "Invalid mutation mode." >&2; exit 1 ;; esac
           mkdir -p test-results/mutation
           python3 scripts/testing/mutation.py plan test-results/mutation/plan.json "$SHARD_COUNT" \
             --mode "$MUTATION_MODE" --impact test-results/mutation-impact/mutation-impact.json
@@ -452,7 +464,7 @@ jobs:
 
   mutation-shards:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 180
     needs: [backend-tests, mutation-plan]
     if: needs.backend-tests.outputs.mutation_policy == 'enabled' && needs.mutation-plan.outputs.work == 'yes'
     strategy:
@@ -673,6 +685,8 @@ jobs:
       - name: Evaluate every required result
         env:
           NEEDS_RESULTS: ${{ toJSON(needs) }}
+          DISPATCH_MUTATION_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mutation_mode || '' }}
+          DISPATCH_MUTATION_SHARDS: ${{ github.event_name == 'workflow_dispatch' && inputs.mutation_shards || '' }}
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          bash scripts/testing/quality-gate.sh "$GITHUB_EVENT_NAME" "$GITHUB_SHA" "$(git rev-parse HEAD^{tree})"
+          bash scripts/testing/quality-gate.sh "$GITHUB_EVENT_NAME" "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')"

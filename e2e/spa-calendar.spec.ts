@@ -372,6 +372,19 @@ test('calendar rejects malformed data and clears on expiry and account changes @
         page.getByRole('heading', { name: 'Peer only', exact: true }),
     ).toBeVisible()
     await expect(control(page, 'Edit task')).toHaveCount(0)
+
+    await page.getByRole('link', { name: title }).click()
+    await control(page, 'Agenda').click()
+    await expect(agenda(page)).toContainText('Peer only')
+    peer.calendarGrants('calendar.view')
+    const forbidden = page.waitForResponse(calendarResponse)
+    await control(page, 'Refresh records').click()
+    expect((await forbidden).status()).toBe(403)
+    await expect(page.getByRole('alert')).toContainText(
+        'You do not have permission',
+    )
+    await expect(agenda(page)).toHaveCount(0)
+    await expect(page.getByRole('link', { name: title })).toHaveCount(0)
 })
 
 test('calendar grid and agenda support keyboard focus and axe @a11y @calendar', async ({

@@ -34,6 +34,17 @@ export function list<T>(decode: Decoder<T>): Decoder<T[]> {
     }
 }
 
+export function uniqueList<T extends { id: number }>(
+    decode: Decoder<T>,
+): Decoder<T[]> {
+    const decodeList = list(decode)
+    return (value) => {
+        const items = decodeList(value)
+        if (items && new Set(items.map(({ id }) => id)).size === items.length)
+            return items
+    }
+}
+
 export function scoped<T extends { id: number }>(
     decode: Decoder<T>,
     id: number,

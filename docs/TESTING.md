@@ -551,3 +551,137 @@ EXPEDFLOW_TEST_PORT=8017 npm run test:e2e -- e2e/spa-administration.spec.ts e2e/
 ```
 
 All 15 focused reruns passed. Together with the consolidated run, the current tests verify all 102 end-to-end scenarios and all 36 axe scenarios, covering the accepted Phase M, N and O flows and the integrated Phase P calendar and tables. Local Firefox used the managed content sandbox override and writable profile paths. Local WebKit used the pinned browser and workspace libraries with the documented host cache preflight override. The hosted checks use the repository configuration for all three engines. Real CIFS remains a mandatory hosted check on the exact Phase P candidate. No candidate mutation execution or mutation evidence preparation was performed.
+
+## Phase Q validation inventory
+
+### Q01 accepted baseline and traceability
+
+PR #24 was merged by the owner at `81522fe32453801e9b86d12ba34789fc87464eaf`. The protected branch and accepted candidate `3f12920a6c5280b38f4492e67f9e9aa2bfb8ecec` both have tree `09a462162fb13a8626789f0f6db7ce48efc7396a`. GitHub reported success for all 13 mandatory jobs, including real CIFS and `quality-gate`, on candidate workflow `46531091109` and protected-main workflow `46532400199`, both attempt 1. Phase P suspended mutation and its PR and push events skipped the extended checks. The branch rules require a PR and the strict, up-to-date `quality-gate` check, prohibit deletion and non-fast-forward updates. [Phase P candidate](https://github.com/alexbonavila/ExpedFlow/actions/runs/46531091109) · [Protected main](https://github.com/alexbonavila/ExpedFlow/actions/runs/46532400199)
+
+Phase P recorded 406 PHP cases including five Samba warnings, 9,718 assertions, 97.2% line and 100% measurable type coverage, 104 integration and 22 contract cases, 137 Vitest cases, 102 E2E cases and 36 axe cases. These are historical comparison results. Q starts with PHP 8.4.28 and Xdebug 3.4.5, Composer 2.8.8 locally, MySQL 8.4.13 on the accepted image pin, Node 24.22.3 and npm 11.19.1. The dedicated loopback MySQL guard passed. Installed dependencies match the baseline lockfiles, including Laravel 13.44.1, Pest 5.3.7, PHPUnit 13.4.7, OpenAPI PSR-7 Validator 0.24, Playwright 1.65.1 and the accepted SortableJS, FullCalendar, Temporal and TanStack pins. The locked k6, ZAP and Gitleaks images and pinned Playwright Firefox/WebKit files are present. The workspace lacks `mount.cifs` and `sudo`, so native CIFS requires the hosted Linux job.
+
+| Requirement | Existing executable evidence to verify |
+| --- | --- |
+| R01 Single installation and scope | `ApplicationTest`, `SpaRoutingTest` and `SecurityHeadersTest` exercise shell, test route and security boundaries. Operational deployment verification belongs to R. |
+| R02 Identity, effective grants and locales | `SessionIdentityTest`, `PasswordRecoveryTest`, `PersonalTokenTest`, `UserAuthorizationTest`, `RoleManagementTest`, `IdentityLocalizationTest`, `ConcurrentIdentityTest` and SPA auth, administration and recovery specs. |
+| R03 Client catalog and use | `ClientCatalogTest`, `ExpedientApiTest`, `CatalogContentionTest` and the case browser spec. |
+| R04 Types, templates, cases and annual numbering | `ExpedientTypeCatalogTest`, `TaskTemplateCatalogTest`, `TemplateCopyTest`, `ExpedientApiTest` and `ExpedientContentionTest`. |
+| R05 Tasks, assignment, comments and checklists | `TaskApiTest`, `TaskAssigneeTest`, `TaskCommentTest`, `TaskChecklistTest`, `TaskAuditTest`, `TaskContentionTest` and the task board browser spec. |
+| R06 Shared status catalog | `StatusCatalogTest`, `TaskCatalogIntegrationTest`, `CatalogContentionTest` and administration browser scenarios. |
+| R07 Private case and shared task boards | `PersonalKanbanTest`, `TaskContentionTest`, `phase-o-ordering.test.ts` and two-session `spa-boards.spec.ts`. |
+| R08 Tags, tables, CSV and calendars | `TagCatalogTest`, `ApiListQueryTest`, `TaskCalendarTest`, Phase P frontend tests and real browser calendar and CSV tests. |
+| R09 Lifecycle and record integrity | `ExpedientLifecycleTest`, `TaskLifecycleTest`, `DeletionAuthorizationTest`, `TaskContentionTest` and case and board browser specs. |
+| R10 Samba, upload and recovery | `SambaMountTest`, `SambaProvisioningTest`, `SambaUploadTest`, `CaseStorageLockTest`, `CombinedCaseStorageTest`, case browser storage flow and separately hosted `SambaCifsTest`. |
+| R11 Audit and incidents | `AuditRecorderTest`, `AuditRetentionTest`, domain audit suites, `SambaIncidentTest`, Phase J contract coverage and the audit browser flow. Incident retention remains an owner decision. |
+| R12 Versioned API and quality | `ApiV1SpecificationTest` and phase contract suites across 107 OpenAPI operations on 68 paths and 39 permission keys. CI requires line/types, database/contract, frontend, three browsers, axe, security, CodeQL, build and real CIFS evidence. |
+
+The focused Q work covers duplicate civil validation and scoped transport, backend transaction and contract parity, cross-feature browser lifecycle, the five Samba warnings, representative authenticated performance, CSP resource warnings, upstream alert access and authenticated passive coverage. Q08 restores the existing mutation planner and evidence-verification policy. Scheduled, release and manual runs must exercise extended runtime checks. Exact final acceptance requires a fresh full run followed by the incremental PR gate. The mutation impact and plan artifacts retain seven days, mutation history retains 90 days, and verified static evidence retains 30 days.
+
+
+### Q03 Backend contract and transaction verification
+
+The canonical v1 document and Laravel endpoint families were checked through the full Contract directory, including the consumer-side schema validator. The guarded focused run also covered browser and bearer credentials, effective grants, account and role lifecycle, annual numbering, rejected case/task transitions, parent-scoped assignment and comments, checklist replacement, authored audit changes, bounded reads, calendar filtering and storage incidents. The MySQL contention cases exercised concurrent identity writes, numbering, case/status and catalog locks, task ordering and lifecycle. The run passed 162 tests with 7,389 assertions. Existing contention and rollback tests already verify the persisted state after failed writes.
+
+```sh
+APP_ENV=testing php tests/Support/check-database.php
+APP_ENV=testing php artisan test --compact tests/Contract tests/Feature/{SessionIdentity,PasswordRecovery,PersonalToken,RoleManagement,DeletionAuthorization,DomainAuthorization,ExpedientApi,ExpedientLifecycle,TemplateCopy,TaskAssignee,TaskComment,TaskChecklist,TaskCalendar,IdentityAudit,SambaIncident,ApiListQuery}Test.php tests/Integration/{AuditRetention,CatalogContention,ConcurrentIdentity,ExpedientContention,TaskContention}Test.php
+```
+
+### Q04 Cross-feature browser and accessibility verification
+
+The calendar browser test now revokes the calendar grant from the signed-in, read-only actor after an authorized task was visible. The next real refresh receives 403, clears protected event content and removes the calendar navigation entry after identity revalidation. This follows the existing malformed-response, expiry and account-switch assertions in the same scenario. The production route inventory contained no `_phase-b` route. The targeted Playwright run passed 12 cases across Chromium, Firefox and WebKit, covering permission revocation and stale calendar reads, calendar keyboard/axe, two-session board privacy and drag, and case and type CSV downloads. The full Phase M–P browser matrix remains part of Q09.
+
+```sh
+APP_ENV=production php artisan route:list --json --path=_phase-b
+EXPEDFLOW_TEST_PORT=8017 node_modules/.bin/playwright test e2e/spa-calendar.spec.ts e2e/spa-boards.spec.ts e2e/spa-phase-p-tables.spec.ts --grep 'calendar rejects|calendar grid|case preferences|sorts all applied' --workers=2
+```
+
+### Q05 Storage warnings and recovery
+
+Running Pest with `PAO_DISABLE=1` exposed the five baseline `readlink(): No such file or directory` warnings in `PinnedDirectory::descriptors`. The transient descriptor opened by `scandir` closes before the snapshot is inspected. Descriptor discovery now tests whether the proc entry exists without reading its target. The device, inode and mount-ID checks still bind the newly opened descriptor. That correction exposed two existing warnings for expected missing entries and name collisions. Quiet existence and link probes handle those paths, while the actual file open remains exclusive and the operation still verifies the mount and entry. A dangling symlink regression checks that an absent target still fails closed.
+
+The six mount unit cases passed with 79 assertions and zero warnings. A guarded serial rerun passed all 29 storage and lifecycle cases with 439 assertions and zero warnings. An earlier pair of test invocations overlapped and caused migration collisions inside the disposable schema. Both processes exited before the database guard and serial rerun. The missing-mount script rejected the operation and verified that the underlying directory stayed empty. Live CIFS remains a hosted gate because this workspace lacks the native mount tools. The MySQL log contains historical `sha256_password` plugin deprecations, distinct from the five PHP storage warnings. No database authentication setting changed.
+
+```sh
+APP_ENV=testing PAO_DISABLE=1 vendor/bin/pest tests/Unit/SambaMountTest.php --display-warnings --fail-on-warning --colors=never
+APP_ENV=testing PAO_DISABLE=1 vendor/bin/pest tests/Feature/{SambaProvisioning,SambaUpload,CaseStorageLock,SambaIncident,ExpedientLifecycle}Test.php tests/Integration/{CombinedCaseStorage,StandaloneSambaAuthorization}Test.php --display-warnings --fail-on-warning --colors=never
+APP_ENV=testing bash scripts/testing/storage.sh --check-unmounted
+```
+
+### Q06 Authenticated performance and bundle observations
+
+Run `bash scripts/testing/performance.sh` after building the frontend and checking the dedicated testing database. The pinned k6 image runs the existing welcome smoke with its original checks and thresholds, followed by three ordinary sessions for 30 seconds and a dedicated administrator session for 10 seconds. The sessions use CSRF and browser-style login and check identity, actor-specific assignment scope, counts and JSON responses. The transactional synthetic dataset contains 240 active cases, one trashed case, 1,200 active tasks, one independently trashed task, six statuses, 60 clients, 12 types, 12 tags, shared assignments, 60 comments, 60 checklist items and 20 case preferences hidden for one actor. The wrapper cleans up these records and credentials on exit. The authenticated engineering threshold is p95 below 1,000 ms for each operation, with at least 99% checks and fewer than 1% failed HTTP requests.
+
+The instrumented isolated run recorded 57 welcome requests at 10.88/s, 114 successful checks, no HTTP failures and p50/p95/p99 of 166/187/230 ms. Authenticated k6 recorded 284 requests at 7.06/s, 284 successful checks, no HTTP failures and p50/p95/p99 of 352/444/673 ms, including login. Per-operation measurements follow in milliseconds, bytes and SQL statements.
+
+| Operation | p50 | p95 | p99 | Payload p95 | SQL p95 |
+|---|---:|---:|---:|---:|---:|
+| Cases with tags | 246 | 584 | 769 | 149,446 | 10 |
+| Board | 355 | 413 | 434 | 22,791 | 9 |
+| Case detail | 362 | 401 | 406 | 543 | 9 |
+| Tasks | 365 | 389 | 394 | 2,163 | 11 |
+| Calendar | 393 | 413 | 436 | 114,866 | 8 |
+| Clients | 364 | 427 | 457 | 8,820 | 5 |
+| Types | 341 | 563 | 651 | 840 | 5 |
+| Tags | 329 | 407 | 598 | 1,932 | 5 |
+| Users | 113 | 173 | 390 | 602 | 5.15 |
+| Roles | 114 | 161 | 301 | 1,393 | 6 |
+
+`EXPEDFLOW_PROFILE_READS=1 EXPEDFLOW_MEASURE_BROWSER=1 bash scripts/testing/performance.sh` also captures diagnostic aggregate counts and local Chromium interactions. Profiling first exposed runner-dependent VU numbering and repeated database-guard work inside instrumented requests. Explicit actor indices and the existing server-start guard keep these measurements scoped and repeatable. Query counts remained bounded across the seeded records. The largest payloads were the tag-expanded case list and the 480 assigned calendar entries. Chromium measured 641 ms for server filtering, 20 ms for local filtering, 49 ms for the next page, 513 ms for opening the board, 630 ms for lazy calendar navigation and 498 ms for switching to agenda. These are isolated samples on the development server.
+
+The Q06 Vite manifest and gzip measurements in bytes were main JS 104,206/32,962, main CSS 311,956/43,483, shared table 41,046/12,179 and calendar JS 328,429/95,648 with CSS 17,010/3,778. Relative to P, main JS decreased 1,167 raw bytes and lazy calendar JS increased 415 raw bytes after the shared validation change. The browser requested the calendar chunk and its CSS on calendar navigation.
+
+### Q07 Security verification
+
+The guarded SecurityHeaders, SessionIdentity, DomainAuthorization, DeletionAuthorization, IdentityContract and AuthorizationContract suites passed 41 tests and 681 assertions. The case creation and tag membership regression reproduced the Bootstrap select data-image and passed after the centralized CSP-compatible control change in Chromium, Firefox and WebKit. The browser exercised selecting, checking, saving and clearing membership. PHP formatting and frontend lint, formatting and types passed.
+
+`bash scripts/testing/zap.sh` used the pinned scanner and production asset build on guarded loopback. The public spider discovered 13 URLs, with two informational rules and the existing confidence-zero root cookie finding. The authenticated plan verified both accounts with real CSRF and browser-style login and scanned 14 authenticated bearer API reads across 13 unique paths. Its sanitized report contained one site and zero alerts. Redacted Gitleaks found no leaks in 176 commits. The full npm audit failed on the Q07 pins. [Advisories and scope](SECURITY.md#phase-q-security-review)
+
+### Q08 Mutation workflow controls
+
+The 54-test infrastructure suite passed using `python3 -B -m unittest discover -s scripts/testing -p 'test_*.py'`. The tests cover all five event types, strict enabled and historical suspended policy binding, manual defaults and valid/invalid choices, both worker ceilings, nonmanual override rejection, full zero reuse, incremental zero work, failed or missing jobs, fresh/global thresholds and candidate/attempt reconciliation. Actionlint 1.7.12 with ShellCheck 0.10.0, standalone ShellCheck, Bash syntax and Action pin tests passed. The existing pinned Pest adapter, impact preparation, planner, worker and history reconciliation provide execution. The fresh full mutation run is reserved for the exact published Q10 candidate. [Event and acceptance policy](CI.md#active-mutation-policy)
+
+### Q09 Combined local verification
+
+The guarded coverage run passed 406 PHP tests and 9,720 assertions with zero failures, errors, skips or warnings. The JUnit report contains 53 Unit, 223 Feature, 104 Integration, four Architecture and 22 Contract cases. The suite-evidence check independently found successful, nonempty Integration and Contract reports. Pest displays 97.1% line coverage. Clover records 4,811 of 4,952 executable statements covered (97.15%). Measurable type coverage is 100%. The case count matches P. The dangling-link regression adds two assertions and all five previously warning-marked mount cases now pass. Mutation impact preparation succeeded from the full coverage XML and JUnit.
+
+The combined run passed all 137 Vitest cases across 25 files, ESLint, Prettier, Vue typing, Vite build, strict Composer validation, Pint, Larastan, the 54 tooling tests, Actionlint and ShellCheck. The Vite build still emits the optional `fontaine` optimized font fallback warning. The locked assets build and load successfully. Composer and production npm audits passed. The full npm audit exited 1 with the Critical development-only advisory and five Moderate entries. Redacted Gitleaks scanned 178 commits and found no leaks. The unmounted CIFS check refused the operation and left the underlying path empty. Native CIFS requires the hosted gate.
+
+```sh
+APP_ENV=testing php tests/Support/check-database.php
+APP_ENV=testing PAO_DISABLE=1 XDEBUG_MODE=coverage php -d memory_limit=512M vendor/bin/pest --coverage --min=90 --coverage-clover=coverage/clover.xml --coverage-xml=test-results/mutation-coverage --log-junit=test-results/phpunit.xml
+GITHUB_OUTPUT=/tmp/expedflow-q-suite-evidence python3 -B scripts/testing/suite-evidence.py
+APP_ENV=testing composer test:types
+python3 -B scripts/testing/mutation.py prepare test-results/mutation-coverage test-results/phpunit.xml test-results/mutation-impact.json
+npm run test:e2e -- --workers=1
+npm run test:a11y -- --workers=1
+EXPEDFLOW_MEASURE_BROWSER=1 bash scripts/testing/performance.sh
+bash scripts/testing/zap.sh
+```
+
+The sequential end-to-end run passed 102 cases, 34 each in Chromium, Firefox and WebKit. It exercised the production build on guarded MySQL and loopback port 8017. The local browser runtime used managed Chromium 156.0.8078.79, pinned Firefox 159.0 and WebKit 27.2. Firefox used the documented local content sandbox setting. WebKit used workspace libraries and the local host-preflight setting. The hosted jobs use the repository's browser setup.
+
+| Compiled asset | Accepted P raw / gzip bytes | Combined Q raw / gzip bytes |
+|---|---:|---:|
+| Main SPA JavaScript | 105,373 / 33,339 | 104,206 / 32,959 |
+| Main SPA stylesheet | 311,956 / 43,483 | 312,120 / 43,537 |
+| Shared table model | 41,046 / 12,180 | 41,046 / 12,179 |
+| Calendar JavaScript | 328,014 / 95,502 | 328,429 / 95,645 |
+| Calendar stylesheet | 17,010 / 3,778 | 17,010 / 3,778 |
+
+The final Vite manifest has five entries in the main eager graph. The shared table chunk and calendar JavaScript and CSS stay outside that graph. The browser observes both calendar assets on route navigation.
+
+The separate axe run passed all 36 checks, 12 per engine. Both browser HTML reports are nonempty. The final authenticated run checks exact actor assignment and private board preferences, treats an HTTP 200 response with invalid fixture content as a run failure, and measures UTF-8 bytes for localized responses. A synthetic failure on the pinned k6 image returned exit 110 and a multilingual payload check confirmed byte counting.
+
+| k6 workload | Requests | Throughput | Successful checks | HTTP failures | p50 / p95 / p99 |
+|---|---:|---:|---:|---:|---:|
+| Original welcome smoke | 50 | 9.47/s | 100 of 100 | 0 | 175 / 456 / 478 ms |
+| Guarded authenticated reads | 262 | 6.48/s | 262 of 262 | 0 | 358 / 562 / 679 ms |
+
+The welcome smoke kept its established p95 threshold below 500 ms. Its p95 was 187 ms in Q06 and 456 ms on the combined build. Authenticated case detail was the slowest operation by p95 at 576 ms, within the proposed 1,000 ms engineering target. The tag-expanded list and calendar remain the principal response payloads. The combined Chromium sample measured 646 ms server filtering, 21 ms local filtering, 61 ms pagination, 938 ms board opening, 727 ms lazy calendar navigation and 607 ms agenda switching. These are measurements from the guarded PHP development server.
+
+Both passive ZAP plans passed on the combined build. The public JSON and HTML reports are nonempty. The scanner completed 14 fixed authenticated API requests successfully. Its sanitized report contains one site and zero alerts. A guarded cleanup query found zero remaining synthetic users, cases and ZAP test tokens. Hosted native CIFS, the independent CodeQL inventory and a passing full npm gate remain acceptance requirements.
+
+### Q10 Evidence and handoff
+
+The accepted Phase P tree remains the branch baseline. Through Q10, the diff preserved the canonical API document, routes, permission catalog, database migrations, manifests, locks, action pins and deployment configuration. The substantive application changes are shared frontend validation, CSP-compatible form controls and mount and file-entry warning handling. The committed evidence and regressions cover R01–R12. R10 native CIFS requires the hosted job. The Q10 full npm audit failure and independent CodeQL inventory were open R12 acceptance items at publication. Q11 resolves the npm advisory and requires fresh hosted evidence. [Exact hosted candidate checks](CI.md#phase-q-exact-candidate-handoff) · [Open security evidence](SECURITY.md#phase-q-security-review)
