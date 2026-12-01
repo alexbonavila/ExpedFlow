@@ -1,20 +1,16 @@
 import { isObject, type RequestOptions } from '../api'
 import { isCaseCode, isId } from '../cases/contracts'
-import { list, named, resource, status, type Decoder } from '../cases/decoders'
+import {
+    named,
+    resource,
+    status,
+    uniqueList,
+    type Decoder,
+} from '../cases/decoders'
 
 type PreferencePath = `/expedients/${number}/preferences`
 type MovePath = `/expedients/${number}/move`
 export type BoardEndpoint = '/expedients/board' | PreferencePath | MovePath
-
-export function uniqueList<T extends { id: number }>(
-    decode: Decoder<T>,
-): Decoder<T[]> {
-    return (value) => {
-        const items = list(decode)(value)
-        if (items && new Set(items.map(({ id }) => id)).size === items.length)
-            return items
-    }
-}
 
 function entry(value: unknown) {
     const item = named(value)

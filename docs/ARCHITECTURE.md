@@ -274,3 +274,11 @@ The production build comparison uses the accepted Phase O source, the same Vite 
 | Lazy calendar stylesheet | — | 17.01 / 3.78 |
 
 The Vite manifest places the calendar JavaScript and vendor CSS behind the calendar route. The initial import graph excludes those assets, and the production browser test observes their first request on calendar navigation from the case board. Authored calendar colors and focus use the shared theme tokens. The browser test checks the calendar console under the existing CSP.
+
+## Phase Q architecture review
+
+Q02 found that calendar and task consumers implemented the same civil-date validation separately. They now use one validator, with explicit seconds required for the calendar API while the task form still accepts minute precision. Month navigation and floating-time formatting remain calendar concerns. The board, task and calendar endpoint decoders also share the identified-record list decoder. Calendar retains its visible-range check and boards retain cross-column membership checks.
+
+Backend review traced effective grants through route middleware and transaction-time `BusinessWrite` and `AdministrativeWrite` checks, active parent locking through `TaskScope`, and business audit through `AuditContext`. The two write entry points have distinct credential and target-locking responsibilities. Shared status locking already keeps case/task locks ordered. Case and task ranking retain separate collision errors, scopes and lifecycle rules. Storage pinning and post-commit filesystem results remain separate from database writes. The frontend has one native production fetch transport, scoped request state, shared semantic tables and CSV serialization, and a separate Kanban model for persistent ordering. The existing three locale catalogs and centrally authored styles remain in place. Calendar and table assets remain route-loaded in the production manifest.
+
+Strict Vue typing, five targeted Vitest files (42 cases), and the production build passed for the shared decoder change.
