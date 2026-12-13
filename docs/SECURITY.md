@@ -209,3 +209,14 @@ The GitHub advisory record independently confirms the 1 December 2026 publicatio
 | Same framework update | Medium, above 13.19.0 and below 13.45.0 | GHSA-hr84-34m6-4g4j |
 | Laravel → Guzzle 8.6.0 → 8.6.5, PSR-7 3.6.0 → 3.6.1 | Low, 8.x below 8.6.4 and 8.6.1 respectively | GHSA-q8xj-qg45-4pvq, GHSA-fhrc-5gm6-wm85 |
 | Laravel → Carbon 3.15.1 → 3.15.2 | Medium, 3.x through 3.15.1 | GHSA-2v85-79j8-g549, GHSA-5m4p-gmwq-gpww |
+
+The npm findings are development-only. `npm update cross-spawn minimatch --package-lock-only` retained the parent ranges. ESLint's `^7.0.6` now resolves cross-spawn 7.1.0 → 7.1.2. [GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f) affects 7.0.0 through 7.1.0 (High, Windows command injection). Q11's separate batch-file fix is historical. ESLint and typescript-eslint now resolve minimatch 11.0.9 → 11.0.13, outside GHSA-3924-r96c-gp9w (11.0.6–11.0.9, cache weighting).
+
+Five Moderate package entries remain. The two affected packages below propagate to editorconfig 3.0.2, js-beautify 2.0.3 and Vue Test Utils 2.6.0. These four advisory ranges explain the five entries.
+
+| Test dependency | Advisory and exposure |
+|---|---|
+| glob 13.0.7 | GHSA-qxr8-q827-836c (13.0.5–14.0.5) permits excessive ignore-pattern expansion. GHSA-c6wh-w8c3-cv3g (through 14.0.5) can bypass absolute ignores under brace-containing paths. |
+| minimatch 10.2.6 under glob and editorconfig | GHSA-g3hv-75wg-m249 (7.0.0 through versions below 11.0.1) permits resource exhaustion. GHSA-c859-jr93-m5j4 (7.4.0–11.0.7) can match unintended paths after escaping. |
+
+The tests use repository-controlled inputs. Review pattern and path changes in untrusted contributions. No production dependency follows these paths. Registry checks found no newer compatible parents. js-beautify requires glob ^13.0.6 and editorconfig ^3.0.2, which require minimatch ^10.2.2 and ~10.2.4 respectively. Monitor upstream for compatible releases supporting glob ≥14.0.6 and minimatch ≥11.0.10. Reject the forced test-utils downgrade and cross-major overrides. Explicit owner acceptance of the residual risk remains pending.
