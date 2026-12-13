@@ -59,7 +59,7 @@ performance/
 security/
 ```
 
-Create directories and suites when they serve a real purpose. Configure discovery for every suite, including non-default ones, and confirm CI includes them all. Share one command source between local development and CI through the proposed Composer and npm scripts. Configure `.env.testing` with a disposable database, guards against production and no real secrets. Isolate the database or schema per parallel worker. Explicit concurrency tests use independent connections to the same test database. Avoid enclosing those tests in a transaction whose changes the other connections cannot see.
+Create directories and suites when they serve a real purpose. Configure discovery for every suite, including non-default ones, and confirm CI includes them all. Share the Composer and npm scripts between local development and CI. Configure `.env.testing` with a disposable database, guards against production and no real secrets. Isolate the database or schema per parallel worker. Explicit concurrency tests use independent connections to the same test database. Avoid enclosing those tests in a transaction whose changes the other connections cannot see.
 
 ## Mandatory cases by domain
 
@@ -119,7 +119,7 @@ The B02 cloud run passed all 27 tests with 94 assertions, including a real InnoD
 
 ### Mutation scope and acceptance
 
-M10 suspends mutation execution until Phase Q. The commands and measurements below describe the retained scope and earlier evidence. Keep testing the CI infrastructure during the suspension. [Active CI policy](CI.md#active-mutation-policy)
+M10 temporarily suspended mutation. Q restored full measurement and incremental reuse. [Active CI policy](CI.md#active-mutation-policy)
 
 `composer test:mutation` applies the 80% gate to all of `app/`, all of `routes/` and executable application bootstrap in `bootstrap/app.php`. New application classes and routes enter this scope automatically. The command uses the default mutators and reports uncovered mutations. The user model and console route remain in scope alongside custom application behavior.
 
@@ -695,3 +695,17 @@ The accepted Phase P tree remains the branch baseline. Through Q10, the diff pre
 Run `composer validate --strict`, `composer install --no-interaction`, `npm ci`, the [audits](SECURITY.md#q1-dependency-review), `bash scripts/testing/secrets.sh`, `composer lint`, `composer analyse`, `python3 -B -m unittest discover -s scripts/testing -p 'test_*.py'`, Actionlint and ShellCheck. Run `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and `npm run build`. Use the [guarded Q09 sequence](#q09-combined-local-verification) with a fresh suite evidence file and loopback port 8017. Require the hosted native CIFS job even when the unmounted guard passes.
 
 Focused checks passed 80 backend cases (6,244 assertions), then 19 authorization and audit cases (217 assertions) and 100% measurable types after the maintenance updates. The initial npm security update passed all 137 Vitest cases and preserved the original production manifest.
+
+The consolidated frozen installs, strict validation, audits at their required thresholds, Pint, Larastan, 54 tooling regressions, Actionlint and ShellCheck passed. The redacted history scan through `e6b760d` found no leaks in 186 commits. The missing-mount guard rejected access and left the underlying path empty. This environment lacks sudo and mount.cifs.
+
+The guard verified the restricted `expedflow_test` database on loopback port 33307. Pest passed 406 tests with 9,720 assertions, zero failures, errors or skips and 97.1% displayed line coverage. The JUnit verifier confirmed 104 Integration and 22 Contract tests including lifecycle, concurrent writes and v1 route and permission parity. Type coverage was 100% and mutation impact preparation succeeded. This matches the Q test and coverage totals. Impact preparation does not measure mutations.
+
+ESLint, Prettier, strict Vue typing, 137 Vitest cases in 25 files and the Vite build passed. Vite reported the existing optional fontaine fallback warning and plugin timing diagnostics. The manifest still has five eager nodes. Main JS (104,206 bytes), lazy shared table (41,046), lazy calendar JS (328,429) and calendar CSS (17,010) match Q in raw size. The main stylesheet grew by 1,294 bytes to 313,414 after AdminLTE maintenance.
+
+Playwright ran one worker on loopback with managed Chromium 156.0.8078.79, Firefox 159.0 and WebKit 27.2. The local browser processes used a writable profile directory outside the shell sandbox after Firefox could not map its user namespace. Workspace libraries satisfied WebKit dependencies. Local page creation was checked directly because the host library cache missed these libraries (`PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1` for the local harness only).
+
+The first run passed 93 of 102 E2E cases and 35 of 36 axe checks. Nine WebKit scenarios and one Firefox keyboard check timed out. Focused reruns passed all ten with the original assertions and deadlines, PHP CLI OPcache enabled and one software rendering thread (`WEBKIT_SKIA_ENABLE_CPU_RENDERING=1 WEBKIT_SKIA_CPU_PAINTING_THREADS=1 LP_NUM_THREADS=1`). The combined counts match Q. Both full reports were nonempty. Hosted browser runs still use the standard CI environment.
+
+Both passive ZAP scopes passed. The public report contained two informational entries and the existing root CSRF cookie exception (10010, confidence zero). The authenticated plan completed 14 reads with zero alerts. No filters changed.
+
+The uncached PHP CLI smoke run exited 99 at p95 721 ms (25 requests, 50 checks passed, no HTTP failures), stopping before authenticated traffic. With CLI OPcache enabled on the same PHP runtime, the unmodified performance script passed both workloads. Smoke p95 was 182 ms (96 requests, 192 checks). Authenticated p95 was 517 ms (358 requests and checks), with cases slowest at 692 ms p95. Neither workload had HTTP failures. Chromium loaded both lazy calendar assets. Month navigation took 2,459 ms and agenda switching 1,402 ms in this sample, slower than Q. Local timings depend on runtime and host load. Require independent hosted results at the unchanged thresholds.

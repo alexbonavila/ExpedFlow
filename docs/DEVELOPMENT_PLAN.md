@@ -196,7 +196,7 @@ After Q.1 acceptance, Phase R covers Apache/PHP/MySQL/Samba installation and upg
 
 - Q1.06. Reviewed the exact job list, attempt binding, history trust, pinned actions and strict gate. No CI or application changes. [Independent review pending](SECURITY.md#q1-dependency-review).
 - Q1.07. Reconciled setup, stack, contracts, implementation history and workflow policy. The API, schema, permission and localization files remain unchanged.
-- Q1.08. [Local evidence](TESTING.md#q1-local-validation) must cover the guarded suite, tooling, production build, browsers and extended checks.
+- Q1.08. [Local validation](TESTING.md#q1-local-validation) passed with documented browser and k6 reruns. OpenAPI, application, database, route, language, frontend source and CI trees match the base. Native CIFS requires hosted evidence.
 - Q1.09. Require a successful eight-worker full dispatch on the published candidate. Record its evidence here, then fully validate the final documentation-bearing tree separately.
 - Q1.10. Only after full success, open one PR to main. Verify incremental evidence and `quality-gate`, report the final runs in the PR and obtain owner approval before merging.
 

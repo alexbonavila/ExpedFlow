@@ -63,7 +63,7 @@ Configure Dependabot for Composer, npm and Actions. Its update checks are separa
 
 Protect `main` with a ruleset or branch protection that requires PRs and checks and blocks routine bypass and force pushes. Define the aggregate gate with `needs` and evaluate it even after failures. Fail if any mandatory dependency fails, is cancelled or is unexpectedly skipped. Keep `continue-on-error` out of blocking gates. Choose a human review policy that works for the number of contributors. Report independent approval only when it occurred.
 
-The proposed thresholds are at least 90% PHP line coverage, 100% PHP type coverage, a mutation score of at least 80%, zero test failures, zero formatting, static analysis or build errors, zero secrets and zero unresolved High or Critical vulnerabilities. Validate applicability and values in B and document justified exclusions, scope and exact commands. Obtain authorization before lowering a requirement. Evaluate and resolve dependency alerts before the gate or release according to the documented policy and keep them visible. Cover critical scenarios through explicit cases. An empty report fails the criterion.
+The required thresholds are at least 90% PHP line coverage, 100% PHP type coverage, a mutation score of at least 80%, zero test failures, zero formatting, static analysis or build errors, zero secrets and zero unresolved High or Critical vulnerabilities. Document justified exclusions, scope and exact commands. Obtain authorization before lowering a requirement. Evaluate and resolve dependency alerts before the gate or release according to the documented policy and keep them visible. Cover critical scenarios through explicit cases. An empty report fails the criterion.
 
 ## Adversarial CI validation (mandatory in B)
 
@@ -413,7 +413,7 @@ The M09 candidate was classified `mixed-or-unknown`. The five deep-link view reg
 
 ### M10 regression coverage
 
-The gate tests exercise the suspended policy across all five events. They reject missing mutation jobs, unexpected mutation execution, missing or inconsistent policy reporting, legacy manual mutation overrides and failed, cancelled or unexpectedly skipped required jobs. The enabled-policy tests retain the candidate-bound mutation and historical evidence checks for Phase Q.
+The historical M10 gate tests exercised the suspended policy across all five events. They reject missing mutation jobs, unexpected mutation execution, missing or inconsistent policy reporting, legacy manual mutation overrides and failed, cancelled or unexpectedly skipped required jobs. The enabled-policy tests retain the candidate-bound mutation and historical evidence checks for Phase Q.
 
 ## Phase Q exact-candidate handoff
 
