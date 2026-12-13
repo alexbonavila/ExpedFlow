@@ -197,3 +197,15 @@ The published fixes start at `minimatch@11.0.1` and `glob@14.0.6`. The current p
 The GitHub code-scanning alert endpoint returned HTTP 403, `Resource not accessible by integration`. The Dependabot endpoint returned HTTP 403 and explicitly reported that alerts are disabled. The owner will inspect the CodeQL inventory in GitHub. Hosted CodeQL job success and the alert inventory are separate evidence. The CodeQL job keeps its existing scope and upload permission. Workflow permissions, SHA-pinned actions, synthetic data and artifact trust boundaries were reviewed, including the read-only workflow default.
 
 The GitHub advisory record independently confirms the 1 December 2026 publication, Critical severity and patched versions `7.1.0` and `6.0.7` for their respective branches. The repository's latest visible npm Dependabot updater run succeeded after the two historical npm failures. This establishes updater execution for that run. The separate Dependabot alerts endpoint still reports disabled. [Cross-spawn advisory](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) · [npm updater run](https://github.com/alexbonavila/ExpedFlow/actions/runs/45952689238)
+
+## Q.1 dependency review
+
+13 December 2026. Reproduced on the Q merge with Composer 2.11.2 and npm 11.19.1. The ranges below describe the installed major lines. The two locked Composer audits (with and without development dependencies) found the same 14 advisories. The targeted dry run required PSR-7 3.6.1 for Guzzle 8.6.5. No direct package or plugin policy was added.
+
+| Production path and change | Severity and affected versions | GitHub advisories |
+|---|---|---|
+| Direct Laravel 13.44.1 → 13.46.0 | Medium, 13.x below 13.46.0 | GHSA-4829-mfp9-g3rr, GHSA-mgcq-m6gm-6rf9, GHSA-95r9-r7qm-3h5q, GHSA-584h-q53v-xhgf, GHSA-ghf7-h74p-xxrm, GHSA-fm9p-5jp3-v552 |
+| Same framework update | Medium, 13.x below 13.45.0 | GHSA-c7rh-m4h3-jw44, GHSA-jrc9-gpx2-4p3r, GHSA-w89r-9vfr-qfrm |
+| Same framework update | Medium, above 13.19.0 and below 13.45.0 | GHSA-hr84-34m6-4g4j |
+| Laravel → Guzzle 8.6.0 → 8.6.5, PSR-7 3.6.0 → 3.6.1 | Low, 8.x below 8.6.4 and 8.6.1 respectively | GHSA-q8xj-qg45-4pvq, GHSA-fhrc-5gm6-wm85 |
+| Laravel → Carbon 3.15.1 → 3.15.2 | Medium, 3.x through 3.15.1 | GHSA-2v85-79j8-g549, GHSA-5m4p-gmwq-gpww |

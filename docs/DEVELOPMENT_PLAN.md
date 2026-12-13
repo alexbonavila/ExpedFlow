@@ -171,3 +171,11 @@ Q begins on `feat/comprehensive-validation-q` from the exact accepted Phase P tr
 Q10 reviews the branch against the accepted baseline and records the exact-candidate extended handoff. Q11 fixes the Critical development advisory within the existing ESLint range and incorporates the owner’s 180-minute worker budget. Owner acceptance requires successful fresh hosted validation and independent CodeQL inventory review. Native CIFS, full mutation evidence and the automatic incremental PR are hosted acceptance steps. The branch and required status remain under the existing protection.
 
 After the owner accepts Q, Phase R covers Apache/PHP/MySQL/Samba installation and upgrades, SMTP, TLS, backups and restoration, cron and published-release workflow verification. Incident retention remains an owner decision. Phase S requires a separately approved Android scope. [Evidence ledger](TESTING.md#phase-q-validation-inventory) · [Hosted acceptance](CI.md#phase-q-exact-candidate-handoff) · [Security review](SECURITY.md#phase-q-security-review)
+
+## Phase Q.1 maintenance ledger
+
+13 December 2026 · `chore/maintenance-q1` · candidate pending hosted acceptance.
+
+- Q1.01. Clean base `d87f89a99cf8b7511fdcbf28af4f1f84eddab59d` (PR #25), tree `4caa927f09ae3f4708546b4de83c1e587160f40a`. Git history, ruleset 28167262, Actions job records and nine open updates checked. Both audits and the aggregate gate failed on 13 December. No release. Preserve the 107 operations (OpenAPI SHA-256 `623238d4816da4837210c504d58ca663f7b5f6830d666479cd7ca913b5000b1e`), permissions, migrations, SPA and private CIFS boundaries.
+- Q1.02. Frozen installs and locked audits reproduced 14 Composer advisories (full and production exit 1), one High and five Moderate npm entries (High gate and JSON exit 1, production exit 0). See [advisory review](SECURITY.md#q1-dependency-review).
+- Q1.03. Targeted composer.lock resolution, strict validation, frozen installation, platform check and both audits passed with zero advisories. Guarded contract, identity, authorization, calendar, retention, concurrent numbering and storage subset passed 80 tests with 6,244 assertions.
