@@ -180,3 +180,20 @@ After the owner accepts Q, Phase R covers Apache/PHP/MySQL/Samba installation an
 - Q1.02. Frozen installs and locked audits reproduced 14 Composer advisories (full and production exit 1), one High and five Moderate npm entries (High gate and JSON exit 1, production exit 0). See [advisory review](SECURITY.md#q1-dependency-review).
 - Q1.03. Targeted composer.lock resolution, strict validation, frozen installation, platform check and both audits passed with zero advisories. Guarded contract, identity, authorization, calendar, retention, concurrent numbering and storage subset passed 80 tests with 6,244 assertions.
 - Q1.04. Targeted package-lock.json resolution and npm ci passed. Production clean, High gate passed, five Moderate entries pending owner review. Lint, formatting, typecheck, Vitest and build passed. The manifest matched the baseline before optional maintenance.
+- Q1.05. Reviewed all open Dependabot diffs, release notes and checks below. Only selected versions were resolved locally. The bot branches remain open.
+
+### Dependabot review on 13 December
+
+| PR and proposal | Bot gate | Q.1 decision |
+|---|---|---|
+| #26 Activitylog 5.1.5 → 5.1.6 | [Passed](https://github.com/alexbonavila/ExpedFlow/actions/runs/47140534958) | Deferred. Documentation only, with unrelated framework and Symfony lock churn in the PR. Revisit alongside the next runtime patch. |
+| #27 Permission 8.5.1 → 8.5.2 | [Passed](https://github.com/alexbonavila/ExpedFlow/actions/runs/47140573469) | Incorporated. Removes duplicate wildcard recursion without changing grants or requirements. Kept only the package patch from this proposal. |
+| #28 Vite 8.3.8 → 8.4.0 | [Passed](https://github.com/alexbonavila/ExpedFlow/actions/runs/47140595256) | Deferred. Changes manifest generation, CSS handling and Rolldown 1.2 → 1.3 platform packages. Review separately with bundle comparisons. No audit dependency on this move. |
+| #29 Vue Router 4.6.5 → 5.6.0 | [E2E failed](https://github.com/alexbonavila/ExpedFlow/actions/runs/47140621679) | Blocked pending owner approval of a major migration. Review loader and route matching changes before considering it. |
+| #30 ESLint 10.15.0 → 10.16.0 | [Passed](https://github.com/alexbonavila/ExpedFlow/actions/runs/47140656226) | Incorporated. Includes TypeScript shadowing fixes and requires config-array 0.23.7 (was 0.23.6). Keeps the patched spawn range. |
+| #31 eslint-plugin-vue 10.12.1 → 10.13.0 | [E2E failed](https://github.com/alexbonavila/ExpedFlow/actions/runs/47140683654) | Deferred. Optional rule additions. Investigate browser failure independently before adoption. Causation unconfirmed. |
+| #32 AdminLTE 4.10.2 → 4.10.4 | [Passed](https://github.com/alexbonavila/ExpedFlow/actions/runs/47140708920) | Incorporated. Validation and focus fixes, compatible Bootstrap 5.3.9 peer. Keep compiled CSS only and verify keyboard behavior. |
+| #33 Pest 5.3.7 → 5.4.0 | [Security failed](https://github.com/alexbonavila/ExpedFlow/actions/runs/48582143341) | Deferred. Changes test selection and empty shard handling alongside PHPUnit and parser changes. Evaluate separately against mutation evidence and discovery. |
+| #34 Pest type coverage 5.1.1 → 5.1.2 | [Security failed](https://github.com/alexbonavila/ExpedFlow/actions/runs/48582226116) | Incorporated. Prevents rounding up to 100% and narrows trait exclusions. Targeted resolution kept existing PHPStan and entropy. Recheck security on combined locks. |
+
+After integration, verify merged versions before retiring redundant proposals. Leave deferred proposals for separate review.
