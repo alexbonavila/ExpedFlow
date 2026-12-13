@@ -1,5 +1,7 @@
 # Testing strategy
 
+For current checks see [Q.1 local validation](#q1-local-validation). Earlier sections record the expansion of the Phase B harness and historical results.
+
 ## Objective of B
 
 Set up the tools, configuration, environments, reproducible commands and CI execution for applicable test categories before implementing any business functionality. Write minimal real tests for the base project and test harnesses. Add domain tests alongside their implementation. Avoid empty cases, permanent skips and artificial coverage. There is no requirement to use duplicate tools or test unimplemented functionality.
@@ -684,4 +686,12 @@ Both passive ZAP plans passed on the combined build. The public JSON and HTML re
 
 ### Q10 Evidence and handoff
 
-The accepted Phase P tree remains the branch baseline. Through Q10, the diff preserved the canonical API document, routes, permission catalog, database migrations, manifests, locks, action pins and deployment configuration. The substantive application changes are shared frontend validation, CSP-compatible form controls and mount and file-entry warning handling. The committed evidence and regressions cover R01–R12. R10 native CIFS requires the hosted job. The Q10 full npm audit failure and independent CodeQL inventory were open R12 acceptance items at publication. Q11 resolves the npm advisory and requires fresh hosted evidence. [Exact hosted candidate checks](CI.md#phase-q-exact-candidate-handoff) · [Open security evidence](SECURITY.md#phase-q-security-review)
+The accepted Phase P tree remains the branch baseline. Through Q10, the diff preserved the canonical API document, routes, permission catalog, database migrations, manifests, locks, action pins and deployment configuration. The substantive application changes are shared frontend validation, CSP-compatible form controls and mount and file-entry warning handling. The committed evidence and regressions cover R01–R12. R10 native CIFS requires the hosted job. The Q10 full npm audit failure and independent CodeQL inventory were open R12 acceptance items at publication. Q11 resolved that specific advisory. The [Q results](CI.md#phase-q-results-and-december-incident) confirm native CIFS, the 4,876-entry full run, incremental PR reuse and post-merge success. Independent CodeQL inventory review remains open. [Exact hosted candidate checks](CI.md#phase-q-exact-candidate-handoff) · [Open security evidence](SECURITY.md#phase-q-security-review)
+
+## Q.1 local validation
+
+13 December 2026 candidate, pending hosted validation. PHP 8.4.28 with Xdebug 3.4.5, Composer 2.11.2 (CI pin verified against the published checksum), Node 24.22.3 and npm 11.19.1. Source the Codex runtime before each shell and select the CI Composer version. Use the restricted loopback MySQL test service and a writable npm cache.
+
+Run `composer validate --strict`, `composer install --no-interaction`, `npm ci`, the [audits](SECURITY.md#q1-dependency-review), `bash scripts/testing/secrets.sh`, `composer lint`, `composer analyse`, `python3 -B -m unittest discover -s scripts/testing -p 'test_*.py'`, Actionlint and ShellCheck. Run `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and `npm run build`. Use the [guarded Q09 sequence](#q09-combined-local-verification) with a fresh suite evidence file and loopback port 8017. Require the hosted native CIFS job even when the unmounted guard passes.
+
+Focused checks passed 80 backend cases (6,244 assertions), then 19 authorization and audit cases (217 assertions) and 100% measurable types after the maintenance updates. The initial npm security update passed all 137 Vitest cases and preserved the original production manifest.

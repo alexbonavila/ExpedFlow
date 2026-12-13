@@ -2,7 +2,7 @@
 
 ## Order and dependencies
 
-Phase 0 establishes requirements and documentation. A → B → C must run in that order. Accept the D–K backend before L. Build the L–P functional frontend on validated contracts. Q/R consolidate and distribute the application. Define S later. Start later phases only when authorized and keep changes within the requested scope. Parallel work requires agreement and must preserve dependencies and contracts.
+Phase 0 establishes requirements and documentation. A → B → C must run in that order. Accept the D–K backend before L. Build the L–P functional frontend on validated contracts. Q, Q.1 and R consolidate, maintain and distribute the application. Define S later. Start later phases only when authorized and keep changes within the requested scope. Parallel work requires agreement and must preserve dependencies and contracts.
 
 | Phase | Scope and deliverables | Exit criteria |
 |---|---|---|
@@ -24,6 +24,7 @@ Phase 0 establishes requirements and documentation. A → B → C must run in th
 | O | Kanban | General board with personal order and visibility, shared task board, drag and drop with an accessible alternative, and two-user E2E tests |
 | P | Calendar, tables and CSV | All-day and timed assigned tasks, local filtering, sorting and pagination, CSV and tests |
 | Q | Comprehensive validation | Full E2E, browser, accessibility, performance, security, Samba failure and recovery, quality and regression tests. Restore mutation testing and pass a complete fresh inventory at 80% or higher before acceptance. Restore incremental reuse for subsequent development. |
+| Q.1 | Dependency security, compatible maintenance and documentation reconciliation | Clean production audits, passing full audit gates, reviewed development risk and independent alerts, local evidence, fresh full validation of the final tree and protected incremental PR gate |
 | R | Installation and stable release | Apache/PHP/MySQL, SMTP, Samba, cron and traditional setup instructions, with installation and upgrades verified |
 | S | Future Android app | Define its own requirements, use the API contract and Sanctum, and wait for scope approval before development |
 
@@ -69,6 +70,17 @@ Deliver the tool inventory, commands, suites and workflows, actual local and CI 
 - Failures, limitations and legitimately deferred work. Report execution only with evidence.
 - Working tree and integration status, plus a recommendation for the next phase. Do not start it automatically.
 
+## Current integration status
+
+A–Q are integrated. The phase notes below preserve original scope, candidate history and the checks required at each checkpoint. Merge records establish integration only. See the [Q.1 ledger](#phase-q1-maintenance-ledger) for current work. R and S remain pending.
+
+| Integrated work | Protected main merges in order |
+|---|---|
+| Foundation and backend through E.1 | A foundation, B #1 and closeout #8, C #10, D #11, E and E.1 #12 |
+| Domain and API | F #13 `6dae36b`, H #15 `fdc75e2`, G #14 `c184fcf`, I #16 `265da15`, J #17 `8226928`, K #18 `45ec87c` |
+| Web application | L #19 `10b6644`, L.1 #20 `140a807`, M #21 `cfa26a4`, N #22 `9abbf9e`, O #23 `1b524ef`, P #24 `81522fe` |
+| Comprehensive validation | [Q #25](https://github.com/alexbonavila/ExpedFlow/pull/25) on 1 December. Validated `08cb8691e8f01dad02fa249f7ec384908f7bcf11` and merged Q.1 base share the tree below. [Full, PR and post-merge evidence](CI.md#phase-q-results-and-december-incident). Independent alert review remains outstanding. |
+
 ## Status of this document
 
 The Phase 0 package documents the plan and records A–S as pending at that baseline. The package did not create a repository, Laravel project, dependencies or CI. Finalize technical implementation decisions in their assigned phases and preserve confirmed requirements.
@@ -97,11 +109,11 @@ Phase E.1 continued on `feat/authorization-roles-e` and PR #12. It introduces is
 
 ## Phase F clients and cases
 
-Phase F implements client and case routes, read-only lookups, annual numbering, transactional parent lifecycle and a shared status-order foundation on `feat/clients-expedients-f`. The API and architecture documents specify the contracts for later parallel G/H/I development. Owner acceptance and protected integration follow hosted validation on the exact candidate. A separate authorized maintenance change can then rename the workflow file while retaining `quality-gate`.
+Phase F implements client and case routes, read-only lookups, annual numbering, transactional parent lifecycle and a shared status-order foundation on `feat/clients-expedients-f`. The API and architecture documents specify the contracts for later parallel G/H/I development. PR #13 integrated F. The workflow retains its original filename.
 
 ## Phase G tasks, assignments, comments and checklists
 
-Phase G starts from accepted Phase F integration `6dae36bf2b374f4c1b125b1fe1537eecfc428a9b` via PR #13. G01–G08 land on `feat/tasks-g` with task CRUD, shared status order, task assignments, comment trash, checklists, independent task lifecycle and the actor's task calendar. The Phase G API fixture supports the isolated review. Phase H owns shared catalog and template copy, Phase I owns storage and incidents, Phase J owns auditing and K consolidates the API. Owner acceptance follows hosted validation and cross-phase reconciliation of shared routes and documentation. Run combined parent-lock, status, template, lifecycle and storage regressions with the required gates before integration.
+Phase G starts from accepted Phase F integration `6dae36bf2b374f4c1b125b1fe1537eecfc428a9b` via PR #13. G01–G08 land on `feat/tasks-g` with task CRUD, shared status order, task assignments, comment trash, checklists, independent task lifecycle and the actor's task calendar. The Phase G API fixture supports the isolated review. Phase H owns shared catalog and template copy, Phase I owns storage and incidents, Phase J owns auditing and K consolidates the API. PR #14 integrated G after H. Run combined parent-lock, status, template, lifecycle and storage regressions with the required gates before integration.
 
 ## Phase H catalogs and personal Kanban
 
@@ -114,25 +126,25 @@ G09 verifies G task writes against status deletion, case lifecycle, copied task 
 
 ### G11 incremental mutation acceptance
 
-The existing Phase G pull request introduces incremental mutation validation with verified historical evidence. The scheduled and release workflows continue to measure the complete inventory in full mode. Hosted acceptance includes observing the automatic incremental run on the published candidate and measuring representative PR latency against the 15-minute operational target.
+PR #14 introduced incremental mutation validation with verified historical evidence. The scheduled and release workflows continue to measure the complete inventory in full mode. Hosted acceptance includes observing the automatic incremental run on the published candidate and measuring representative PR latency against the 15-minute operational target.
 
 ## Phase I integration handoff
 
 The Phase I route include and case controller hook are the shared application integration points. After the sibling work is integrated, the authenticated API group must include each phase's routes once. In the case create action, run H's validated database template copy inside the existing writer called by BusinessWrite, reserve the private I storage target before that transaction commits, then provision Samba after BusinessWrite returns. Storage retry addresses the same case and does not call the writer. Phase G task mutations continue to use the active-parent and authorization locks from F.
 
-Review route and documentation overlap during combined integration. Run the combined regression, including H's actual transactional copy followed by a failed Samba attempt and a retry. Phase J owns centralized auditing and decisions about incident retention. Phase K owns API consolidation and later phases own the functional frontend. A future mobile upload idempotency protocol, installation verification in R, the published-release event check and an independent CodeQL alert inventory remain separate acceptance work.
+PR #16 integrated storage and the combined copy, failure and retry regression. J implemented auditing and K consolidated the API. Incident retention remains undecided.
 
 ## Phase J audit and traceability
 
-Phase J starts from protected main `265da153ef545ae0407c6cc8cdb484e3ba692fa2` on `feat/audit-j`. Its eight checkpoints cover the recorder, identity, case lifecycle, task lifecycle, catalogs, storage, retention and read-only API. The final PR requires automatic incremental mutation, real CIFS and the required quality gate on the exact candidate. Combined performance, passive ZAP, the published-release event check, the separate CodeQL alert inventory and the final installation cron remain follow-up evidence. Owner acceptance precedes protected integration.
+Phase J starts from protected main `265da153ef545ae0407c6cc8cdb484e3ba692fa2` on `feat/audit-j`. Its eight checkpoints cover the recorder, identity, case lifecycle, task lifecycle, catalogs, storage, retention and read-only API. PR #17 integrated J. See Phase Q for combined performance and passive security evidence.
 
 ## Phase K API consolidation
 
-Phase K uses `feat/api-k` from protected main `8226928aef720d17be869f7f51712a3a80e25ae0`. The API v1 candidate covers 107 explicit operations and preserves the existing access, database and storage model. The backend contract, local evidence and hosted acceptance are recorded with the Phase K candidate. Functional frontend work follows owner acceptance. [API consumer guide](API.md) · [Contract coverage](API_V1_COVERAGE.md)
+Phase K uses `feat/api-k` from protected main `8226928aef720d17be869f7f51712a3a80e25ae0`. The API integrated in PR #18 covers 107 explicit operations and preserves the existing access, database and storage model. The backend contract, local evidence and hosted acceptance are recorded with the Phase K candidate. L began from that merge. [API consumer guide](API.md) · [Contract coverage](API_V1_COVERAGE.md)
 
 ## Phase L frontend foundation
 
-Phase L uses `feat/frontend-l` from protected main `45ec87c79db76df0c09729f77591a9d3c019d8d5`. The candidate covers L01–L08 with an accessible AdminLTE SPA shell, typed identity transport, real session authentication, password recovery, locale preferences, shared UI controls and browser verification. Owner acceptance follows review of the automatic workflow on the exact pull-request candidate. [Frontend architecture](ARCHITECTURE.md#phase-l-frontend-foundation) · [Testing](TESTING.md#phase-l-browser-verification)
+Phase L uses `feat/frontend-l` from protected main `45ec87c79db76df0c09729f77591a9d3c019d8d5`. The candidate covers L01–L08 with an accessible AdminLTE SPA shell, typed identity transport, real session authentication, password recovery, locale preferences, shared UI controls and browser verification. PR #19 integrated L. [Frontend architecture](ARCHITECTURE.md#phase-l-frontend-foundation) · [Testing](TESTING.md#phase-l-browser-verification)
 
 ## Phase L.1 CI impact
 
@@ -140,29 +152,29 @@ Phase L.1 starts from the owner-accepted Phase L merge `10b66449170dd7db1300ab57
 
 ## Phase M administration frontend
 
-Phase M uses `feat/administration-m` from the protected L.1 merge `140a807d67c6aefdea8bdc976e4f77155094776c`. M01 establishes the baseline and contract map. M02 extends the shared client and routes. M03–M07 deliver users, role and permission management, role assignments, shared statuses, type-scoped templates and checklist blueprints, and read-only audit. M08 exercises these surfaces with guarded browser accounts and accessibility checks. M09 consolidates local verification and publishes the candidate. Owner acceptance requires the exact candidate's hosted quality gate, including all browser projects, CIFS and reconciled mutations. [Administration boundary](ARCHITECTURE.md#phase-m-administration-boundary) · [Starting evidence](CI.md#phase-m-starting-evidence) · [Browser verification](TESTING.md#phase-m-administration-verification)
+Phase M uses `feat/administration-m` from the protected L.1 merge `140a807d67c6aefdea8bdc976e4f77155094776c`. M01 establishes the baseline and contract map. M02 extends the shared client and routes. M03–M07 deliver users, role and permission management, role assignments, shared statuses, type-scoped templates and checklist blueprints, and read-only audit. M08 exercises these surfaces with guarded browser accounts and accessibility checks. M09 consolidates local verification and publishes the candidate. PR #21 integrated M with the M10 decisions below. [Administration boundary](ARCHITECTURE.md#phase-m-administration-boundary) · [Starting evidence](CI.md#phase-m-starting-evidence) · [Browser verification](TESTING.md#phase-m-administration-verification)
 
 ### M10 owner decisions
 
-DRY Vue components, composables and centralized reusable styling are required in the remaining frontend phases. Phase N adopts the shared M10 conventions during integration and retains the M02 service interfaces. Mutation testing is temporarily suspended across all workflow events until Phase Q. Core CI and the existing event policy for performance and dynamic security stay active. [Frontend architecture](ARCHITECTURE.md#m10-shared-frontend-architecture) · [Active CI policy](CI.md#active-mutation-policy)
+DRY Vue components, composables and centralized reusable styling are required in the remaining frontend phases. Phase N adopts the shared M10 conventions during integration and retains the M02 service interfaces. M10 suspended mutation until Q restored it. Core CI and the existing event policy for performance and dynamic security stay active. [Frontend architecture](ARCHITECTURE.md#m10-shared-frontend-architecture) · [Active CI policy](CI.md#active-mutation-policy)
 
 ## Phase N clients and cases frontend
 
-Phase N continues on `feat/clients-expedients-n` from accepted protected `main` at `cfa26a461fa2c4d997da7641cb98911d3ab1eafb`. N01 and N02 establish the capability map and typed API integration. N03–N07 deliver catalogs, active lists and details, creation and editing, separate tag membership, trash, storage operations, incidents and basic CSV export. N08 (`4889b5e`) integrates the screens with the accepted Phase M application and shared controls. N09 (`d458a54`) adds real browser scenarios and the guarded synthetic storage fixture. N10 consolidates verification and publishes one candidate for owner review. Acceptance requires the exact candidate's hosted quality gate, including the three browser engines and real CIFS.
+Phase N continues on `feat/clients-expedients-n` from accepted protected `main` at `cfa26a461fa2c4d997da7641cb98911d3ab1eafb`. N01 and N02 establish the capability map and typed API integration. N03–N07 deliver catalogs, active lists and details, creation and editing, separate tag membership, trash, storage operations, incidents and basic CSV export. N08 (`4889b5e`) integrates the screens with the accepted Phase M application and shared controls. N09 (`d458a54`) adds real browser scenarios and the guarded synthetic storage fixture. N10 consolidates verification and publishes one candidate for owner review. PR #22 integrated N.
 
-Personal case Kanban preferences, shared task boards and task-instance editing remain Phase O work. Phase P covers the assigned calendar and comprehensive table and export refinements. Phase Q restores mutation execution and verifies the combined system. [Case architecture](ARCHITECTURE.md#phase-n-integration) · [Phase N verification](TESTING.md#phase-n-case-verification)
+Personal case Kanban preferences, shared task boards and task-instance editing shipped in Phase O. Phase P covers the assigned calendar and comprehensive table and export refinements. Phase Q restores mutation execution and verifies the combined system. [Case architecture](ARCHITECTURE.md#phase-n-integration) · [Phase N verification](TESTING.md#phase-n-case-verification)
 
 ## Phase O personal and shared boards
 
 The Phase O branch is `feat/kanban-tasks-o`. O01 records the permissions and ordering model. O02 adds the exact SortableJS pins and shared board infrastructure. O03 adds the personal case board. O04 adds the shared task board and task forms. O05 adds assignment and task trash. O06 adds comments and independent comment trash. O07 adds ordered task checklists. O08 exercises two authenticated sessions and accessibility in real browsers. O09 consolidates verification, and O10 publishes the candidate for review.
 
-Phase P can use the `task-detail` named route for assigned calendar events. The exact candidate must pass the hosted quality gate before acceptance. Mutation testing is suspended until Phase Q. [Board and task architecture](ARCHITECTURE.md#phase-o-board-and-task-boundaries) · [Phase O verification](TESTING.md#phase-o-verification)
+PR #23 integrated O. Phase P uses the `task-detail` named route for assigned calendar events. [Board and task architecture](ARCHITECTURE.md#phase-o-board-and-task-boundaries) · [Phase O verification](TESTING.md#phase-o-verification)
 
 ## Phase P calendar, tables and CSV
 
-P01–P07 established and verified the independent calendar, table, and export implementation on `feat/calendar-tables-p`. P08 merged the accepted Phase O tree and registered the protected calendar and task-detail navigation. P09 verified the production calendar with two authenticated accounts and all three supported browser engines. P10 records the combined verification and publishes the candidate for owner review. Acceptance requires the exact candidate's hosted quality gate, including real CIFS.
+P01–P07 established and verified the independent calendar, table, and export implementation on `feat/calendar-tables-p`. P08 merged the accepted Phase O tree and registered the protected calendar and task-detail navigation. P09 verified the production calendar with two authenticated accounts and all three supported browser engines. P10 records the combined verification and publishes the candidate for owner review. PR #24 integrated P.
 
-Phase Q takes the accepted combined application through its performance and security verification. Mutation execution remains suspended until Q, which restores a fresh full mutation inventory before incremental reuse. [Calendar and table architecture](ARCHITECTURE.md#phase-p-calendar-and-table-design) · [Combined verification](TESTING.md#phase-p-production-and-combined-verification)
+Phase Q takes the accepted combined application through its performance and security verification. Q restored fresh full mutation measurement before incremental reuse. [Calendar and table architecture](ARCHITECTURE.md#phase-p-calendar-and-table-design) · [Combined verification](TESTING.md#phase-p-production-and-combined-verification)
 
 ## Phase Q combined validation and hardening
 
@@ -170,7 +182,7 @@ Q begins on `feat/comprehensive-validation-q` from the exact accepted Phase P tr
 
 Q10 reviews the branch against the accepted baseline and records the exact-candidate extended handoff. Q11 fixes the Critical development advisory within the existing ESLint range and incorporates the owner’s 180-minute worker budget. Owner acceptance requires successful fresh hosted validation and independent CodeQL inventory review. Native CIFS, full mutation evidence and the automatic incremental PR are hosted acceptance steps. The branch and required status remain under the existing protection.
 
-After the owner accepts Q, Phase R covers Apache/PHP/MySQL/Samba installation and upgrades, SMTP, TLS, backups and restoration, cron and published-release workflow verification. Incident retention remains an owner decision. Phase S requires a separately approved Android scope. [Evidence ledger](TESTING.md#phase-q-validation-inventory) · [Hosted acceptance](CI.md#phase-q-exact-candidate-handoff) · [Security review](SECURITY.md#phase-q-security-review)
+After Q.1 acceptance, Phase R covers Apache/PHP/MySQL/Samba installation and upgrades, SMTP, TLS, backups and restoration, cron and published-release workflow verification. Incident retention remains an owner decision. Phase S requires a separately approved Android scope. [Evidence ledger](TESTING.md#phase-q-validation-inventory) · [Hosted acceptance](CI.md#phase-q-exact-candidate-handoff) · [Security review](SECURITY.md#phase-q-security-review)
 
 ## Phase Q.1 maintenance ledger
 
@@ -181,6 +193,12 @@ After the owner accepts Q, Phase R covers Apache/PHP/MySQL/Samba installation an
 - Q1.03. Targeted composer.lock resolution, strict validation, frozen installation, platform check and both audits passed with zero advisories. Guarded contract, identity, authorization, calendar, retention, concurrent numbering and storage subset passed 80 tests with 6,244 assertions.
 - Q1.04. Targeted package-lock.json resolution and npm ci passed. Production clean, High gate passed, five Moderate entries pending owner review. Lint, formatting, typecheck, Vitest and build passed. The manifest matched the baseline before optional maintenance.
 - Q1.05. Reviewed all open Dependabot diffs, release notes and checks below. Only selected versions were resolved locally. The bot branches remain open.
+
+- Q1.06. Reviewed the exact job list, attempt binding, history trust, pinned actions and strict gate. No CI or application changes. [Independent review pending](SECURITY.md#q1-dependency-review).
+- Q1.07. Reconciled setup, stack, contracts, implementation history and workflow policy. The API, schema, permission and localization files remain unchanged.
+- Q1.08. [Local evidence](TESTING.md#q1-local-validation) must cover the guarded suite, tooling, production build, browsers and extended checks.
+- Q1.09. Require a successful eight-worker full dispatch on the published candidate. Record its evidence here, then fully validate the final documentation-bearing tree separately.
+- Q1.10. Only after full success, open one PR to main. Verify incremental evidence and `quality-gate`, report the final runs in the PR and obtain owner approval before merging.
 
 ### Dependabot review on 13 December
 

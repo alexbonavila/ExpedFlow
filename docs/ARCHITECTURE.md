@@ -11,40 +11,40 @@ flowchart TD
     A --> P[Policies, permissions and validation]
     P --> D[Business actions and Eloquent]
     D --> B[(MySQL)]
-    D --> S[Laravel Storage disk / Samba mount]
+    D --> S[Verified private CIFS adapter]
     A --> E[SMTP password recovery]
 ```
 
 ## Stack and dependencies
 
-| Layer | Decision / proposal |
+| Layer | Q.1 implementation |
 |---|---|
 | Server | Apache, PHP and MySQL with a traditional installation |
-| Backend | Stable, supported Laravel. Select its exact version in A, with compatible PHP and official extensions |
-| Identity | Laravel 13.44.1 supplies sessions, validation and the password broker. Sanctum 4.5.0 supplies stateful SPA support and personal access tokens |
-| Roles | Spatie Laravel Permission 8.5.1 supplies the reserved web guard `admin` role and effective permission names |
+| Backend | PHP 8.4, Laravel 13.46.0, Guzzle 8.6.5, PSR-7 3.6.1 and Carbon 3.15.2 |
+| Identity | Laravel 13.46.0 supplies sessions, validation and the password broker. Sanctum 4.5.0 supplies stateful SPA support and personal access tokens |
+| Roles | Spatie Laravel Permission 8.5.2 supplies the reserved web guard `admin` role and effective permission names |
 | Audit | Spatie Laravel Activitylog 5.1.5 supplies polymorphic actor and subject references, attribute changes and timestamped audit entries |
-| Frontend | Vue 3, strict TypeScript and Vite. Phase L evaluates and integrates AdminLTE and the SPA routing and localization dependencies |
-| UI | Evaluate drag-and-drop, calendar and table libraries when implementing their respective features |
-| API | REST JSON v1 with OpenAPI. Scramble is a candidate |
-| Tests/CI | Pest/PHPUnit, Vitest, Playwright and GitHub Actions. See TESTING and CI |
+| Frontend | Vue 3.5.46, TypeScript 6.0.3, Vite 8.3.8, Vue Router 4.6.5 and Vue I18n 11.4.24 |
+| UI | AdminLTE 4.10.4 with Bootstrap 5.3.9, SortableJS 1.15.7, FullCalendar Vue 7.1.5, temporal-polyfill 1.0.9 and TanStack Vue Table 9.3.1 |
+| API | 107 JSON operations under `/api/v1`, [canonical OpenAPI](openapi/v1.json) and offline contract validation |
+| Tests/CI | Pest 5.3.7, type coverage 5.1.2, ESLint 10.16.0, Vitest 5.1.2, Playwright 1.65.1 and GitHub Actions. See TESTING and CI |
 
-Install a package only when it is justified. Check actual compatibility, supported versions, maintenance, vulnerabilities, dependencies and cost. Record exact versions and lockfiles. Verify the Vue variant of AdminLTE in L before relying on any particular version's stability. Limit B frontend work to infrastructure and a minimal page for verifying the test harness.
+Vue owns interactions. The SPA loads compiled AdminLTE CSS once and shares styles through `resources/js/spa/theme.css`. Native fetch and shared composables support lazy routes. Calendar assets and the shared table model stay outside the eager graph. The client exports authorized filtered rows with the shared CSV encoder, preserving identifiers, quoting cells, neutralizing formula prefixes and emitting UTF-8 BOM and CRLF.
 
-The Phase C packages support Laravel 13. Activitylog requires PHP 8.4, the runtime already pinned in CI. Permission and Activitylog share the locked Laravel Package Tools 1.93.3 dependency. Activitylog supplies the audit persistence model and structured changes. Phase J will define the business events and retention operation.
+Phase-specific versions and setup observations below describe their original checkpoints. Use the table above and both lockfiles for the current candidate.
 
 ## Phase L frontend foundation
 
 Phase L starts on `feat/frontend-l` from protected `main` at `45ec87c79db76df0c09729f77591a9d3c019d8d5`. The checkout was clean and no pull request or published Phase L branch existed. GitHub requires a pull request and a current `quality-gate` for integration. The 12 core jobs and the gate passed on the merged K SHA. The K pull request passed its incremental mutation jobs on its own head. The J scheduled full run covered a different SHA. A manual incremental run was dispatched once on the exact K baseline with a maximum of eight workers for mutation, k6 and passive ZAP. It passed in 9m 32s. [K main core](https://github.com/alexbonavila/ExpedFlow/actions/runs/46257325789) · [K pull request CI](https://github.com/alexbonavila/ExpedFlow/actions/runs/46197953594) · [J scheduled CI](https://github.com/alexbonavila/ExpedFlow/actions/runs/46253073031) · [K extended CI](https://github.com/alexbonavila/ExpedFlow/actions/runs/46272605066)
 
-The lockfile resolves Vue 3.5.46, TypeScript 6.0.3, Vite 8.3.8, the Vue Vite plugin 6.0.11 and the Laravel Vite plugin 3.2.1. ESLint 10.15.0, Prettier 3.10.1 and `vue-tsc` 3.3.14 check the frontend. Vitest 5.1.2 and Vue Test Utils 2.6.0 run component tests in jsdom. Playwright 1.65.1 runs Chromium, Firefox and WebKit with `@axe-core/playwright` 4.14.1. The Blade SPA and the testing-only `/_phase-b` entry have separate Vite inputs. Baseline `npm run typecheck`, `npm test` (one test), `npm run build` and `npm audit --audit-level=high` passed. The build reported the existing optional font fallback warning, and the audit reported five existing moderate issues in the test tooling dependency tree.
+The Phase L lockfile resolved Vue 3.5.46, TypeScript 6.0.3, Vite 8.3.8, the Vue Vite plugin 6.0.11 and the Laravel Vite plugin 3.2.1. ESLint 10.15.0, Prettier 3.10.1 and `vue-tsc` 3.3.14 check the frontend. Vitest 5.1.2 and Vue Test Utils 2.6.0 run component tests in jsdom. Playwright 1.65.1 runs Chromium, Firefox and WebKit with `@axe-core/playwright` 4.14.1. The Blade SPA and the testing-only `/_phase-b` entry have separate Vite inputs. Baseline `npm run typecheck`, `npm test` (one test), `npm run build` and `npm audit --audit-level=high` passed. The build reported the existing optional font fallback warning, and the audit reported five existing moderate issues in the test tooling dependency tree.
 
 | Locked dependency | Compatibility and rationale |
 |---|---|
-| `admin-lte@4.10.2` | Registry `latest`, MIT, Node 20 or later. Import its compiled CSS into the SPA bundle. Vue owns interactive behavior. AdminLTE 3 would add a jQuery runtime. |
+| `admin-lte@4.10.2` | At L, registry `latest`, MIT, Node 20 or later. Import its compiled CSS into the SPA bundle. Vue owns interactive behavior. AdminLTE 3 would add a jQuery runtime. |
 | `bootstrap@5.3.9` | MIT and satisfies AdminLTE's `^5.3.8` peer. AdminLTE's compiled styles already include Bootstrap. The SPA imports the stylesheet once and leaves Bootstrap JavaScript out of the browser bundle. |
 | `vue-router@4.6.5` | Maintained v4 release, MIT, Vue `^3.5.0`. Supports HTML5 history and guards. v5 adds route generation and dependencies outside this phase's needs. |
-| `vue-i18n@11.4.24` | Registry `latest`, MIT, Node 22 or later, Vue `^3.0.0`. Supplies typed catalogs and Composition API localization. |
+| `vue-i18n@11.4.24` | At L, registry `latest`, MIT, Node 22 or later, Vue `^3.0.0`. Supplies typed catalogs and Composition API localization. |
 
 The registry advisory endpoint reported no advisories for the four proposed versions and their checked Bootstrap and Intlify peers and direct runtime requirements. The owner approved these exact versions and their required transitive dependencies. The lockfile keeps all previously resolved package versions. Vue I18n 11.4.24 refers to a missing Vue declaration in its missing-message callback. A type-only re-export supplies the existing Vue instance type used by the callback and preserves strict checking and the original runtime imports. The transport uses native `fetch`, and the session uses a shared Vue reactive store. The existing package set has no HTTP client or application store. Fetch and Vue avoid additional Axios and Pinia dependencies.
 
@@ -58,10 +58,10 @@ The registry advisory endpoint reported no advisories for the four proposed vers
 
 - `routes/api.php` contains versioned endpoints grouped by resource and middleware.
 - `app/Models` contains Eloquent models, relationships, casts and simple scopes.
-- `app/Http/Controllers/Api/V1` adapts HTTP requests without complex logic.
+- `app/Http/Controllers` adapts HTTP requests without complex logic.
 - `app/Http/Requests` handles authorization and validation according to convention. `app/Http/Resources` defines explicit JSON representations.
 - `app/Policies` handles permissions and access. Spatie manages the permission catalog and assignments.
-- `app/Actions` or specific services handle multi-entity operations, numbering, creation from templates, moves, deletion and restoration, and Samba copies. Add these only when actual logic justifies them.
+- Services under `app/Support` handle multi-entity operations, numbering, creation from templates, moves, deletion and restoration, and Samba copies. Add these only when actual logic justifies them.
 - `app/Console/Commands` handles administrative initialization, cleanup and necessary operational tasks with the Laravel scheduler.
 - `database` contains migrations, factories and seeders. `lang/es`, `lang/ca` and `lang/en` contain translations. `resources/js` contains the SPA, components, views and API client.
 
@@ -69,7 +69,7 @@ Avoid generic repositories over Eloquent, buses, CQRS, Event Sourcing and ceremo
 
 ## Identity and access
 
-Prefer a same-origin SPA and API with secure session cookies, CSRF and stateful Sanctum. Android uses revocable tokens. Check permissions on every endpoint and enforce Policies regardless of token abilities. The administrator role allows sensitive management and permanent deletion. Additional roles must respect administrative restrictions. Initialize the administrator through a controlled command separate from application startup.
+The SPA and API share an origin with secure session cookies, CSRF and stateful Sanctum. The API supports revocable tokens for future clients. Check permissions on every endpoint and enforce Policies regardless of token abilities. The administrator role allows sensitive management and permanent deletion. Additional roles must respect administrative restrictions. Initialize the administrator through a controlled command separate from application startup.
 
 ## Consistency and concurrency
 
@@ -77,7 +77,7 @@ Use MySQL/InnoDB, foreign keys, constraints and indexes. Allocate annual numbers
 
 ## Samba
 
-The operating system manages the SMB mount. Laravel Filesystem uses a configured root outside `public/`. Verify the mount itself because its directory can exist while it is unmounted. Prevent local disk fallback and use least privilege. Copy templates recursively and stream uploads. The proposal is to persist the original relative path and minimal provisioning indicators, retain the MySQL case when the external operation fails, and record an incident with an idempotent retry. MySQL and Samba do not share a distributed transaction. Design partial-failure recovery in I. Keep Samba contents intact and withhold paths and listings from clients. Report incidents separately from successful operations.
+The operating system mounts the private share outside `public/`. The Linux adapter verifies the mount and source, pins directories, copies templates and streams uploads. A committed case keeps its original reference and provisioning state. Failures produce incidents and support idempotent retry without local fallback. See [storage identity](#phase-i-storage-identity).
 
 ## Deployment
 
@@ -122,11 +122,11 @@ The existing `routes/api.php` Sanctum group loads `routes/expedients.php`. Clien
 | I | `App\Support\ExpedientWriter::create(User $actor, array $input): Expedient` returns the case within its write transaction. Once the outer `BusinessWrite` returns to the HTTP entry point, the committed case ID, immutable assigned code, name and type are available. Start storage provisioning after commit, and use that same identity for retries. Keep `samba_relative_path` private, retain incident code snapshots and exclude storage deletion from case removal. Define partial-success and recovery in I. |
 | J | The write boundary knows the actual actor and case ID. Later auditing must record appropriate business diffs and relationship changes without secrets. Define event policy, retention and audit visibility in J. |
 
-Template copying, when H adds it, must persist its database rows inside the same creation transaction as the case and number. G/H/I may proceed together only after owner acceptance of F. Before their integration, jointly verify parent deletion versus task creation or modification, restore collisions and markers, shared status lock ordering, preference preservation and post-commit storage failures without renumbering.
+Template copying and numbering share the case creation transaction. Samba provisioning follows commit.
 
 ## Phase G audit handoff
 
-Comment writes run in `TaskCommentController` inside `BusinessWrite`. Phase J can record the fresh actor, action, task and comment IDs, original author ID and the authorized change inside that transaction. Capture old values before applying a change and record actual changed fields, keeping the original author on every update and deletion. Centralized recording and retention are pending Phase J.
+Comment writes run in `TaskCommentController` inside `BusinessWrite`. Phase J records the authorized actor and change while preserving original authorship.
 
 ## Phase G integration with H and I
 
@@ -220,13 +220,13 @@ The existing task and comment trash policies enforce the restore-or-purge requir
 
 The board shell shares drag and native move controls. Both produce a record ID, status ID and visible insertion gap. The case command converts that gap into a one-based server position against the complete destination order after removing the moving card. A gap before a visible card anchors to that card, and the last gap appends after trailing hidden cards. The task command uses the complete shared column. SortableJS restores the original DOM placement before Vue applies authoritative state. Session scope and pending writes gate both input methods.
 
-The task detail route uses the name `task-detail` at `/app/tasks/:taskId`. Phase P can link by task ID. Test coverage will separate pure rank and permission checks from real two-session browser persistence, pointer drag and accessible movement on the three required engines.
+The task detail route uses the name `task-detail` at `/app/tasks/:taskId`. Phase P links by task ID. Tests separate pure rank and permission checks from real two-session browser persistence, pointer drag and accessible movement on the three required engines.
 
 The implementation shares `KanbanBoard`, `BoardColumn`, and `useSortable` across the case and task boards. The adapter uses SortableJS 1.15.7 directly with `@types/sortablejs` 1.15.9. Both are MIT-licensed npm packages pinned with registry integrity hashes. The existing dependency entries match the Phase N lockfile. Sortable's pointer fallback gives the three engines the same drop lifecycle, including empty-column targets. The adapter isolates groups by mounted board and restores the Vue-rendered DOM before passing one move intent to the controller. Native destination and position selects use the same controller. A successful move or visibility change rereads the board and restores focus to its heading. [SortableJS release](https://github.com/SortableJS/Sortable/releases/tag/1.15.7) · [Type declarations](https://www.npmjs.com/package/@types/sortablejs/v/1.15.9)
 
 The SPA uses its existing request transport for board, task, assignment, comment and checklist calls. Each controller scopes requests to the current account grants and record. Failed authorization clears protected data. A stale ordering or uncertain write requires an authoritative read and a new user action. The case board keeps hidden cards in the canonical order and provides a separate reveal list. Task moves use shared destination positions, and tasks remain visible regardless of assignees.
 
-Phase P can link with `{ name: 'task-detail', params: { taskId } }`. The task ID is globally unique and the active task projection supplies its parent case ID. The route requires both case and task view permissions. The schedule is a nullable civil date and nullable clock time. A date without a time is all-day, and midnight is a timed task. The task frontend stores no duration and makes no time-zone conversion.
+Phase P links with `{ name: 'task-detail', params: { taskId } }`. The task ID is globally unique and the active task projection supplies its parent case ID. The route requires both case and task view permissions. The schedule is a nullable civil date and nullable clock time. A date without a time is all-day, and midnight is a timed task. The task frontend stores no duration and makes no time-zone conversion.
 
 The independent Phase P calendar defines a task-location callback. After it synchronizes with accepted Phase O, pass the named route above to that callback and retain the exact dependency pins from each branch when reconciling the lockfile. Phase O leaves the calendar and advanced table modules on their own branch.
 

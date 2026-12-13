@@ -51,9 +51,9 @@ Code and documentation agree, relevant tests are reproducible, mandatory gates p
 ## 8. Codex verification efficiency
 
 - Reuse the stabilized ExpedFlow environment. Source `/workspace/.expedflow-runtime/activate.sh` in each new Bash shell before running PHP, Composer, Artisan or project tests.
-- Run targeted local tests for changed behavior. Phase Q enables incremental mutation on PRs and full mutation on schedules, published releases and manual runs by default. Manual runs support incremental mode and four or eight workers. Protected main pushes run core checks. Maintain the 80% mutation, 90% PHP line and 100% measurable type coverage thresholds. Phase Q acceptance requires a complete fresh mutation run on the published candidate followed by verified incremental CI on the final PR.
+- Run targeted checks for changed behavior. PRs run incremental mutation with verified history. Schedules and published releases run full mutation. Manual runs default to full with eight workers and allow incremental or four workers. Protected main pushes run core checks. Maintain 80% mutation, 90% PHP line and 100% measurable type coverage.
 - Repeat a successful check only when a relevant change or a specific failure warrants it. Use existing reports and avoid repeated inspection of unchanged process states or logs.
-- Push and verify the exact candidate before initiating its required hosted workflows. Record the commit SHA, workflow IDs, attempts, URLs and observed status. Leave long-running checks to finish independently. For the first Phase Q acceptance run, dispatch one manual full workflow using the restored branch defaults while the default branch has the previous dispatch interface. The final incremental PR follows successful full validation on owner continuation.
+- Publish and verify the exact candidate before hosted checks. Record SHA, tree, run ID, attempt, URL and observed status. For Q.1 dispatch full mode with eight workers. After recording successful evidence in the documentation, validate the final tree with its own full run before opening one incremental PR. Leave long-running checks to finish independently and avoid duplicate dispatches.
 - Resume hosted investigation on owner follow-up or when a specific known failure requires it. Hosted verification remains mandatory before acceptance.
 
 ===

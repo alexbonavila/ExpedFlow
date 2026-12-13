@@ -1,5 +1,7 @@
 # Security
 
+See the [Q.1 dependency review](#q1-dependency-review) for current exposure and owner actions. Earlier phase results describe their own lockfiles.
+
 ## Threat model
 
 Treat internal applications as untrusted. Authenticated users may attempt to escalate privileges, access other users' preferences, permanently delete data, alter identifiers or submit malicious paths or files. Consider session or token theft, XSS, CSRF, SQL injection, brute force, vulnerable dependencies, Samba mount errors and data leaks in logs or CI.
@@ -220,3 +222,7 @@ Five Moderate package entries remain. The two affected packages below propagate 
 | minimatch 10.2.6 under glob and editorconfig | GHSA-g3hv-75wg-m249 (7.0.0 through versions below 11.0.1) permits resource exhaustion. GHSA-c859-jr93-m5j4 (7.4.0–11.0.7) can match unintended paths after escaping. |
 
 The tests use repository-controlled inputs. Review pattern and path changes in untrusted contributions. No production dependency follows these paths. Registry checks found no newer compatible parents. js-beautify requires glob ^13.0.6 and editorconfig ^3.0.2, which require minimatch ^10.2.2 and ~10.2.4 respectively. Monitor upstream for compatible releases supporting glob ≥14.0.6 and minimatch ≥11.0.10. Reject the forced test-utils downgrade and cross-major overrides. Explicit owner acceptance of the residual risk remains pending.
+
+Run `composer audit --locked --no-interaction` and repeat with `--no-dev`. Both exited 1 before remediation and 0 after the PHP fixes. `npm audit --audit-level=high` moved from exit 1 to 0. `npm audit --omit=dev --audit-level=low` remained clean. Detailed `npm audit --json` still exits 1 on the Moderate findings. Gitleaks found no leaks in the 13 December scheduled job or the redacted local history through the maintenance updates.
+
+On 13 December the open code-scanning endpoint returned 403 for this integration. The owner must open [Code scanning](https://github.com/alexbonavila/ExpedFlow/security/code-scanning), inspect open alerts for main and the latest candidate analysis, and record the date, revision and dispositions confirming no unresolved blocking findings. A passing analysis alone cannot close this review. [Dependabot alerts](https://github.com/alexbonavila/ExpedFlow/security/dependabot) returned 403 with alerts disabled. Review enablement separately. Weekly updater PRs confirm only update automation. No repository security settings changed.
