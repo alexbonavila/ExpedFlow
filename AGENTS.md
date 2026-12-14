@@ -51,10 +51,10 @@ Code and documentation agree, relevant tests are reproducible, mandatory gates p
 ## 8. Codex verification efficiency
 
 - Reuse the stabilized ExpedFlow environment. Source `/workspace/.expedflow-runtime/activate.sh` in each new Bash shell before running PHP, Composer, Artisan or project tests.
-- Run targeted checks for changed behavior. PRs run incremental mutation with verified history. Schedules and published releases run full mutation. Manual runs default to full with eight workers and allow incremental or four workers. Protected main pushes run core checks. Maintain 80% mutation, 90% PHP line and 100% measurable type coverage.
+- Run targeted checks for changed behavior. PRs and Monday–Saturday schedules run incremental mutation with verified history; Sunday schedules and published releases run full mutation. All daily core and extended checks remain required. Manual runs default to full with sixteen workers and offer incremental mode and four or eight workers. Protected main pushes run core checks. Maintain 80% mutation, 90% PHP line and 100% measurable type coverage.
 - Repeat a successful check only when a relevant change or a specific failure warrants it. Use existing reports and avoid repeated inspection of unchanged process states or logs.
-- Publish and verify the exact candidate before hosted checks. Record SHA, tree, run ID, attempt, URL and observed status. For Q.1 dispatch full mode with eight workers. After recording successful evidence in the documentation, validate the final tree with its own full run before opening one incremental PR. Leave long-running checks to finish independently and avoid duplicate dispatches.
-- Resume hosted investigation on owner follow-up or when a specific known failure requires it. Hosted verification remains mandatory before acceptance.
+- Publish and verify the exact candidate before hosted checks. Record SHA, tree, run ID, attempt, URL and observed status. For Q.1 dispatch full mode with sixteen workers. After recording successful evidence in the documentation, validate the final tree according to the phase acceptance plan.
+- Check hosted CI once per continuation. If required jobs are queued or running, immediately return the run URL, candidate and next checkpoint to the owner. Never poll, sleep, watch CI, dispatch duplicates or wait in the agent. Resume only on owner instruction. Hosted verification remains mandatory before acceptance.
 
 ===
 

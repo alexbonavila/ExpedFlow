@@ -5,13 +5,14 @@ import os
 import shutil
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from mutation import (
-    ROOT, SUPPORT, aggregate, combine, context, decisions, decode, history_index, identity_index, mutation_index,
-    partition, write_json,
+    ROOT, SUPPORT, aggregate, combine, context, decisions, decode, execute_with_preparation_budget,
+    history_index, identity_index, mutation_index, partition, write_json,
 )
 from mutation_history import accepted_pr_heads, eligible_run, verified_tree
 from mutation_impact import file_reasons, snapshot_environment
@@ -58,6 +59,25 @@ class MutationAggregationTest(unittest.TestCase):
             self.assertEqual((shards, loads), partition(dict(reversed(list(inventory.items()))), count))
             self.assertCountEqual([item for shard in shards.values() for item in shard], inventory)
             self.assertLessEqual(max(loads.values()) - min(loads.values()), 4)
+
+    def test_sixteen_workers_partition_complete_inventory(self):
+        inventory = {str(i): {} for i in range(64)}
+        costs = dict.fromkeys(inventory, 120)
+        shards, loads = partition(inventory, 16, costs)
+        self.assertEqual(len(shards), 16)
+        self.assertCountEqual([item for shard in shards.values() for item in shard], inventory)
+        self.assertEqual(set(loads.values()), {480})
+
+    def test_preparation_budget_rejects_slow_process_and_accepts_generated_marker(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            marker = Path(temporary) / "generated.json"
+            command = [sys.executable, "-c", "import time; time.sleep(20)"]
+            self.assertEqual(execute_with_preparation_budget(command, os.environ.copy(), marker, .1), 124)
+            self.assertFalse(marker.exists())
+            command = [sys.executable, "-c",
+                       "from pathlib import Path; import sys; Path(sys.argv[1]).touch()", str(marker)]
+            self.assertEqual(execute_with_preparation_budget(command, os.environ.copy(), marker, 10), 0)
+            self.assertTrue(marker.exists())
 
     def test_global_score_counts_every_outcome_including_uncovered(self):
         for record, outcome in zip(self.reports[1]["outcomes"], ["untested", "untested", "uncovered", "uncovered"]):
@@ -328,6 +348,19 @@ class IncrementalMutationTest(unittest.TestCase):
                 self.assertEqual(set(plan["pending"]), set(self.inventory))
         self.assertNotEqual(snapshot_environment({"composer.lock": "a"}, {}, []),
                             snapshot_environment({"composer.lock": "b"}, {}, []))
+
+    def test_timing_hints_balance_fresh_work_without_reusing_outcomes(self):
+        self.current["environment"] = "b" * 64
+        identifier = next(iter(self.inventory))
+        pending, reused, estimates = decisions(self.inventory, self.current, None, self.execution,
+                                               "full", {identifier: 123.2})
+        self.assertEqual(set(pending), set(self.inventory))
+        self.assertEqual(reused, {})
+        self.assertEqual(estimates[identifier], 124)
+        with self.assertRaisesRegex(ValueError, "timing hints"):
+            decisions(self.inventory, self.current, None, self.execution, "full", {"unknown": 10})
+        with self.assertRaisesRegex(ValueError, "timing hints"):
+            decisions(self.inventory, self.current, None, self.execution, "full", {identifier: float("inf")})
 
     def test_corrupt_incompatible_or_invalidated_history_cannot_supply_outcomes(self):
         for metadata in ({"schema": 1}, {"passed": False}):
@@ -734,21 +767,22 @@ class WorkflowGateTest(unittest.TestCase):
         }}
         for mode, fresh in (("full", 100), ("incremental", 50)):
             outcomes["mutation-plan"] = {"result": "success", "outputs": {"work": "yes", "mode": mode}}
-            for workers in (4, 8):
+            for workers in (4, 8, 16):
                 record = {
                     "total": 100, "fresh": fresh, "reused": 100 - fresh, "workers": workers,
                     "detected": 85, "fresh_detected": 85 if mode == "full" else 40,
                 }
                 outcomes["mutation"] = {"result": "success", "outputs": {"record": self.record(mode, **record)}}
                 with self.subTest(mode=mode, workers=workers):
-                    self.assertEqual(self.run_gate(gate, event, outcomes, mode, dispatch_shards="8"), 0)
+                    self.assertEqual(self.run_gate(gate, event, outcomes, mode, dispatch_shards="16"), 0)
+                    self.assertEqual(self.run_gate(gate, event, outcomes, mode, dispatch_shards="8") == 0, workers <= 8)
                     self.assertEqual(self.run_gate(gate, event, outcomes, mode, dispatch_shards="4") == 0, workers == 4)
-                    for invalid in ("0", "04", "5", "9", "8; true"):
+                    for invalid in ("0", "04", "5", "9", "17", "16; true"):
                         self.assertNotEqual(self.run_gate(gate, event, outcomes, mode, dispatch_shards=invalid), 0)
                     for invalid in ("skipped", "FULL", "incremental; true"):
                         self.assertNotEqual(self.run_gate(gate, event, outcomes, invalid), 0)
                     for invalid in (
-                        {"workers": 9}, {"workers": 0}, {"detected": 79, "fresh_detected": 39},
+                        {"workers": 17}, {"workers": 0}, {"detected": 79, "fresh_detected": 39},
                         {"fresh_detected": 39}, {"attempt": "2"},
                         {"candidate": {"commit": "a" * 40, "tree": "f" * 40}},
                     ):
@@ -762,12 +796,35 @@ class WorkflowGateTest(unittest.TestCase):
                         }}}
                         self.assertNotEqual(self.run_gate(gate, event, bad, mode), 0)
 
+    def test_weekday_schedule_keeps_extended_checks_and_requires_incremental_mode(self):
+        gate = Path(__file__).with_name("quality-gate.sh")
+        jobs = ("backend-quality", "backend-tests", "database-tests", "frontend-quality", "frontend-tests",
+                "api-contract", "security", "codeql", "build", "e2e", "accessibility", "storage-integration",
+                "mutation-plan", "mutation-shards", "mutation", "performance", "dynamic-security")
+        outcomes = dict.fromkeys(jobs, {"result": "success"})
+        outcomes["backend-quality"] = {"result": "success", "outputs": {
+            "record": self.record("fresh", check="backend-quality")}}
+        outcomes["backend-tests"] = {"result": "success", "outputs": {
+            "database": "passed", "contract": "passed", "mutation_policy": "enabled"}}
+        outcomes["mutation-plan"] = {"result": "success", "outputs": {"work": "no", "mode": "incremental"}}
+        outcomes["mutation-shards"] = {"result": "skipped"}
+        outcomes["mutation"] = {"result": "success", "outputs": {"record": self.record(
+            "incremental", total=100, fresh=0, reused=100, detected=85, fresh_detected=0, workers=0)}}
+        self.assertEqual(self.run_gate(gate, "schedule", outcomes, schedule_cron="17 2 * * 1-6"), 0)
+        self.assertNotEqual(self.run_gate(gate, "schedule", outcomes, schedule_cron="17 2 * * 0"), 0)
+        self.assertNotEqual(self.run_gate(gate, "schedule", outcomes, schedule_cron=""), 0)
+        for job in ("security", "performance", "dynamic-security"):
+            self.assertNotEqual(self.run_gate(gate, "schedule",
+                outcomes | {job: {"result": "skipped"}}, schedule_cron="17 2 * * 1-6"), 0)
+
     @staticmethod
-    def run_gate(gate, event, outcomes, dispatch_mode="", policy="enabled", dispatch_shards=""):
+    def run_gate(gate, event, outcomes, dispatch_mode="", policy="enabled", dispatch_shards="", schedule_cron=None):
         return subprocess.run(
             ["bash", str(gate), event, "a" * 40, "b" * 40],
             env=dict(os.environ, GITHUB_RUN_ID="68", GITHUB_RUN_ATTEMPT="1",
                      EXPEDFLOW_MUTATION_POLICY=policy, DISPATCH_MUTATION_MODE=dispatch_mode,
-                     DISPATCH_MUTATION_SHARDS=dispatch_shards, NEEDS_RESULTS=json.dumps(outcomes)),
+                     DISPATCH_MUTATION_SHARDS=dispatch_shards, NEEDS_RESULTS=json.dumps(outcomes),
+                     SCHEDULE_CRON=("17 2 * * 0" if event == "schedule" else "")
+                     if schedule_cron is None else schedule_cron),
             capture_output=True, check=False,
         ).returncode

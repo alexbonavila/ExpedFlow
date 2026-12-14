@@ -4,20 +4,28 @@ set -euo pipefail
 event="${1:?GitHub event name is required}"
 candidate="${2:?Candidate commit is required}"
 tree="${3:?Candidate tree is required}"
-max_workers=8
+max_workers=16
 if [[ "$event" != workflow_dispatch && ( -n "${DISPATCH_MUTATION_MODE:-}" || -n "${DISPATCH_MUTATION_SHARDS:-}" ) ]]; then
   printf 'Mutation dispatch controls require a manual run.\n' >&2
   exit 1
 fi
 
 case "$event" in
-  schedule|release) extended=success; mutation=full ;;
+  schedule)
+    extended=success
+    case "${SCHEDULE_CRON:-}" in
+      '17 2 * * 1-6') mutation=incremental ;;
+      '17 2 * * 0') mutation=full ;;
+      *) printf 'Unrecognized scheduled mutation policy.\n' >&2; exit 1 ;;
+    esac
+    ;;
+  release) extended=success; mutation=full ;;
   workflow_dispatch)
     extended=success
     mutation="${DISPATCH_MUTATION_MODE:-full}"
-    max_workers="${DISPATCH_MUTATION_SHARDS:-8}"
+    max_workers="${DISPATCH_MUTATION_SHARDS:-16}"
     case "$mutation" in full|incremental) ;; *) exit 1 ;; esac
-    case "$max_workers" in 4|8) ;; *) exit 1 ;; esac
+    case "$max_workers" in 4|8|16) ;; *) exit 1 ;; esac
     ;;
   pull_request) extended=skipped; mutation=incremental ;;
   push) extended=skipped; mutation=skipped ;;

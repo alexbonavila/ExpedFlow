@@ -6,16 +6,17 @@ Phase Q sets `EXPEDFLOW_MUTATION_POLICY=enabled`. The backend job reports this p
 
 | Event | Mutation mode | Maximum workers | k6 and passive ZAP |
 |---|---|---:|---|
-| Pull request | Incremental with verified history | 8 | Skipped |
+| Pull request | Incremental with verified history | 16 | Skipped |
 | Protected `main` push | Skipped | 0 | Skipped |
-| Daily schedule at 02:17 UTC | Full | 8 | Required |
-| Published release | Full | 8 | Required |
-| Manual dispatch | Full by default, incremental offered | 8 by default, 4 offered | Required |
+| Monday–Saturday at 02:17 UTC | Incremental with verified history | 16 | Required |
+| Sunday at 02:17 UTC | Full | 16 | Required |
+| Published release | Full | 16 | Required |
+| Manual dispatch | Full by default, incremental offered | 16 by default, 4 or 8 offered | Required |
 
-The active workflow is `ExpedFlow CI` in `.github/workflows/phase-b.yml`. Both manual inputs are available on main. Verify the remote head and tree first, then dispatch once per candidate.
+The active workflow is `ExpedFlow CI` in `.github/workflows/phase-b.yml`. The Q.1 branch proposes the revised manual inputs; main retains its previous policy until integration. Verify the remote head and tree first, then dispatch once per candidate. Do not monitor CI in a waiting loop.
 
 ```sh
-gh workflow run phase-b.yml --repo alexbonavila/ExpedFlow --ref chore/maintenance-q1 -f mutation_mode=full -f mutation_shards=8
+gh workflow run phase-b.yml --repo alexbonavila/ExpedFlow --ref chore/maintenance-q1 -f mutation_mode=full -f mutation_shards=16
 ```
 
 [Ruleset 28167262](https://github.com/alexbonavila/ExpedFlow/rules/28167262) was active on 13 December with strict `quality-gate`, mandatory PR, no bypass actors and deletion and non-fast-forward protection. Effective branch rules confirmed these controls. The legacy protection endpoint returned 403.
@@ -443,3 +444,11 @@ On 1 December 2026 the full and PR runs used `08cb8691e8f01dad02fa249f7ec384908f
 | [13 December 49132135726](https://github.com/alexbonavila/ExpedFlow/actions/runs/49132135726) | Both [audits](https://github.com/alexbonavila/ExpedFlow/actions/runs/49132135726/job/151137462388) and the gate failed. Gitleaks and the other 23 jobs passed, including 4,876 fresh mutations at 87.47%. |
 
 Q.1 is pending hosted validation. See [remediation](SECURITY.md#q1-dependency-review) and the [candidate ledger](DEVELOPMENT_PLAN.md#phase-q1-maintenance-ledger). Historical outcomes do not validate changed locks.
+
+## Q.1 mutation efficiency correction (14 December 2026)
+
+[Run 49155064926](https://github.com/alexbonavila/ExpedFlow/actions/runs/49155064926) on `6b4c6d71f0ee6be63e5027fb6082dbcaf853f998` was cancelled after worker 4 reached its 180-minute job budget. The other seven workers completed. Worker 4 spent 1,250.92 seconds on its initial 406-test coverage run and approximately 845 seconds generating mutations; worker 2 took 194.46 and approximately 134 seconds respectively. Worker 4 was still reporting outcomes near cancellation. The exact host-level cause is not established. The incomplete inventory cannot pass the gate.
+
+The correction raises the default ceiling to sixteen isolated workers (four and eight remain selectable), retains daily audits and extended checks with incremental mutations Monday–Saturday, and runs full mutations on Sundays, releases and explicit full dispatch. A worker now has a 240-minute job budget and a 225-minute mutation step budget, plus a 25-minute initial preparation guard that fails slow preparation without accepting partial evidence. Independent historical timings may guide scheduling even when dependencies invalidate outcome reuse; the inventory and the 80% global and fresh gates are unchanged. Existing successful shard artifacts from the cancelled run cannot be imported as evidence for a new candidate. Cross-attempt selective recovery and deeper database/test-runtime optimization remain follow-up work; do not bypass the attempt-bound verifier or rerun only failed jobs under the current policy.
+
+This change requires tooling regression tests, Actionlint/ShellCheck and an exact-candidate hosted full run before Q.1 acceptance. Do not wait or poll CI in Codex.

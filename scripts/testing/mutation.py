@@ -9,6 +9,7 @@ import math
 import os
 from pathlib import Path, PurePosixPath
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -22,7 +23,8 @@ from mutation_impact import (
 
 SUPPORT = ROOT / "scripts/testing/mutation"
 MINIMUM_SCORE = 80
-SHARD_COUNTS = (4, 8)
+SHARD_COUNTS = (4, 8, 16)
+PREPARATION_TIMEOUT_SECONDS = 25 * 60
 OUTCOMES = ("tested", "untested", "uncovered", "timeout")
 IDENTITY_FIELDS = ("id", "file", "mutator", "start", "end")
 
@@ -236,10 +238,16 @@ def import_legacy(legacy, run, snapshot, inventory):
                             "attempt": execution["attempt"], "score": legacy["score"], "total": len(records)}}
 
 
-def decisions(inventory, snapshot, history, current, mode):
+def decisions(inventory, snapshot, history, current, mode, timings=None):
+    # Timing hints influence scheduling only, never outcome reuse or acceptance.
+    timings = {} if timings is None else timings
+    require(isinstance(timings, dict) and timings.keys() <= inventory.keys()
+            and all(duration(value) and 0 < value <= 86400 for value in timings.values()),
+            "Invalid historical mutation timing hints.")
     prior = history_index(history, current["commit"]) if history else {}
     reasons = file_reasons(history["snapshot"] if history else None, snapshot, {r["file"] for r in inventory.values()})
-    previous_cost = [max(1, math.ceil(row["seconds"])) for row in prior.values() if row["seconds"] > 0]
+    measured = timings | {identifier: row["seconds"] for identifier, row in prior.items() if row["seconds"] > 0}
+    previous_cost = [max(1, math.ceil(value)) for value in measured.values()]
     scale = max(1, sorted(previous_cost)[len(previous_cost) // 2] // 2) if previous_cost else 2
     pending, reused, estimates = {}, {}, {}
     for identifier, entry in inventory.items():
@@ -259,7 +267,8 @@ def decisions(inventory, snapshot, history, current, mode):
             reused[identifier] = reason
         else:
             pending[identifier] = reason
-            estimates[identifier] = max(1, math.ceil(old["seconds"])) if old is not None else expected_cost(entry["file"]) * scale
+            estimates[identifier] = (max(1, math.ceil(measured[identifier])) if identifier in measured
+                                     else expected_cost(entry["file"]) * scale)
     return pending, reused, estimates
 
 
@@ -269,7 +278,8 @@ def validate_plan(plan, expected_context):
     require(type(plan.get("count")) is int and plan["count"] in SHARD_COUNTS, "Invalid mutation shard count.")
     require(plan.get("mode") in {"full", "incremental"}, "Invalid mutation mode.")
     inventory = mutation_index(plan.get("inventory"))
-    pending, reused, estimates = decisions(inventory, plan["snapshot"], plan.get("history"), expected_context, plan["mode"])
+    pending, reused, estimates = decisions(inventory, plan["snapshot"], plan.get("history"), expected_context,
+                                          plan["mode"], plan.get("timings"))
     require(plan.get("pending") == pending and plan.get("reused") == reused and plan.get("estimates") == estimates,
             "Mutation reuse or execution reasons are incomplete or incompatible.")
     shards, loads = partition({key: inventory[key] for key in pending}, plan["count"], estimates)
@@ -307,12 +317,13 @@ def plan(path, count, mode, impact_path=None):
                 "coverage": impact.get("coverage"), "routes": impact.get("routes", []),
                 "route_sources": {name: (ROOT / name).read_text() for name in files if name.startswith("routes/") and name.endswith(".php")},
                 "references": lexical_callers(files)}
-    history, latest_full = discover(execution, snapshot, inventory)
-    pending, reused, estimates = decisions(inventory, snapshot, history, execution, mode)
+    history, latest_full, timings = discover(execution, snapshot, inventory)
+    pending, reused, estimates = decisions(inventory, snapshot, history, execution, mode, timings)
     shards, loads = partition({key: inventory[key] for key in pending}, count, estimates)
     manifest = {
         "schema": 2, "mode": mode, "context": execution, "lineage": lineage(execution["commit"]), "count": count,
-        "snapshot": snapshot, "history": history, "latest_full": latest_full, "pending": pending, "reused": reused, "estimates": estimates,
+        "snapshot": snapshot, "history": history, "latest_full": latest_full, "timings": timings,
+        "pending": pending, "reused": reused, "estimates": estimates,
         "inventory": sorted(entries, key=lambda entry: entry["id"]), "shards": shards, "estimated_cost": loads,
         "planning_seconds": round(time.monotonic() - started, 3),
     }
@@ -321,6 +332,7 @@ def plan(path, count, mode, impact_path=None):
     print(f"{mode}: {len(entries)} mutations across {len({entry['file'] for entry in entries})} files; "
           f"{len(pending)} fresh, {len(reused)} reused from run {history['context']['run'] if history else 'none'}.")
     print(f"Estimated load by worker: {loads}")
+    print(f"Historical timing hints: {len(timings)} (scheduling only, not outcome evidence).")
     if pending:
         print("Fresh mutation reasons: " + json.dumps(Counter(pending.values()), sort_keys=True))
     if reused and history:
@@ -344,6 +356,42 @@ def verify_checkout(manifest, expected):
             "Mutation plan does not describe this checkout.")
     require(snapshot["environment"] == snapshot_environment(files, snapshot["runtime"], work_recipe()),
             "Mutation environment fingerprint does not match the checkout.")
+
+
+def execute_with_preparation_budget(command, env, generated_file, budget=PREPARATION_TIMEOUT_SECONDS):
+    """Stop slow coverage/generation without accepting partial evidence."""
+    def terminate(process):
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait()
+
+    with subprocess.Popen(command, cwd=ROOT, env=env, start_new_session=True) as process:
+        deadline = time.monotonic() + budget
+        try:
+            while not generated_file.is_file():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    print(f"Mutation preparation exceeded {budget}s; possible slow runner. "
+                          "No partial outcomes can be accepted.", flush=True)
+                    terminate(process)
+                    return 124
+                try:
+                    return process.wait(timeout=min(5, remaining))
+                except subprocess.TimeoutExpired:
+                    pass
+            return process.wait()
+        finally:
+            if process.poll() is None:
+                terminate(process)
 
 
 def run_shard(plan_path, shard, directory):
@@ -370,9 +418,9 @@ def run_shard(plan_path, shard, directory):
     ]
     started = time.monotonic()
     wall_start = time.time()
-    exit_code = subprocess.run(command, cwd=ROOT, env=env).returncode
-    elapsed = round(time.monotonic() - started, 3)
     generated_file = directory / "generated.json"
+    exit_code = execute_with_preparation_budget(command, env, generated_file)
+    elapsed = round(time.monotonic() - started, 3)
     outcomes_file = directory / "outcomes.json"
     report = evidence_header(manifest, hashlib.sha256(source).hexdigest(), shard) | {
         "exit_code": exit_code, "wall_seconds": elapsed,
@@ -465,8 +513,9 @@ def combine(plan_path, reports_directory, output):
     source = plan_path.read_bytes()
     reports = {}
     for path in reports_directory.glob("**/report.json"):
-        matched = re.fullmatch(r"mutation-shard-([1-8])", path.relative_to(reports_directory).parts[0])
-        require(matched is not None, f"Unexpected report artifact path {path}.")
+        matched = re.fullmatch(r"mutation-shard-([1-9][0-9]*)", path.relative_to(reports_directory).parts[0])
+        require(matched is not None and 1 <= int(matched[1]) <= max(SHARD_COUNTS),
+                f"Unexpected report artifact path {path}.")
         shard = int(matched[1])
         require(shard not in reports, f"Duplicate report for shard {shard}.")
         reports[shard] = read_json(path)

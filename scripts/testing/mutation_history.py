@@ -207,15 +207,15 @@ def same_branch_verifier(files, historical_tree, current):
 
 
 def discover(current, snapshot, inventory):
-    """Return the newest compatible protected-main history or trusted same-repository branch evidence."""
-    from mutation import full_reference, history_index, import_legacy
+    """Return compatible outcomes, full-score reference and independent timing hints."""
+    from mutation import full_reference, history_index, import_legacy, mutation_index
 
     if os.environ.get('GITHUB_EVENT_NAME') == 'pull_request' and not os.environ.get('MUTATION_TRUSTED_BRANCH'):
         print('Fork pull requests require fresh mutation execution.')
-        return None, None
+        return None, None, {}
     repository = os.environ.get('GITHUB_REPOSITORY')
     if not os.environ.get('GH_TOKEN') or not repository:
-        return None, None
+        return None, None, {}
     actions = Actions(repository)
     try:
         workflow_id = actions.get('workflows/phase-b.yml')['id']
@@ -224,7 +224,7 @@ def discover(current, snapshot, inventory):
             runs += actions.get('workflows/phase-b.yml/runs', 'status=success', f'branch={branch}', 'per_page=16')['workflow_runs']
     except (subprocess.SubprocessError, ValueError, KeyError, OSError):
         print('Historical mutation discovery is unavailable. Fresh evidence is required.')
-        return None, None
+        return None, None, {}
     try:
         main = git('rev-parse', '--verify', 'refs/remotes/origin/main').decode().strip()
         accepted_merges = accepted_pr_heads(actions.merged_pull_requests(), repository, current['commit'], main)
@@ -241,6 +241,7 @@ def discover(current, snapshot, inventory):
             print(f'Could not look up mutation history for merged head {head}.')
     compatible = []
     full_scores = []
+    timing_sources = []
     for run in {entry['id']: entry for entry in runs}.values():
         try:
             if not eligible_run(run, workflow_id, repository, current, trusted_branches(), accepted_merges):
@@ -279,6 +280,16 @@ def discover(current, snapshot, inventory):
                 if not same_branch_verifier(past_files, evidence['lineage']['tree'], snapshot['files']):
                     continue
             history_index(evidence, current['commit'])
+            # Dependency changes may invalidate outcomes, but identical mutant identities
+            # can still guide workload estimates. No outcomes are imported through this path.
+            if not legacy:
+                identities = mutation_index(evidence['results'])
+                measured = {
+                    row['id']: row['seconds'] for row in evidence['results']
+                    if 0 < row['seconds'] <= 86400 and inventory.get(row['id']) == identities[row['id']]
+                }
+                if measured:
+                    timing_sources.append((run['updated_at'], measured))
             if not legacy and evidence['mode'] == 'full':
                 full_scores.append((run['updated_at'], full_reference(evidence, run)))
             # Same-tree evidence can bootstrap without measuring the same mutations again.
@@ -298,8 +309,11 @@ def discover(current, snapshot, inventory):
         except (subprocess.SubprocessError, ValueError, KeyError, IndexError, TypeError, AttributeError, OSError, BadZipFile):
             print(f"Discarded incompatible mutation artifact from run {run.get('id')}.")
     latest_full = max(full_scores, key=lambda item: item[0])[1] if full_scores else None
+    timings = {}
+    for _, measured in sorted(timing_sources, key=lambda item: item[0]):
+        timings.update(measured)
     if not compatible:
-        return None, latest_full
+        return None, latest_full, timings
     _, _, evidence, artifact = max(compatible, key=lambda record: (record[0], record[1]))
     evidence['artifact_id'] = artifact
-    return evidence, latest_full
+    return evidence, latest_full, timings
