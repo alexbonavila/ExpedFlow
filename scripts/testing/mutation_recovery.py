@@ -2,6 +2,7 @@
 
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 import hashlib
 import io
 import os
@@ -41,6 +42,60 @@ def successful(job, run, attempt, head):
             and type(job['id']) is int and job['id'] > 0)
 
 
+def execution(job):
+    return job['started_at'], job['completed_at'], job['runner_id']
+
+
+def source_job(api, run, attempt, head, name):
+    """Stop at the latest matching job, even when it failed or was cancelled."""
+    retained = None
+    for prior in range(attempt, 0, -1):
+        matches = [j for j in api.attempt_jobs(run, prior) if j['name'] == name]
+        if matches:
+            job = matches[0]
+            if len(matches) != 1 or not successful(job, run, prior, head):
+                break
+            if retained and execution(job) != retained:
+                break
+            created, started, completed = (datetime.fromisoformat(job[key].replace('Z', '+00:00'))
+                                           for key in ('created_at', 'started_at', 'completed_at'))
+            if not job['runner_id'] or completed < started or any(t.tzinfo is None for t in (created, started, completed)):
+                break
+            # A retained job gets a new ID and creation time, but keeps its original runner and times.
+            if created <= started:
+                return job
+            if created <= completed:
+                break
+            retained = execution(job)
+    raise ValueError(f'No unique successful source for {name}.')
+
+
+def retained_workers(plan, checksum, current, scheduled):
+    """A retained planner can have matrix jobs from several later attempts."""
+    if plan['context']['attempt'] == current['attempt']:
+        return {}
+    api = Actions(os.environ['GITHUB_REPOSITORY'])
+    run, attempt, head = int(current['run']), int(current['attempt']), plan['lineage']['head']
+    plan_hash = execution_digest(plan)
+    planner = source_job(api, run, attempt, head, 'mutation-plan')
+    if (str(planner['run_attempt']) != plan['context']['attempt']
+            or logged_checksum(api, planner, 'PLAN', plan_hash) != checksum):
+        raise ValueError('Retained planner provenance mismatch.')
+    jobs = {}
+    for shard in scheduled:
+        job = source_job(api, run, attempt, head, f'mutation-shards ({shard})')
+        if job['run_attempt'] < planner['run_attempt']:
+            raise ValueError('Worker predates the retained plan.')
+        if job['run_attempt'] < attempt:
+            jobs[shard] = job
+
+    def load(shard):
+        return str(shard), read_worker(api, jobs[shard], shard, plan_hash, checksum)
+
+    with ThreadPoolExecutor(4) as pool:
+        return dict(pool.map(load, jobs))
+
+
 def read_worker(api, job, shard, plan_hash, plan_checksum):
     from mutation import decode
 
@@ -70,7 +125,7 @@ def read_worker(api, job, shard, plan_hash, plan_checksum):
         report = decode(archive.read(members[0]))
     # A run-scoped artifact name alone does not identify its producing job.
     report_checksum = logged_checksum(api, job, 'SHARD', plan_hash)
-    if report['context']['attempt'] != str(attempt):
+    if report['context']['attempt'] != str(attempt) or digest(report) != report_checksum:
         raise ValueError('Worker attempt does not match the producing job.')
     return {'report': report, 'job': job['id'], 'artifact': artifact['id'], 'plan_sha256': plan_checksum,
             'archive_sha256': checksum, 'report_sha256': report_checksum, 'execution_sha256': plan_hash}
@@ -107,20 +162,19 @@ def recover(plan, inventory):
         if not remaining:
             break
         try:
-            page = api.get(f'runs/{run}/attempts/{attempt}/jobs', 'per_page=100')
-            jobs = page['jobs']
-            if page['total_count'] != len(jobs):
-                break
-            planners = [j for j in jobs if j['name'] == 'mutation-plan']
-            if len(planners) != 1 or not successful(planners[0], run, attempt, head):
-                break
-            checksum = logged_checksum(api, planners[0], 'PLAN', plan_hash)
+            jobs = api.attempt_jobs(run, attempt)
+            planner = source_job(api, run, attempt, head, 'mutation-plan')
+            checksum = logged_checksum(api, planner, 'PLAN', plan_hash)
             for key in sorted(remaining):
                 matches = [j for j in jobs if j['name'] == f'mutation-shards ({key})']
                 if matches:
                     remaining.remove(key)
-                    if len(matches) == 1 and successful(matches[0], run, attempt, head):
-                        candidates[key] = matches[0], checksum
+                    try:
+                        job = source_job(api, run, attempt, head, f'mutation-shards ({key})')
+                        if job['run_attempt'] >= planner['run_attempt']:
+                            candidates[key] = job, checksum
+                    except ERRORS:
+                        continue
         except ERRORS:
             print(f'Cannot verify jobs in attempt {attempt}. Scheduling unverified shards.')
             break

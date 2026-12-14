@@ -2,6 +2,8 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from functools import lru_cache
+import hashlib
 import io
 import json
 import os
@@ -29,7 +31,7 @@ LEGACY_ENGINE = {
 }
 LEGACY_WORKFLOWS = {'77e7b88ccd5e876741a5f9a249b7604f2c7b7629', 'a243817a0eea74008898b01142e45888109db4f2'}
 VERIFIERS = (
-    'scripts/testing/mutation_recovery.py',
+    'scripts/testing/mutation_recovery.py', 'scripts/testing/quality_gate.py',
     'scripts/testing/mutation.py', 'scripts/testing/mutation_history.py', 'scripts/testing/mutation_impact.py',
     'scripts/testing/quality-gate.sh', 'scripts/testing/check_impact.py',
 )
@@ -125,19 +127,30 @@ class Actions:
         content = subprocess.check_output(command, stderr=subprocess.DEVNULL, timeout=40)
         return content if binary else json.loads(content)
 
+    @lru_cache(maxsize=32)
+    def attempt_jobs(self, run, attempt):
+        page = self.get(f'runs/{run}/attempts/{attempt}/jobs', 'per_page=100')
+        if page['total_count'] != len(page['jobs']):
+            raise ValueError('Incomplete job inventory.')
+        return page['jobs']
+
     def merged_pull_requests(self):
         return self.get('pulls', 'state=closed', 'base=main', 'sort=updated', 'direction=desc', 'per_page=16',
                         repository_path=True)
 
     def artifact(self, run, name):
         artifacts = self.get(f'runs/{run}/artifacts', f'name={name}')['artifacts']
-        candidates = [a for a in artifacts if a['name'] == name and not a['expired']]
-        if len(candidates) != 1:
+        candidates = [a for a in artifacts if a['name'] == name]
+        if len(candidates) != 1 or candidates[0]['expired'] is not False:
             return None
         artifact = candidates[0]
-        if artifact['workflow_run']['id'] != run or artifact['size_in_bytes'] > 16 * 1024 * 1024:
+        if (artifact['workflow_run']['id'] != run or not 0 < artifact['size_in_bytes'] <= 16 * 1024 * 1024
+                or type(artifact['id']) is not int or artifact['id'] <= 0):
             return None
         binary = self.get(f"artifacts/{artifact['id']}/zip", binary=True)
+        if (len(binary) != artifact['size_in_bytes']
+                or artifact['digest'] != 'sha256:' + hashlib.sha256(binary).hexdigest()):
+            raise ValueError('Mutation history archive digest mismatch.')
         with ZipFile(io.BytesIO(binary)) as archive:
             files = archive.infolist()
             if (len(files) != 1 or files[0].file_size > 64 * 1024 * 1024
