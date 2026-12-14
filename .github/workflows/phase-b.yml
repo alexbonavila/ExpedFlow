@@ -152,7 +152,7 @@ jobs:
         if: env.EXPEDFLOW_MUTATION_POLICY == 'enabled' && github.event_name != 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: mutation-impact
+          name: mutation-impact-attempt-${{ github.run_attempt }}
           path: test-results/mutation-impact.json
           if-no-files-found: error
           retention-days: 7
@@ -430,6 +430,8 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       work: ${{ steps.plan.outputs.work }}
+      recovered: ${{ steps.plan.outputs.recovered }}
+      plan_sha256: ${{ steps.plan.outputs.plan_sha256 }}
       mode: ${{ steps.plan.outputs.mode }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -442,7 +444,7 @@ jobs:
           coverage: xdebug
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: mutation-impact
+          name: mutation-impact-attempt-${{ github.run_attempt }}
           path: test-results/mutation-impact
       - id: plan
         env:
@@ -465,11 +467,10 @@ jobs:
             --mode "$MUTATION_MODE" --impact test-results/mutation-impact/mutation-impact.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: mutation-plan
+          name: mutation-plan-attempt-${{ github.run_attempt }}
           path: test-results/mutation/plan.json
           if-no-files-found: error
           retention-days: 7
-          overwrite: true
 
   mutation-shards:
     runs-on: ubuntu-24.04
@@ -504,7 +505,7 @@ jobs:
           memory-limit: 512M
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: mutation-plan
+          name: mutation-plan-attempt-${{ github.run_attempt }}
           path: test-results/mutation-plan
       - name: Provision restricted MySQL user
         env:
@@ -514,6 +515,7 @@ jobs:
         timeout-minutes: 225
         env:
           SHARD: ${{ matrix.shard }}
+          MUTATION_PLAN_SHA256: ${{ needs.mutation-plan.outputs.plan_sha256 }}
         run: |
           mkdir -p test-results/mutation-logs
           set -o pipefail
@@ -522,7 +524,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: mutation-shard-${{ matrix.shard }}
+          name: mutation-shard-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: |
             test-results/mutation-shard/report.json
             test-results/mutation-shard/generated.json
@@ -530,7 +532,6 @@ jobs:
             test-results/mutation-logs/pest.log
           if-no-files-found: error
           retention-days: 7
-          overwrite: true
 
   mutation:
     outputs:
@@ -548,7 +549,7 @@ jobs:
         run: |
           test "$PLAN_RESULT" = success
           case "$WORK:$SHARD_RESULT" in
-            yes:success|no:skipped) ;;
+            yes:success|no:skipped|recovered:skipped) ;;
             *) exit 1 ;;
           esac
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -557,15 +558,17 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: mutation-plan
+          name: mutation-plan-attempt-${{ github.run_attempt }}
           path: test-results/mutation-plan
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: needs.mutation-plan.outputs.work == 'yes'
         with:
-          pattern: mutation-shard-*
+          pattern: mutation-shard-*-attempt-${{ github.run_attempt }}
           path: test-results/mutation-matrix
       - name: Enforce the global mutation score
         id: reconcile
+        env:
+          MUTATION_PLAN_SHA256: ${{ needs.mutation-plan.outputs.plan_sha256 }}
         run: |
           python3 scripts/testing/mutation.py aggregate test-results/mutation-plan/plan.json test-results/mutation-matrix test-results/mutation-history.json
       - name: Upload aggregated mutation results

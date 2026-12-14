@@ -712,4 +712,15 @@ The uncached PHP CLI smoke run exited 99 at p95 721 ms (25 requests, 50 checks p
 
 ### Q.1 mutation efficiency regression additions
 
-The 14 December CI-only correction adds deterministic sixteen-worker partitioning, timing-only scheduling hints, a preparation-process timeout guard, extended worker budgets, weekday incremental/Sunday full scheduling and gate regression cases. Run the entire tooling suite, Actionlint and ShellCheck in the stabilized project runtime before dispatching full validation. These new tests are not included in the earlier 54 passing regressions; no hosted result has yet been obtained for the correction. The application source and all mutation and coverage thresholds remain unchanged.
+On 14 December 2026 all 69 CI tooling tests passed in the stabilized environment. Actionlint 1.7.12, ShellCheck 0.10.0 and Bash syntax checks passed. Reproduce the checks from the repository root.
+
+```bash
+python3 -B -m unittest discover -s scripts/testing -p 'test_*.py'
+actionlint
+shellcheck scripts/testing/*.sh scripts/testing/smb/*.sh
+bash -n scripts/testing/quality-gate.sh
+```
+
+The tests cover 4, 8 and 16 workers, timing hint precedence and identity, the 25-minute preparation guard, schedule and dispatch policy, fresh and global score checks and [selective recovery](CI.md#selective-mutation-recovery). Recovery tests simulate GitHub job and artifact metadata, ZIP files and log receipts. They cover failed and cancelled jobs, partial and complete recovery, a single remaining download, repeated attempts, changed inputs, tampering, duplicate and incomplete evidence, fork isolation and infrastructure failures.
+
+A local full planner run without remote history generated 4,876 mutations across 137 files and assigned all 4,876 to 16 workers with zero reuse. This checked planning only. Application inputs were unchanged, so the earlier application results above were retained. Exact-candidate hosted measurement and live recovery behavior remain unverified.

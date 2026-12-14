@@ -16,6 +16,7 @@ import time
 
 
 from mutation_history import DIGEST, NUMBER, SHA, ancestor, discover, lineage, timestamp, valid
+from mutation_recovery import execution_digest, recover, verify_worker
 from mutation_impact import (
     PEST_COMMAND, ROOT, coverage_snapshot, digest, file_reasons, git, lexical_callers, runtime, snapshot_environment,
     tree_files, work_recipe,
@@ -246,7 +247,9 @@ def decisions(inventory, snapshot, history, current, mode, timings=None):
             "Invalid historical mutation timing hints.")
     prior = history_index(history, current["commit"]) if history else {}
     reasons = file_reasons(history["snapshot"] if history else None, snapshot, {r["file"] for r in inventory.values()})
-    measured = timings | {identifier: row["seconds"] for identifier, row in prior.items() if row["seconds"] > 0}
+    measured = {identifier: row["seconds"] for identifier, row in prior.items()
+                if 0 < row["seconds"] <= 86400 and identifier in inventory
+                and mutation_index([row])[identifier] == inventory[identifier]} | timings
     previous_cost = [max(1, math.ceil(value)) for value in measured.values()]
     scale = max(1, sorted(previous_cost)[len(previous_cost) // 2] // 2) if previous_cost else 2
     pending, reused, estimates = {}, {}, {}
@@ -296,6 +299,13 @@ def prepare(directory, junit, output):
     })
 
 
+def worker_matrix(manifest):
+    scheduled = [int(key) for key in manifest["shards"] if key not in manifest["recovery"]]
+    if scheduled:
+        return scheduled, "yes"
+    return [], "recovered" if manifest["shards"] else "no"
+
+
 def plan(path, count, mode, impact_path=None):
     started = time.monotonic()
     execution = context()
@@ -318,6 +328,8 @@ def plan(path, count, mode, impact_path=None):
                 "route_sources": {name: (ROOT / name).read_text() for name in files if name.startswith("routes/") and name.endswith(".php")},
                 "references": lexical_callers(files)}
     history, latest_full, timings = discover(execution, snapshot, inventory)
+    if mode == "full":
+        history = None
     pending, reused, estimates = decisions(inventory, snapshot, history, execution, mode, timings)
     shards, loads = partition({key: inventory[key] for key in pending}, count, estimates)
     manifest = {
@@ -325,10 +337,15 @@ def plan(path, count, mode, impact_path=None):
         "snapshot": snapshot, "history": history, "latest_full": latest_full, "timings": timings,
         "pending": pending, "reused": reused, "estimates": estimates,
         "inventory": sorted(entries, key=lambda entry: entry["id"]), "shards": shards, "estimated_cost": loads,
-        "planning_seconds": round(time.monotonic() - started, 3),
     }
     validate_plan(manifest, execution)
+    manifest["recovery"] = recover(manifest, inventory)
+    manifest["planning_seconds"] = round(time.monotonic() - started, 3)
     write_json(path, manifest)
+    plan_checksum = hashlib.sha256(path.read_bytes()).hexdigest()
+    print(f"EXPEDFLOW_PLAN_SHA256 {execution_digest(manifest)} {plan_checksum}")
+    scheduled, work = worker_matrix(manifest)
+    print(f"Recovered {len(manifest['recovery'])} workers from this run. Scheduled shards: {scheduled}")
     print(f"{mode}: {len(entries)} mutations across {len({entry['file'] for entry in entries})} files; "
           f"{len(pending)} fresh, {len(reused)} reused from run {history['context']['run'] if history else 'none'}.")
     print(f"Estimated load by worker: {loads}")
@@ -340,8 +357,10 @@ def plan(path, count, mode, impact_path=None):
               f"artifact {history.get('artifact_id', 'unavailable')}.")
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as stream:
-            print("matrix=" + json.dumps({"shard": [int(shard) for shard in shards]}, separators=(",", ":")), file=stream)
-            print("work=" + ("yes" if shards else "no"), file=stream)
+            print("matrix=" + json.dumps({"shard": scheduled}, separators=(",", ":")), file=stream)
+            print("work=" + work, file=stream)
+            print("recovered=" + str(len(manifest["recovery"])), file=stream)
+            print("plan_sha256=" + plan_checksum, file=stream)
             print("mode=" + mode, file=stream)
 
 
@@ -394,14 +413,22 @@ def execute_with_preparation_budget(command, env, generated_file, budget=PREPARA
                 terminate(process)
 
 
+def read_plan(path):
+    source = path.read_bytes()
+    checksum = hashlib.sha256(source).hexdigest()
+    expected = os.environ.get("MUTATION_PLAN_SHA256")
+    require(expected is None or expected == checksum, "Downloaded mutation plan does not match the planner output.")
+    return decode(source), checksum
+
+
 def run_shard(plan_path, shard, directory):
-    source = plan_path.read_bytes()
-    manifest = decode(source)
+    manifest, plan_digest = read_plan(plan_path)
     current = context()
     inventory = validate_plan(manifest, current)
     verify_checkout(manifest, current)
     require(runtime() == manifest["snapshot"]["runtime"], "Worker mutation runtime differs from the plan.")
     assigned = manifest["shards"].get(str(shard))
+    require(str(shard) not in manifest["recovery"], "Shard already recovered.")
     require(assigned is not None, "Shard is absent from the mutation plan.")
     directory = directory.resolve()
     directory.mkdir(parents=True)
@@ -422,7 +449,7 @@ def run_shard(plan_path, shard, directory):
     exit_code = execute_with_preparation_budget(command, env, generated_file)
     elapsed = round(time.monotonic() - started, 3)
     outcomes_file = directory / "outcomes.json"
-    report = evidence_header(manifest, hashlib.sha256(source).hexdigest(), shard) | {
+    report = evidence_header(manifest, plan_digest, shard) | {
         "exit_code": exit_code, "wall_seconds": elapsed,
         "executed_at": datetime.now(timezone.utc).isoformat(),
         "preparation_seconds": min(elapsed, max(0, round(generated_file.stat().st_mtime - wall_start, 3)))
@@ -431,7 +458,8 @@ def run_shard(plan_path, shard, directory):
         "outcomes": read_json(outcomes_file) if outcomes_file.is_file() else [],
     }
     write_json(directory / "report.json", report)
-    reconcile_shard(report, manifest, inventory, hashlib.sha256(source).hexdigest(), shard)
+    reconcile_shard(report, manifest, inventory, plan_digest, shard)
+    print(f"EXPEDFLOW_SHARD_SHA256 {execution_digest(manifest)} {digest(report)}", flush=True)
     print(f"Shard {shard} completed {len(assigned)} mutations in {elapsed:.3f} seconds.")
 
 
@@ -450,22 +478,42 @@ def reconcile_shard(report, manifest, inventory, plan_digest, shard):
     require(mutation_index(report.get("generated")) == assigned, f"Shard {shard} did not generate its complete assignment.")
     require(mutation_index(report.get("outcomes")) == assigned, f"Shard {shard} has missing or unexpected outcomes.")
     require(timestamp(report.get("executed_at")) and duration(report.get("preparation_seconds"))
-            and report["preparation_seconds"] <= report["wall_seconds"], "Invalid worker execution metadata.")
+            and report["preparation_seconds"] <= min(report["wall_seconds"], PREPARATION_TIMEOUT_SECONDS),
+            "Invalid worker execution metadata.")
     for record in report["outcomes"]:
         outcome(record)
+    require(len({row["native_id"] for row in report["outcomes"]}) == len(assigned), "Duplicate native Pest mutation ID.")
     return report["outcomes"]
 
 
 def aggregate(manifest, reports, plan_digest, expected_context):
     inventory = validate_plan(manifest, expected_context)
     shards = {int(shard) for shard in manifest["shards"]}
+    recovery = manifest.get("recovery", {})
+    require(isinstance(recovery, dict) and recovery.keys() <= manifest["shards"].keys(),
+            "Unexpected recovered shard.")
+    reports = dict(reports)
+    provenance = {}
+    if recovery:
+        plan_hash = execution_digest(manifest)
+        for field in ("job", "artifact"):
+            require(len({proof[field] for proof in recovery.values()}) == len(recovery), "Duplicate recovery source.")
+        for key, proof in recovery.items():
+            shard = int(key)
+            require(shard not in reports, "Duplicate recovered and current worker.")
+            verify_worker(proof, manifest, inventory, shard, plan_hash)
+            reports[shard] = proof["report"]
+            provenance[key] = {k: v for k, v in proof.items() if k != "report"}
+            provenance[key]["attempt"] = reports[shard]["context"]["attempt"]
     require(set(reports) == shards, "One or more shard reports are missing or unexpected.")
     snapshot = manifest["snapshot"]
     fresh = []
     for shard in sorted(shards):
         report = reports[shard]
-        origin = evidence_origin(expected_context, manifest["lineage"], report["executed_at"])
-        for row in reconcile_shard(report, manifest, inventory, plan_digest, shard):
+        if str(shard) not in recovery:
+            reconcile_shard(report, manifest, inventory, plan_digest, shard)
+        origin = evidence_origin(report["context"], manifest["lineage"], report["executed_at"])
+        for row in report["outcomes"]:
             source = row["file"]
             require(snapshot["files"].get(source) is not None, "Fresh source is absent from the candidate tree.")
             fresh.append(row | {"origin": origin, "source": snapshot["files"][source],
@@ -498,7 +546,7 @@ def aggregate(manifest, reports, plan_digest, expected_context):
     longest = max(wall_times, default=0)
     return {
         "schema": 2, "mode": manifest["mode"], "context": expected_context, "lineage": manifest["lineage"],
-        "snapshot": snapshot, "plan_sha256": plan_digest,
+        "snapshot": snapshot, "plan_sha256": plan_digest, "recovery": provenance,
         "counts": {name: counts[name] for name in OUTCOMES}, "fresh_counts": {name: fresh_counts[name] for name in OUTCOMES},
         "total": total, "detected": detected, "score": score, "fresh_score": fresh_score,
         "evaluated": evaluated, "reused": len(reused), "passed": passed, "latest_full": full,
@@ -510,17 +558,20 @@ def aggregate(manifest, reports, plan_digest, expected_context):
 
 
 def combine(plan_path, reports_directory, output):
-    source = plan_path.read_bytes()
-    reports = {}
-    for path in reports_directory.glob("**/report.json"):
-        matched = re.fullmatch(r"mutation-shard-([1-9][0-9]*)", path.relative_to(reports_directory).parts[0])
-        require(matched is not None and 1 <= int(matched[1]) <= max(SHARD_COUNTS),
-                f"Unexpected report artifact path {path}.")
-        shard = int(matched[1])
-        require(shard not in reports, f"Duplicate report for shard {shard}.")
-        reports[shard] = read_json(path)
+    manifest, plan_digest = read_plan(plan_path)
+    current = context()
+    scheduled, _ = worker_matrix(manifest)
+    # Pinned download-artifact flattens the outer directory for one matching archive.
+    expected = {}
+    for shard in scheduled:
+        artifact = f"mutation-shard-{shard}-attempt-{current['attempt']}"
+        root = reports_directory if len(scheduled) == 1 else reports_directory / artifact
+        expected[root / "mutation-shard/report.json"] = shard
+    require(set(reports_directory.glob("**/report.json")) == expected.keys(),
+            "Missing, duplicate or unexpected worker report paths.")
+    reports = {shard: read_json(path) for path, shard in expected.items()}
 
-    result = aggregate(decode(source), reports, hashlib.sha256(source).hexdigest(), context())
+    result = aggregate(manifest, reports, plan_digest, current)
     write_json(output, result)
     scope = "full global" if result["mode"] == "full" else "reconciled incremental"
     fresh = "no fresh measurements" if result["fresh_score"] is None else f"{result['fresh_score']:.2f}% fresh"
@@ -532,7 +583,7 @@ def combine(plan_path, reports_directory, output):
         f"{result['evaluated']} executed, {result['reused']} reused ({result['reused'] / result['total']:.1%} hit rate). "
         f"Fresh: {result['fresh_counts']['tested']} detected, {result['fresh_counts']['untested']} survived, "
         f"{result['fresh_counts']['uncovered']} uncovered.\n"
-        f"{len(result['workers'])} workers, {result['planning_seconds']:.1f}s planning, "
+        f"{len(result['workers'])} workers ({len(result['recovery'])} recovered in this run), {result['planning_seconds']:.1f}s planning, "
         f"{result['longest_shard_seconds']:.1f}s longest worker, "
         f"{result['runner_seconds']:.1f} worker-seconds.\n{reference}"
     )
@@ -556,7 +607,7 @@ def gate_evidence(result):
             "run": execution["run"], "attempt": execution["attempt"], "mode": result["mode"],
             "total": result["total"], "fresh": result["evaluated"], "reused": result["reused"],
             "detected": result["detected"], "fresh_detected": result["fresh_counts"]["tested"],
-            "workers": len(result["workers"]),
+            "workers": len(result["workers"]), "recovered_workers": len(result["recovery"]),
         }
         with open(output, "a", encoding="utf-8") as stream:
             print("record=" + json.dumps(record, separators=(",", ":")), file=stream)

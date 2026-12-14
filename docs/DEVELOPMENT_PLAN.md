@@ -192,12 +192,12 @@ After Q.1 acceptance, Phase R covers Apache/PHP/MySQL/Samba installation and upg
 - Q1.02. Frozen installs and locked audits reproduced 14 Composer advisories (full and production exit 1), one High and five Moderate npm entries (High gate and JSON exit 1, production exit 0). See [advisory review](SECURITY.md#q1-dependency-review).
 - Q1.03. Targeted composer.lock resolution, strict validation, frozen installation, platform check and both audits passed with zero advisories. Guarded contract, identity, authorization, calendar, retention, concurrent numbering and storage subset passed 80 tests with 6,244 assertions.
 - Q1.04. Targeted package-lock.json resolution and npm ci passed. Production clean, High gate passed, five Moderate entries pending owner review. Lint, formatting, typecheck, Vitest and build passed. The manifest matched the baseline before optional maintenance.
-- Q1.05. Reviewed all open Dependabot diffs, release notes and checks below. Only selected versions were resolved locally. The bot branches remain open.
+- Q1.05. Reviewed all open Dependabot diffs, release notes and checks below. Only selected versions were resolved locally. On 14 December the owner reported PRs #26–34 closed without merging and all bot branches deleted. Commit `7efe79e` centralizes maintenance and sets every routine PR limit to zero on this branch.
 
 - Q1.06. Reviewed the exact job list, attempt binding, history trust, pinned actions and strict gate. No CI or application changes. [Independent review pending](SECURITY.md#q1-dependency-review).
 - Q1.07. Reconciled setup, stack, contracts, implementation history and workflow policy. The API, schema, permission and localization files remain unchanged.
-- Q1.08. [Local validation](TESTING.md#q1-local-validation) passed with documented browser and k6 reruns. OpenAPI, application, database, route, language, frontend source and CI trees match the base. Native CIFS requires hosted evidence.
-- Q1.09. Require a successful sixteen-worker full dispatch on the published candidate. Run 49155064926 was cancelled after worker 4 reached its budget. The subsequent CI efficiency correction is pending tooling and hosted verification. Record the successful evidence, then fully validate the final documentation-bearing tree separately.
+- Q1.08. [Local validation](TESTING.md#q1-local-validation) passed with documented browser and k6 reruns. At this checkpoint the OpenAPI, application, database, route, language, frontend source and CI trees matched the base. Native CIFS requires hosted evidence.
+- Q1.09. Require a successful sixteen-worker full dispatch on the published candidate. Run 49155064926 was cancelled after worker 4 reached its budget. The [selective recovery changes](CI.md#selective-mutation-recovery) await full hosted validation. Return control to the owner immediately after dispatch. Record the successful evidence, then fully validate the final documentation-bearing tree separately.
 - Q1.10. Only after full success, open one PR to main. Verify incremental evidence and `quality-gate`, report the final runs in the PR and obtain owner approval before merging.
 
 ### Dependabot review on 13 December
@@ -214,4 +214,4 @@ After Q.1 acceptance, Phase R covers Apache/PHP/MySQL/Samba installation and upg
 | #33 Pest 5.3.7 → 5.4.0 | [Security failed](https://github.com/alexbonavila/ExpedFlow/actions/runs/48582143341) | Deferred. Changes test selection and empty shard handling alongside PHPUnit and parser changes. Evaluate separately against mutation evidence and discovery. |
 | #34 Pest type coverage 5.1.1 → 5.1.2 | [Security failed](https://github.com/alexbonavila/ExpedFlow/actions/runs/48582226116) | Incorporated. Prevents rounding up to 100% and narrows trait exclusions. Targeted resolution kept existing PHPStan and entropy. Recheck security on combined locks. |
 
-After integration, verify merged versions before retiring redundant proposals. Leave deferred proposals for separate review.
+The table records the original review before closure. After integration verify merged versions and track deferred updates centrally.

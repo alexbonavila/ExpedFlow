@@ -73,18 +73,21 @@ jq -e --arg policy "$EXPEDFLOW_MUTATION_POLICY" --arg event "$event" --arg exten
        and .decision.checks["backend-quality"] == "proof-required"
      else false end);
   def integer: type == "number" and . >= 0 and floor == .;
-  def reconciled($work):
+  def reconciled($plan):
     binding and .mode == $mutation
-    and ([.total, .fresh, .reused, .detected, .fresh_detected, .workers] | all(integer))
+    and ([.total, .fresh, .reused, .detected, .fresh_detected, .workers, .recovered_workers] | all(integer))
     and .total > 0 and .fresh + .reused == .total
     and .detected <= .total and .detected * 100 >= .total * 80
     and .fresh_detected <= .fresh and .fresh_detected <= .detected
     and .detected - .fresh_detected <= .reused
     and (.fresh == 0 or .fresh_detected * 100 >= .fresh * 80)
     and (if $mutation == "full" then .reused == 0 else true end)
-    and (if $work == "yes" then
-           .workers >= 1 and .workers <= $max_workers and .workers <= .fresh
-         else .workers == 0 and .fresh == 0 end);
+    and (.recovered_workers | tostring) == $plan.recovered
+    and (.recovered_workers == 0 or ($attempt | tonumber) > 1)
+    and .workers <= $max_workers and .workers <= .fresh
+    and (if $plan.work == "yes" then .workers > .recovered_workers
+         elif $plan.work == "recovered" then .workers > 0 and .workers == .recovered_workers
+         else .workers == 0 and .fresh == 0 and .recovered_workers == 0 end);
   ($commit | sha) and ($tree | sha) and ($run | number) and ($attempt | number)
   and (keys == ((core + mutation_jobs + nightly) | sort))
   and ([. as $needs | core[] | $needs[.].result] | all(. == "success"))
@@ -97,12 +100,13 @@ jq -e --arg policy "$EXPEDFLOW_MUTATION_POLICY" --arg event "$event" --arg exten
     if $mutation != "skipped" then
       .["mutation-plan"].result == "success" and .mutation.result == "success"
       and .["mutation-plan"].outputs.mode == $mutation
-      and (.["mutation-plan"].outputs.work as $work |
+      and (.["mutation-plan"].outputs as $plan |
         (
-          ($work == "yes" and .["mutation-shards"].result == "success")
-          or ($mutation == "incremental" and $work == "no" and .["mutation-shards"].result == "skipped")
+          ($plan.work == "yes" and .["mutation-shards"].result == "success")
+          or ($plan.work == "recovered" and .["mutation-shards"].result == "skipped")
+          or ($mutation == "incremental" and $plan.work == "no" and .["mutation-shards"].result == "skipped")
         )
-        and (.mutation.outputs.record | fromjson | reconciled($work)))
+        and (.mutation.outputs.record | fromjson | reconciled($plan)))
     else
       ([. as $needs | mutation_jobs[] | $needs[.].result] | all(. == "skipped"))
     end

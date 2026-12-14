@@ -29,6 +29,7 @@ LEGACY_ENGINE = {
 }
 LEGACY_WORKFLOWS = {'77e7b88ccd5e876741a5f9a249b7604f2c7b7629', 'a243817a0eea74008898b01142e45888109db4f2'}
 VERIFIERS = (
+    'scripts/testing/mutation_recovery.py',
     'scripts/testing/mutation.py', 'scripts/testing/mutation_history.py', 'scripts/testing/mutation_impact.py',
     'scripts/testing/quality-gate.sh', 'scripts/testing/check_impact.py',
 )
