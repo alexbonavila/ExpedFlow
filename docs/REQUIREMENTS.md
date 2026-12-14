@@ -1,6 +1,6 @@
 # ExpedFlow requirements
 
-**Phase 0 — functional baseline.** The numbered requirements are agreed. Finalize the proposed implementation decisions in their respective phases without expanding scope.
+**Phase 0 — functional baseline.** The numbered requirements are agreed. Implementation decisions below preserve the agreed scope.
 
 ## R01. Installation and scope
 
@@ -64,12 +64,10 @@ Record who made each relevant change, what changed and when. Store field changes
 
 Use a versioned REST API with JSON for every API response and no response pagination. Document the API and make it available to authorized clients. Internet exposure is not implied. Complete the backend before the functional frontend. When implementing the Vue UI, use the latest compatible stable AdminLTE, with Kanban, calendar and tables. Prefer official Laravel mechanisms, then popular maintained packages. Follow KISS, DRY, SOLID, YAGNI and dependency injection. Automate tests and CI from B, before C. Run real E2E tests and use MySQL for integration.
 
-## Proposed technical decisions
+## Implemented technical decisions
 
-- Preserve the original Samba path after renaming a case and store only the operational reference needed. If Samba provisioning fails, retain the MySQL case, record an incident and allow an idempotent retry using the same sequence number. Validate this policy in I before implementation. Prevent overwriting or destroying existing files.
-- Decide the date and time representation, name normalization, template model per type, rules for editing the type of an existing case, and handling of historical relationships in C. Keep the case code unchanged when editing its type and preserve the confirmed rules.
-- Define the audit scope for personal preferences and incident retention in E/J. The proposal is to record business and security changes and omit transient personal ordering and visibility changes to reduce noise. Make an explicit decision before introducing that exclusion.
-- Define copy failure recovery, retry mechanisms, upload limits and collision policy in I. A Samba browser interface is out of scope.
+- The [database invariants](DATABASE.md) cover civil task scheduling, normalized name comparison, templates by type and historical references. Editing the type preserves the case code.
+- Phase I preserves the original Samba reference across renames. A provisioning failure retains the case and sequence, records an incident and allows retry without overwriting existing files. See [storage identity and recovery](ARCHITECTURE.md#phase-i-storage-identity) and [upload contracts](API.md#case-storage-and-uploads). Share browsing remains out of scope.
 
 ## Phase J technical decisions
 

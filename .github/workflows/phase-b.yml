@@ -5,7 +5,8 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '17 2 * * *'
+    - cron: '17 2 * * 1-6'
+    - cron: '17 2 * * 0'
   release:
     types: [published]
   workflow_dispatch:
@@ -18,8 +19,8 @@ on:
       mutation_shards:
         description: Maximum number of isolated mutation runners
         type: choice
-        options: ['4', '8']
-        default: '8'
+        options: ['4', '8', '16']
+        default: '16'
 
 permissions:
   contents: read
@@ -100,6 +101,8 @@ jobs:
       database: ${{ steps.suites.outputs.integration }}
       contract: ${{ steps.suites.outputs.contract }}
       mutation_policy: ${{ steps.mutation-policy.outputs.mode }}
+      impact_attempt: ${{ steps.coverage.outputs.attempt }}
+      impact_sha256: ${{ steps.coverage.outputs.impact_sha256 }}
     services:
       mysql:
         image: mysql@sha256:8c233bad33d520a7aae1c1e619c3a9775f4a1ba2d463d692fada04ec7f40be00
@@ -138,6 +141,7 @@ jobs:
           esac
           printf 'mode=%s\n' "$EXPEDFLOW_MUTATION_POLICY" >> "$GITHUB_OUTPUT"
       - name: Run all Pest suites and line coverage
+        id: coverage
         env:
           XDEBUG_MODE: coverage
         run: |
@@ -151,7 +155,7 @@ jobs:
         if: env.EXPEDFLOW_MUTATION_POLICY == 'enabled' && github.event_name != 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: mutation-impact
+          name: mutation-impact-attempt-${{ github.run_attempt }}
           path: test-results/mutation-impact.json
           if-no-files-found: error
           retention-days: 7
@@ -429,6 +433,11 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       work: ${{ steps.plan.outputs.work }}
+      recovered: ${{ steps.plan.outputs.recovered }}
+      plan_sha256: ${{ steps.plan.outputs.plan_sha256 }}
+      execution_sha256: ${{ steps.plan.outputs.execution_sha256 }}
+      total: ${{ steps.plan.outputs.total }}
+      attempt: ${{ steps.plan.outputs.attempt }}
       mode: ${{ steps.plan.outputs.mode }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -441,30 +450,39 @@ jobs:
           coverage: xdebug
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: mutation-impact
+          name: mutation-impact-attempt-${{ needs.backend-tests.outputs.impact_attempt }}
           path: test-results/mutation-impact
       - id: plan
         env:
-          SHARD_COUNT: ${{ (github.event_name == 'workflow_dispatch' && inputs.mutation_shards) || '8' }}
+          MUTATION_IMPACT_ATTEMPT: ${{ needs.backend-tests.outputs.impact_attempt }}
+          MUTATION_IMPACT_SHA256: ${{ needs.backend-tests.outputs.impact_sha256 }}
+          SHARD_COUNT: ${{ (github.event_name == 'workflow_dispatch' && inputs.mutation_shards) || '16' }}
           MUTATION_MODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.mutation_mode) || (github.event_name == 'pull_request' && 'incremental') || 'full' }}
           GH_TOKEN: ${{ github.token }}
+          SCHEDULE_CRON: ${{ github.event.schedule || '' }}
         run: |
-          case "$SHARD_COUNT" in 4|8) ;; *) echo "Invalid mutation worker count." >&2; exit 1 ;; esac
+          case "$SHARD_COUNT" in 4|8|16) ;; *) echo "Invalid mutation worker count." >&2; exit 1 ;; esac
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            case "$SCHEDULE_CRON" in
+              '17 2 * * 1-6') MUTATION_MODE=incremental ;;
+              '17 2 * * 0') MUTATION_MODE=full ;;
+              *) echo 'Unrecognized scheduled mutation policy.' >&2; exit 1 ;;
+            esac
+          fi
           case "$MUTATION_MODE" in full|incremental) ;; *) echo "Invalid mutation mode." >&2; exit 1 ;; esac
           mkdir -p test-results/mutation
           python3 scripts/testing/mutation.py plan test-results/mutation/plan.json "$SHARD_COUNT" \
             --mode "$MUTATION_MODE" --impact test-results/mutation-impact/mutation-impact.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: mutation-plan
+          name: mutation-plan-attempt-${{ github.run_attempt }}
           path: test-results/mutation/plan.json
           if-no-files-found: error
           retention-days: 7
-          overwrite: true
 
   mutation-shards:
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 240
     needs: [backend-tests, mutation-plan]
     if: needs.backend-tests.outputs.mutation_policy == 'enabled' && needs.mutation-plan.outputs.work == 'yes'
     strategy:
@@ -495,15 +513,18 @@ jobs:
           memory-limit: 512M
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: mutation-plan
+          name: mutation-plan-attempt-${{ needs.mutation-plan.outputs.attempt }}
           path: test-results/mutation-plan
       - name: Provision restricted MySQL user
         env:
           MYSQL_CONTAINER_ID: ${{ job.services.mysql.id }}
         run: bash scripts/testing/ci-mysql.sh "$MYSQL_CONTAINER_ID"
       - name: Execute assigned mutations with the full Pest suite
+        timeout-minutes: 225
         env:
           SHARD: ${{ matrix.shard }}
+          MUTATION_PLAN_ATTEMPT: ${{ needs.mutation-plan.outputs.attempt }}
+          MUTATION_PLAN_SHA256: ${{ needs.mutation-plan.outputs.plan_sha256 }}
         run: |
           mkdir -p test-results/mutation-logs
           set -o pipefail
@@ -512,7 +533,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: mutation-shard-${{ matrix.shard }}
+          name: mutation-shard-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: |
             test-results/mutation-shard/report.json
             test-results/mutation-shard/generated.json
@@ -520,9 +541,11 @@ jobs:
             test-results/mutation-logs/pest.log
           if-no-files-found: error
           retention-days: 7
-          overwrite: true
 
   mutation:
+    permissions:
+      contents: read
+      actions: read
     outputs:
       record: ${{ steps.reconcile.outputs.record }}
     runs-on: ubuntu-24.04
@@ -538,7 +561,7 @@ jobs:
         run: |
           test "$PLAN_RESULT" = success
           case "$WORK:$SHARD_RESULT" in
-            yes:success|no:skipped) ;;
+            yes:success|no:skipped|recovered:skipped) ;;
             *) exit 1 ;;
           esac
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -547,15 +570,19 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: mutation-plan
+          name: mutation-plan-attempt-${{ needs.mutation-plan.outputs.attempt }}
           path: test-results/mutation-plan
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: needs.mutation-plan.outputs.work == 'yes'
         with:
-          pattern: mutation-shard-*
+          pattern: mutation-shard-*-attempt-${{ github.run_attempt }}
           path: test-results/mutation-matrix
       - name: Enforce the global mutation score
         id: reconcile
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MUTATION_PLAN_ATTEMPT: ${{ needs.mutation-plan.outputs.attempt }}
+          MUTATION_PLAN_SHA256: ${{ needs.mutation-plan.outputs.plan_sha256 }}
         run: |
           python3 scripts/testing/mutation.py aggregate test-results/mutation-plan/plan.json test-results/mutation-matrix test-results/mutation-history.json
       - name: Upload aggregated mutation results
@@ -657,6 +684,9 @@ jobs:
           retention-days: 7
 
   quality-gate:
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     if: ${{ always() }}
@@ -682,11 +712,14 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Evaluate every required result
         env:
+          GH_TOKEN: ${{ github.token }}
           NEEDS_RESULTS: ${{ toJSON(needs) }}
           DISPATCH_MUTATION_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mutation_mode || '' }}
           DISPATCH_MUTATION_SHARDS: ${{ github.event_name == 'workflow_dispatch' && inputs.mutation_shards || '' }}
+          SCHEDULE_CRON: ${{ github.event.schedule || '' }}
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           bash scripts/testing/quality-gate.sh "$GITHUB_EVENT_NAME" "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')"

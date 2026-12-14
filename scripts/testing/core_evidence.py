@@ -12,7 +12,7 @@ import sys
 from zipfile import BadZipFile, ZipFile
 
 from check_impact import classify, decision_report, is_object_id, path_kind
-from mutation import decode
+from mutation import configuration, decode
 from mutation_history import Actions, NUMBER, WORKFLOW, ancestor
 from mutation_impact import digest, git, tree_files, tree_id
 
@@ -209,7 +209,9 @@ def fresh(commit, log_path, output):
 
 
 def emit(record):
-    record = record | {'run': os.environ['GITHUB_RUN_ID'], 'attempt': os.environ['GITHUB_RUN_ATTEMPT']}
+    record = record | {'run': os.environ['GITHUB_RUN_ID'], 'attempt': os.environ['GITHUB_RUN_ATTEMPT'],
+                       'runtime': runtime()}
+    print(f'EXPEDFLOW_STATIC_SHA256 {configuration()} {digest(record)}')
     with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as stream:
         print('record=' + json.dumps(record, separators=(',', ':')), file=stream)
     if summary := os.environ.get('GITHUB_STEP_SUMMARY'):

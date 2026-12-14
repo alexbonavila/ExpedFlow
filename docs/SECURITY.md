@@ -1,14 +1,16 @@
 # Security
 
+See the [Q.1 dependency review](#q1-dependency-review) for current exposure and owner actions. Earlier phase results describe their own lockfiles.
+
 ## Threat model
 
 Treat internal applications as untrusted. Authenticated users may attempt to escalate privileges, access other users' preferences, permanently delete data, alter identifiers or submit malicious paths or files. Consider session or token theft, XSS, CSRF, SQL injection, brute force, vulnerable dependencies, Samba mount errors and data leaks in logs or CI.
 
 ## Identity and access
 
-Use Sanctum, Laravel's native hashing, session regeneration at login and invalidation at logout, appropriate Secure/HttpOnly/SameSite cookies, CSRF for the SPA, and revocable Android tokens with a defined lifetime. Use HTTPS even on the LAN. Rate-limit login, reset, API and upload operations as needed. Use SMTP password recovery with expiration and messages that prevent account enumeration. Omit or disable public registration. Never store passwords in plaintext.
+Use Sanctum, Laravel's native hashing, session regeneration at login and invalidation at logout, appropriate Secure/HttpOnly/SameSite cookies, CSRF for the SPA, and revocable personal access tokens with a defined lifetime. Use HTTPS even on the LAN. Rate-limit login, reset, API and upload operations as needed. Use SMTP password recovery with expiration and messages that prevent account enumeration. Omit or disable public registration. Never store passwords in plaintext.
 
-The proposed `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` variables initialize the first administrator through an idempotent Artisan command that hashes passwords, validates input and keeps the secret private. Preserve existing accounts at startup and remove bootstrap credentials after use. Keep actual values out of `.env.example`. Use Spatie roles and permissions and Policies per resource. Always check authorization on the server and prevent non-administrators from assigning privileges. Hard deletion requires both the administrator role and the corresponding permission. Protect that operation from accidental delegation. Restrict access to children of deleted cases and to other users' preferences. Revoke sessions and tokens when a user is disabled, according to the policy defined in D.
+The `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` variables initialize the first administrator through an idempotent Artisan command that hashes passwords, validates input and keeps the secret private. Preserve existing accounts at startup and remove bootstrap credentials after use. Keep actual values out of `.env.example`. Use Spatie roles and permissions and Policies per resource. Always check authorization on the server and prevent non-administrators from assigning privileges. Hard deletion requires both the administrator role and the corresponding permission. Protect that operation from accidental delegation. Restrict access to children of deleted cases and to other users' preferences. Revoke sessions and tokens when a user is disabled, according to the policy defined in D.
 
 ## Input and output
 
@@ -197,3 +199,30 @@ The published fixes start at `minimatch@11.0.1` and `glob@14.0.6`. The current p
 The GitHub code-scanning alert endpoint returned HTTP 403, `Resource not accessible by integration`. The Dependabot endpoint returned HTTP 403 and explicitly reported that alerts are disabled. The owner will inspect the CodeQL inventory in GitHub. Hosted CodeQL job success and the alert inventory are separate evidence. The CodeQL job keeps its existing scope and upload permission. Workflow permissions, SHA-pinned actions, synthetic data and artifact trust boundaries were reviewed, including the read-only workflow default.
 
 The GitHub advisory record independently confirms the 1 December 2026 publication, Critical severity and patched versions `7.1.0` and `6.0.7` for their respective branches. The repository's latest visible npm Dependabot updater run succeeded after the two historical npm failures. This establishes updater execution for that run. The separate Dependabot alerts endpoint still reports disabled. [Cross-spawn advisory](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) · [npm updater run](https://github.com/alexbonavila/ExpedFlow/actions/runs/45952689238)
+
+## Q.1 dependency review
+
+13 December 2026. Reproduced on the Q merge with Composer 2.11.2 and npm 11.19.1. The ranges below describe the installed major lines. The two locked Composer audits (with and without development dependencies) found the same 14 advisories. The targeted dry run required PSR-7 3.6.1 for Guzzle 8.6.5. No direct package or plugin policy was added.
+
+| Production path and change | Severity and affected versions | GitHub advisories |
+|---|---|---|
+| Direct Laravel 13.44.1 → 13.46.0 | Medium, 13.x below 13.46.0 | GHSA-4829-mfp9-g3rr, GHSA-mgcq-m6gm-6rf9, GHSA-95r9-r7qm-3h5q, GHSA-584h-q53v-xhgf, GHSA-ghf7-h74p-xxrm, GHSA-fm9p-5jp3-v552 |
+| Same framework update | Medium, 13.x below 13.45.0 | GHSA-c7rh-m4h3-jw44, GHSA-jrc9-gpx2-4p3r, GHSA-w89r-9vfr-qfrm |
+| Same framework update | Medium, above 13.19.0 and below 13.45.0 | GHSA-hr84-34m6-4g4j |
+| Laravel → Guzzle 8.6.0 → 8.6.5, PSR-7 3.6.0 → 3.6.1 | Low, 8.x below 8.6.4 and 8.6.1 respectively | GHSA-q8xj-qg45-4pvq, GHSA-fhrc-5gm6-wm85 |
+| Laravel → Carbon 3.15.1 → 3.15.2 | Medium, 3.x through 3.15.1 | GHSA-2v85-79j8-g549, GHSA-5m4p-gmwq-gpww |
+
+The npm findings are development-only. `npm update cross-spawn minimatch --package-lock-only` retained the parent ranges. ESLint's `^7.0.6` now resolves cross-spawn 7.1.0 → 7.1.2. [GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f) affects 7.0.0 through 7.1.0 (High, Windows command injection). Q11's separate batch-file fix is historical. ESLint and typescript-eslint now resolve minimatch 11.0.9 → 11.0.13, outside GHSA-3924-r96c-gp9w (11.0.6–11.0.9, cache weighting).
+
+Five Moderate package entries remain. The two affected packages below propagate to editorconfig 3.0.2, js-beautify 2.0.3 and Vue Test Utils 2.6.0. These four advisory ranges explain the five entries.
+
+| Test dependency | Advisory and exposure |
+|---|---|
+| glob 13.0.7 | GHSA-qxr8-q827-836c (13.0.5–14.0.5) permits excessive ignore-pattern expansion. GHSA-c6wh-w8c3-cv3g (through 14.0.5) can bypass absolute ignores under brace-containing paths. |
+| minimatch 10.2.6 under glob and editorconfig | GHSA-g3hv-75wg-m249 (7.0.0 through versions below 11.0.1) permits resource exhaustion. GHSA-c859-jr93-m5j4 (7.4.0–11.0.7) can match unintended paths after escaping. |
+
+The tests use repository-controlled inputs. Review pattern and path changes in untrusted contributions. No production dependency follows these paths. Registry checks found no newer compatible parents. js-beautify requires glob ^13.0.6 and editorconfig ^3.0.2, which require minimatch ^10.2.2 and ~10.2.4 respectively. Monitor upstream for compatible releases supporting glob ≥14.0.6 and minimatch ≥11.0.10. Reject the forced test-utils downgrade and cross-major overrides. Explicit owner acceptance of the residual risk remains pending.
+
+Run `composer audit --locked --no-interaction` and repeat with `--no-dev`. Both exited 1 before remediation and 0 after the PHP fixes. `npm audit --audit-level=high` moved from exit 1 to 0. `npm audit --omit=dev --audit-level=low` remained clean. Detailed `npm audit --json` still exits 1 on the Moderate findings. Gitleaks found no leaks in the 13 December scheduled job or the redacted local history through the maintenance updates.
+
+On 13 December the open code-scanning endpoint returned 403 for this integration. The owner must open [Code scanning](https://github.com/alexbonavila/ExpedFlow/security/code-scanning), inspect open alerts for main and the latest candidate analysis, and record the date, revision and dispositions confirming no unresolved blocking findings. A passing analysis alone cannot close this review. [Dependabot alerts](https://github.com/alexbonavila/ExpedFlow/security/dependabot) returned 403 with alerts disabled. The 14 December cleanup closed PRs #26–34 without merging and removed their branches. Commit `7efe79e` disables routine PRs for Composer, npm and GitHub Actions once integrated into the default branch. The centralized policy in [AGENTS.md](../AGENTS.md#centralized-dependency-maintenance) preserves daily audits. The integration received HTTP 403 for both administrative changes. The owner must enable alerts and verify that automatic security update PRs are disabled in [repository security settings](https://github.com/alexbonavila/ExpedFlow/settings/security_analysis). The automatic update setting could not be read.

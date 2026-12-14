@@ -6,17 +6,26 @@ Phase Q sets `EXPEDFLOW_MUTATION_POLICY=enabled`. The backend job reports this p
 
 | Event | Mutation mode | Maximum workers | k6 and passive ZAP |
 |---|---|---:|---|
-| Pull request | Incremental with verified history | 8 | Skipped |
+| Pull request | Incremental with verified history | 16 | Skipped |
 | Protected `main` push | Skipped | 0 | Skipped |
-| Daily schedule at 02:17 UTC | Full | 8 | Required |
-| Published release | Full | 8 | Required |
-| Manual dispatch | Full by default, incremental offered | 8 by default, 4 offered | Required |
+| Monday–Saturday at 02:17 UTC | Incremental with verified history | 16 | Required |
+| Sunday at 02:17 UTC | Full | 16 | Required |
+| Published release | Full | 16 | Required |
+| Manual dispatch | Full by default, incremental offered | 16 by default, 4 or 8 offered | Required |
 
-The manual inputs are `mutation_mode` and `mutation_shards`. The current default branch still exposes the historical M10 dispatch interface, so dispatch the first Q candidate without inputs and verify the resulting branch run. Require a fresh evaluation of the entire nonempty inventory and zero reused entries. On owner follow-up after the exact run succeeds, open the automatic incremental PR on that same candidate. The existing history verifier governs reuse.
+The active workflow is `ExpedFlow CI` in `.github/workflows/phase-b.yml`. The Q.1 branch proposes the revised manual inputs; main retains its previous policy until integration. Verify the remote head and tree first, then dispatch once per candidate. Immediately verify the run binding, report the handoff and stop. The owner monitors Actions. On explicit continuation, check status once and return immediately if queued or running. See [selective recovery](#selective-mutation-recovery).
+
+```sh
+gh workflow run phase-b.yml --repo alexbonavila/ExpedFlow --ref chore/maintenance-q1 -f mutation_mode=full -f mutation_shards=16
+```
+
+[Ruleset 28167262](https://github.com/alexbonavila/ExpedFlow/rules/28167262) was active on 13 December with strict `quality-gate`, mandatory PR, no bypass actors and deletion and non-fast-forward protection. Effective branch rules confirmed these controls. The legacy protection endpoint returned 403.
 
 The gate requires the exact job inventory, backend policy and suite outputs, successful required jobs and candidate/tree/run/attempt binding. It validates the event mode, the selected worker ceiling, full inventory reconciliation and the 80% global and fresh mutation thresholds. The 90% PHP line and 100% measurable type coverage thresholds stay active. M10's historical suspension and evidence remain documented below.
 
 ## Objective
+
+The original B design and phase-specific instructions below are historical. Use the active policy above and [current configuration](#expedflow-ci-configuration) for execution.
 
 Configure GitHub Actions after establishing Laravel and the repository in A and before any business migrations in C. Automate PHP, frontend, MySQL, security and E2E checks. Corporate installations are deployed separately. Demonstrate that valid code passes and deliberate errors are rejected.
 
@@ -55,7 +64,7 @@ Configure Dependabot for Composer, npm and Actions. Its update checks are separa
 
 Protect `main` with a ruleset or branch protection that requires PRs and checks and blocks routine bypass and force pushes. Define the aggregate gate with `needs` and evaluate it even after failures. Fail if any mandatory dependency fails, is cancelled or is unexpectedly skipped. Keep `continue-on-error` out of blocking gates. Choose a human review policy that works for the number of contributors. Report independent approval only when it occurred.
 
-The proposed thresholds are at least 90% PHP line coverage, 100% PHP type coverage, a mutation score of at least 80%, zero test failures, zero formatting, static analysis or build errors, zero secrets and zero unresolved High or Critical vulnerabilities. Validate applicability and values in B and document justified exclusions, scope and exact commands. Obtain authorization before lowering a requirement. Evaluate and resolve dependency alerts before the gate or release according to the documented policy and keep them visible. Cover critical scenarios through explicit cases. An empty report fails the criterion.
+The required thresholds are at least 90% PHP line coverage, 100% PHP type coverage, a mutation score of at least 80%, zero test failures, zero formatting, static analysis or build errors, zero secrets and zero unresolved High or Critical vulnerabilities. Document justified exclusions, scope and exact commands. Obtain authorization before lowering a requirement. Evaluate and resolve dependency alerts before the gate or release according to the documented policy and keep them visible. Cover critical scenarios through explicit cases. An empty report fails the criterion.
 
 ## Adversarial CI validation (mandatory in B)
 
@@ -405,18 +414,60 @@ The M09 candidate was classified `mixed-or-unknown`. The five deep-link view reg
 
 ### M10 regression coverage
 
-The gate tests exercise the suspended policy across all five events. They reject missing mutation jobs, unexpected mutation execution, missing or inconsistent policy reporting, legacy manual mutation overrides and failed, cancelled or unexpectedly skipped required jobs. The enabled-policy tests retain the candidate-bound mutation and historical evidence checks for Phase Q.
+The historical M10 gate tests exercised the suspended policy across all five events. They reject missing mutation jobs, unexpected mutation execution, missing or inconsistent policy reporting, legacy manual mutation overrides and failed, cancelled or unexpectedly skipped required jobs. The enabled-policy tests retain the candidate-bound mutation and historical evidence checks for Phase Q.
 
 ## Phase Q exact-candidate handoff
 
 The implementation branch starts at the accepted Phase P merge on protected `main`. Its checkpoint history is the publication ledger. The required `quality-gate` still demands a current successful result and the exact job inventory. The first full run failed on a Critical development dependency advisory. Q11 resolved the advisory locally, and the required npm audit gate remains at High.
 
-Dispatch `phase-b.yml` once for the verified corrected branch SHA without passing inputs while the default branch has the older dispatch interface. Check the resulting run's workflow, branch, candidate, attempt and status. The restored branch defaults use full mode and up to eight workers. Require a nonempty fresh inventory, zero reuse, at least 80% detection, all workers successful and evidence tied to the exact candidate tree and producing attempt. Validate real CIFS, k6, both passive ZAP scopes, every core check and the quality gate. The mutation impact, plan and worker diagnostics retain seven days. The reconciled history retains 90 days. Record the corrected run's counts, duration and artifact digests from its hosted evidence.
+The original Q dispatch used branch defaults while main still had the older interface. Impact, plan and worker diagnostics have seven-day retention. Reconciled mutation history has 90-day retention.
 
-Continue on owner request when the full run finishes. Open the final PR after exact-candidate success and compare the automatic incremental run's merge tree with the validated candidate tree. Verify eligibility and report the actual fresh/reused counts and worker outcomes, including a zero-work result only if verified. A changed candidate or integrated tree requires its own compatible evidence. The owner controls integration. R owns published-release event verification and deployment operations.
+Q subsequently passed both full and incremental validation. Release publication testing remains assigned to R.
 
 ### Phase Q worker budget correction
 
 The full candidate run planned 4,876 fresh mutations across 137 files across eight workers, with zero reuse. Seven workers evaluated 4,266 mutations, with 3,730 detected, 423 surviving and 113 uncovered. The resulting 87.44% is partial. GitHub recorded worker 7 as cancelled after 90 minutes and 17 seconds. The aggregate and quality gate rejected the incomplete inventory, and the security job failed on the Critical npm advisory. Functional, database, frontend, browser, accessibility, real CIFS, k6, CodeQL and ZAP jobs passed. [Previous full run, attempt 1](https://github.com/alexbonavila/ExpedFlow/actions/runs/46595499318)
 
-The owner published the 180-minute job budget in `a85abab`. Q11 retains the per-mutant timeout, worker count, source scope, evidence validation and thresholds. The clean npm install, production and full audits, ESLint, formatting, strict TypeScript, 137 Vitest cases, build, 54 tooling regressions, and Actionlint with ShellCheck passed for the corrected dependencies. The new full dispatch must evaluate the complete generated inventory with zero reuse and meet the 80% mutation gate on the exact candidate. The earlier attempt supplies historical diagnostics only. [Q11 dependency review](SECURITY.md#phase-q-security-review)
+The owner published the 180-minute job budget in `a85abab`. Q11 retains the per-mutant timeout, worker count, source scope, evidence validation and thresholds. The clean npm install, production and full audits, ESLint, formatting, strict TypeScript, 137 Vitest cases, build, 54 tooling regressions, and Actionlint with ShellCheck passed for the corrected dependencies. The corrected dispatch had to evaluate the complete generated inventory with zero reuse and meet the 80% mutation gate on the exact candidate. The earlier attempt supplies historical diagnostics only. [Q11 dependency review](SECURITY.md#phase-q-security-review)
+
+## Phase Q results and December incident
+
+On 1 December 2026 the full and PR runs used `08cb8691e8f01dad02fa249f7ec384908f7bcf11`. PR #25 merged as `d87f89a99cf8b7511fdcbf28af4f1f84eddab59d` with identical tree `4caa927f09ae3f4708546b4de83c1e587160f40a`.
+
+| Event | Observed outcome |
+|---|---|
+| [Full 46613684378](https://github.com/alexbonavila/ExpedFlow/actions/runs/46613684378) | All 25 jobs passed including eight workers, native CIFS, k6, ZAP, CodeQL and gate. 4,876 fresh, zero reused, 4,265 detected, 481 survived, 130 uncovered (87.47%). |
+| [PR 46644386667](https://github.com/alexbonavila/ExpedFlow/actions/runs/46644386667) | Passed with 4,876 verified reused outcomes and zero executions. Workers skipped. |
+| [Main 46646515851](https://github.com/alexbonavila/ExpedFlow/actions/runs/46646515851) | Core and gate passed on the merge. |
+| [4 December 47258142263](https://github.com/alexbonavila/ExpedFlow/actions/runs/47258142263) | Last successful schedule before nine consecutive failures through 13 December on unchanged main. |
+| [5 December 47511485479](https://github.com/alexbonavila/ExpedFlow/actions/runs/47511485479) | npm audit failed. Composer passed. |
+| [13 December 49132135726](https://github.com/alexbonavila/ExpedFlow/actions/runs/49132135726) | Both [audits](https://github.com/alexbonavila/ExpedFlow/actions/runs/49132135726/job/151137462388) and the gate failed. Gitleaks and the other 23 jobs passed, including 4,876 fresh mutations at 87.47%. |
+
+Q.1 is pending hosted validation. See [remediation](SECURITY.md#q1-dependency-review) and the [candidate ledger](DEVELOPMENT_PLAN.md#phase-q1-maintenance-ledger). Historical outcomes do not validate changed locks.
+
+## Q.1 mutation efficiency correction (14 December 2026)
+
+[Run 49155064926](https://github.com/alexbonavila/ExpedFlow/actions/runs/49155064926) on `6b4c6d71f0ee6be63e5027fb6082dbcaf853f998` was cancelled after worker 4 reached its 180-minute job budget. The other seven workers completed. Worker 4 spent 1,250.92 seconds on its initial 406-test coverage run and approximately 845 seconds generating mutations; worker 2 took 194.46 and approximately 134 seconds respectively. Worker 4 was still reporting outcomes near cancellation. The exact host-level cause is not established. The incomplete inventory cannot pass the gate.
+
+The correction raises the default ceiling to sixteen isolated workers (four and eight remain selectable), retains daily audits and extended checks with incremental mutations Monday–Saturday, and runs full mutations on Sundays, releases and explicit full dispatch. A worker now has a 240-minute job budget and a 225-minute mutation step budget, plus a 25-minute initial preparation guard that fails slow preparation without accepting partial evidence. Historical durations from verified matching mutation identities guide scheduling even when dependency changes require fresh outcomes. Recent hints take priority over older durations. Missing measurements use deterministic file estimates. The planner assigns the longest estimated tasks first and can reduce the worker count for small workloads. The earlier cancelled run supplies no evidence for a new candidate.
+
+### Selective mutation recovery
+
+For runs using the corrected workflow, the owner can retry one failed job, the failed jobs together or the entire workflow. GitHub reruns dependent jobs and may keep successful prerequisites. An E2E retry can retain a successful build, static checks and complete mutation result. A matrix retry can retain the plan and all successful sibling workers. If the plan itself must be regenerated, retry the planner and its dependents. Use **Re-run all jobs** when the original prerequisites are unavailable or invalid. A separate dispatch starts a new run and cannot recover these workers.
+
+1. The planner recomputes the complete inventory and assignments. A canonical SHA-256 binds run, commit, configuration, head, base, tree, runtime, coverage, dependencies, execution mode, history, timing inputs and exact partition. Only the attempt number, elapsed planning time, displayed latest full score and recovery records are excluded. The plan file itself has an independent SHA-256 checked by workers and aggregation.
+2. The planner looks for each worker's latest execution in prior attempts of this run. It requires unique successful planner and worker jobs on the expected head, matching job log receipts for the plan and report, and one unexpired, same-repository artifact. It verifies the archive size, SHA-256, report layout, original attempt, plan checksum, complete generated assignment and Pest outcomes. It reads JSON directly from the archive. Forks have no access to this recovery path.
+3. Only missing or invalid shards enter the matrix. Missing logs, expired seven-day artifacts, failed or cancelled jobs, changed plans, conflicting IDs and unverifiable evidence require fresh execution. If all workers are recovered by the planner, the matrix can be skipped with explicit recovery counts. When the planner is retained, the aggregator separately verifies the original planner receipt and loads successful earlier workers against that exact file checksum. It reconciles those with reports from newly executed workers. Incremental zero-work plans remain a separate case.
+4. Aggregation rechecks every recovered report against its original context and every new report against the current plan. History retains the original execution attempt, job and artifact identifiers and checksums for recovered workers. Each inventory ID must occur exactly once. Infrastructure failures, nonzero exits, timeouts and incomplete evidence fail reconciliation. Only Pest's tested outcomes count as detections.
+
+The gate checks that worker counts agree with the planner and matrix status. Full mode requires the whole inventory measured within this run and zero historical reuse. Both the fresh and global scores must reach 80% whenever their denominators are nonzero. Core checks, daily security audits, extended checks and the 90% line and 100% measurable type thresholds remain mandatory under the active event policy. Hosted acceptance remains pending.
+
+### Q.1 retry incident and corrected gate
+
+[Run 49233911960](https://github.com/alexbonavila/ExpedFlow/actions/runs/49233911960) used commit `0bf33118b31e77dac069053f8e62453c08d2d5d6`, tree `59cc237b02cd00c7e54b09118ac136f27b1e736e`. E2E failed on attempt 1 and passed on attempt 2. GitHub retained the attempt-1 backend and mutation records. The owner reported 16 successful workers and 4,265 detections out of 4,876 mutations (87.47%). [Gate job 151494854291](https://github.com/alexbonavila/ExpedFlow/actions/runs/49233911960/job/151494854291) failed on attempt 3. The old gate required both records to have attempt 3. This run failed overall and cannot seed accepted mutation history.
+
+GitHub creates job entries with new IDs and attempt numbers for retained executions. In this incident their creation times followed their completion times. The source lookup follows the same runner, start and completion times back to the original successful job in the same repository, run and head. A subsequent failed or ambiguous execution blocks fallback. Job lists are cached only for the current verifier process.
+
+The shell entry point validates event policy. The Python gate checks the complete prerequisite list, actual job outcomes, static evidence, dispatch limits and mutation scores. On retries it independently resolves the producer of each backend-quality, planner and aggregate record. It compares retained records against SHA-256 receipts from the original job logs. Static receipts cover the runtime fingerprint and record. Mutation receipts bind the raw plan checksum, execution identity, complete inventory count and history digest. The gate verifies the retained history ZIP, recomputes the record and checks the checkout, runtime and inventory fingerprints and outcomes. Verification uses read-only Actions access. Diagnostics identify the rejected condition without dumping records, logs or credentials.
+
+The planner and workers use the producing attempt for coverage and plan downloads. Retried jobs retain the original input identities and record their own execution attempts. Newly planned recovery and retained matrix results are counted separately. Missing, expired or unverifiable evidence blocks acceptance. Cross-run static and mutation history discovery still requires an eligible successful run and its established compatibility checks. The corrected candidate changes the workflow and verifier inputs, so its acceptance requires a fresh full dispatch with 16 workers.

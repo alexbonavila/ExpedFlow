@@ -1,20 +1,24 @@
 import copy
 import hashlib
+import io
 import json
 import os
 import shutil
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 from mutation import (
-    ROOT, SUPPORT, aggregate, combine, context, decisions, decode, history_index, identity_index, mutation_index,
-    partition, write_json,
+    ROOT, SUPPORT, aggregate, combine, context, decisions, decode, execute_with_preparation_budget,
+    history_index, identity_index, mutation_index, partition, plan, read_plan, worker_matrix, write_json,
 )
 from mutation_history import accepted_pr_heads, eligible_run, verified_tree
-from mutation_impact import file_reasons, snapshot_environment
+from mutation_recovery import execution_digest, recover
+from mutation_impact import digest, file_reasons, snapshot_environment
 
 
 class MutationAggregationTest(unittest.TestCase):
@@ -51,6 +55,263 @@ class MutationAggregationTest(unittest.TestCase):
     def reconcile(self):
         return aggregate(self.plan, self.reports, "digest", self.context)
 
+    def retry(self, attempt="2", jobs=None, archive=None, log=None, change=None):
+        retry = copy.deepcopy(self.plan)
+        retry["context"]["attempt"] = attempt
+        retry["planning_seconds"] = 2
+        if change:
+            change(retry)
+        for report in self.reports.values():
+            if report["plan_sha256"] == "digest":
+                report["plan_sha256"] = "a" * 64
+        archives = {}
+        for shard, report in self.reports.items():
+            stream = io.BytesIO()
+            with ZipFile(stream, "w") as zipped:
+                zipped.writestr("mutation-shard/report.json", json.dumps(report))
+            archives[shard] = stream.getvalue()
+
+        def request(path, *parameters, binary=False):
+            if path.startswith("runs/12/attempts/"):
+                prior = int(path.split("/")[3])
+                names = ["mutation-plan"] + [f"mutation-shards ({key})" for key in self.plan["shards"]]
+                listing = [{"name": name, "runner_id": index + 10, "created_at": "2026-12-14T07:00:00Z",
+                            "started_at": "2026-12-14T07:00:01Z", "completed_at": "2026-12-14T07:01:00Z",
+                            "run_id": 12, "run_attempt": prior, "id": 100 + index,
+                            "head_sha": "candidate", "status": "completed", "conclusion": "success"}
+                           for index, name in enumerate(names)]
+                if jobs:
+                    jobs(listing, prior)
+                return {"jobs": listing, "total_count": len(listing)}
+            if path == "runs/12/artifacts":
+                name = parameters[0].removeprefix("name=")
+                shard = int(name.split("-")[2])
+                blob = archives[shard]
+                item = {"id": shard, "name": name, "expired": False, "size_in_bytes": len(blob),
+                        "digest": "sha256:" + hashlib.sha256(blob).hexdigest(),
+                        "workflow_run": {"id": 12, "head_sha": "candidate", "repository_id": 7,
+                                         "head_repository_id": 7}}
+                items = [item]
+                if archive and shard == 1:
+                    archive(items)
+                return {"artifacts": items, "total_count": len(items)}
+            self.assertTrue(binary)
+            if path.startswith("artifacts/"):
+                return archives[int(path.split("/")[1])]
+            shard = int(path.split("/")[1]) - 100
+            if shard == 0:
+                return f"EXPEDFLOW_PLAN_SHA256 {execution_digest(self.plan)} {'a' * 64}".encode()
+            line = f"EXPEDFLOW_SHARD_SHA256 {execution_digest(self.plan)} {digest(self.reports[shard])}"
+            return (log(line) if log and shard == 1 else line).encode()
+
+        with patch.dict(os.environ, GH_TOKEN="test", GITHUB_REPOSITORY="owner/project",
+                        GITHUB_REPOSITORY_ID="7", GITHUB_EVENT_NAME="workflow_dispatch"), \
+                patch("mutation_recovery.Actions.get", side_effect=request), patch("mutation_recovery.print"):
+            retry["recovery"] = recover(retry, mutation_index(self.inventory))
+        return retry
+
+    def test_partial_retry_preserves_original_attempt_and_requires_every_other_worker(self):
+        def jobs(listing, attempt):
+            listing[2]["conclusion"] = "failure"
+            listing[3]["conclusion"] = "cancelled"
+            listing.pop()
+
+        plan = self.retry(jobs=jobs)
+        self.assertEqual(list(plan["recovery"]), ["1"])
+        self.assertEqual(worker_matrix(plan), ([2, 3, 4], "yes"))
+        reports = {key: report | {"context": plan["context"], "plan_sha256": "new"}
+                   for key, report in self.reports.items() if key != 1}
+        result = aggregate(plan, reports, "new", plan["context"])
+        self.assertEqual((result["evaluated"], result["reused"]), (21, 0))
+        self.assertEqual(result["recovery"]["1"]["job"], 101)
+        for row in result["results"]:
+            self.assertEqual(row["origin"]["attempt"], "1" if row["id"] in plan["shards"]["1"] else "2")
+        for invalid in ({}, self.reports):
+            with self.assertRaises(ValueError):
+                aggregate(plan, invalid, "new", plan["context"])
+
+    def test_single_remaining_worker_download_has_no_outer_artifact_directory(self):
+        plan = self.retry(jobs=lambda jobs, _: jobs[3].update(conclusion="cancelled"))
+        self.assertEqual(worker_matrix(plan), ([3], "yes"))
+        with tempfile.TemporaryDirectory() as tmp, patch("mutation.context", return_value=plan["context"]), \
+                patch("mutation.print"), patch.dict(os.environ, GITHUB_STEP_SUMMARY=""):
+            root = Path(tmp)
+            path = root / "plan.json"
+            write_json(path, plan)
+            report = self.reports[3] | {"plan_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                                        "context": plan["context"]}
+            reports = root / "reports"
+            inner = reports / "mutation-shard"
+            inner.mkdir(parents=True)
+            write_json(inner / "report.json", report)
+            result = combine(path, reports, root / "result.json")
+            self.assertTrue(result["passed"])
+            self.assertEqual(len(result["recovery"]), 3)
+            write_json(reports / "report.json", report)
+            with self.assertRaisesRegex(ValueError, "report paths"):
+                combine(path, reports, root / "result.json")
+
+    def test_retry_planner_binds_original_coverage_checksum_context_and_runtime(self):
+        current = self.context | {"attempt": "2"}
+        impact = {"context": self.context, "runtime": {"php": "test"}, "routes": [],
+                  "coverage": {"files": {"routes/api.php": {}}}}
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, GITHUB_REPOSITORY="owner/project",
+                GITHUB_OUTPUT="", MUTATION_IMPACT_ATTEMPT="1", MUTATION_IMPACT_SHA256=digest(impact)), \
+                patch("mutation.context", return_value=current), patch("mutation.runtime", return_value=impact["runtime"]), \
+                patch("mutation.subprocess.check_output", return_value=json.dumps(self.inventory)), \
+                patch("mutation.tree_files", return_value={}), patch("mutation.work_recipe", return_value={}), \
+                patch("mutation.lineage", return_value=self.plan["lineage"]), patch("mutation.print"), \
+                patch("mutation.discover", return_value=(None, None, {})), patch("mutation.recover", return_value={}), \
+                patch("mutation.source_job", return_value={"run_attempt": 1}) as producer, \
+                patch("mutation.logged_checksum", return_value=digest(impact)):
+            path, output = Path(tmp) / "impact.json", Path(tmp) / "plan.json"
+            write_json(path, impact)
+            plan(output, 4, "full", path)
+            self.assertEqual(read_plan(output)[0]["context"], current)
+            producer.return_value = {"run_attempt": 2}
+            with self.assertRaisesRegex(ValueError, "provenance"):
+                plan(output, 4, "full", path)
+            for change in ({"runtime": {}}, {"routes": ["unexpected"]}, {"context": current}, {}):
+                write_json(path, impact | change if change else {})
+                with self.assertRaises(ValueError):
+                    plan(output, 4, "full", path)
+
+    def test_retry_one_worker_uses_retained_plan_and_original_worker_attempts(self):
+        plan = self.plan | {"recovery": {}}
+        current = self.context | {"attempt": "3"}
+        retained = self.retry()["recovery"]
+        del retained["3"]
+        with tempfile.TemporaryDirectory() as tmp, patch("mutation.context", return_value=current), \
+                patch.dict(os.environ, GITHUB_STEP_SUMMARY="", GITHUB_REPOSITORY="owner/project",
+                           MUTATION_PLAN_ATTEMPT="1"), patch("mutation.print"):
+            root = Path(tmp)
+            path = root / "plan.json"
+            write_json(path, plan)
+            checksum = hashlib.sha256(path.read_bytes()).hexdigest()
+            for proof in retained.values():
+                proof["plan_sha256"] = checksum
+                proof["report"]["plan_sha256"] = checksum
+                proof["report_sha256"] = digest(proof["report"])
+            reports = root / "reports"
+            inner = reports / "mutation-shard"
+            inner.mkdir(parents=True)
+            write_json(inner / "report.json", self.reports[3] | {"plan_sha256": checksum, "context": current})
+
+            def source(_api, run, attempt, head, name):
+                self.assertEqual((run, attempt, head), (12, 3, "candidate"))
+                return {"run_attempt": 3 if name == "mutation-shards (3)" else 1}
+
+            def read(_api, _job, shard, plan_hash, plan_checksum):
+                self.assertEqual((plan_hash, plan_checksum), (execution_digest(plan), checksum))
+                return retained[str(shard)]
+
+            with patch("mutation_recovery.source_job", side_effect=source), \
+                    patch("mutation_recovery.logged_checksum", return_value=checksum), \
+                    patch("mutation_recovery.read_worker", side_effect=read):
+                result = combine(path, reports, root / "result.json")
+                self.assertEqual((result["plan_attempt"], result["retained_workers"]), ("1", 3))
+                self.assertEqual(result["context"], current)
+                self.assertEqual(plan["context"]["attempt"], "1")
+                for row in result["results"]:
+                    self.assertEqual(row["origin"]["attempt"], "3" if row["id"] in plan["shards"]["3"] else "1")
+                with patch("mutation_recovery.logged_checksum", return_value="b" * 64), \
+                        self.assertRaisesRegex(ValueError, "planner provenance"):
+                    combine(path, reports, root / "result.json")
+
+    def test_repeat_retry_requires_direct_worker_proof_and_preserves_threshold(self):
+        def jobs(listing, attempt):
+            if attempt == 2:
+                del listing[1:]
+
+        for row in self.reports[1]["outcomes"]:
+            row["result"] = "untested"
+        plan = self.retry(attempt="3", jobs=jobs)
+        self.assertEqual(len(plan["recovery"]), 4)
+        self.assertEqual(worker_matrix(plan), ([], "recovered"))
+        self.assertEqual(worker_matrix({"shards": {}, "recovery": {}}), ([], "no"))
+        result = aggregate(plan, {}, "new", plan["context"])
+        self.assertFalse(result["passed"])
+        self.assertLess(result["fresh_score"], 80)
+        self.assertEqual(result["score"], result["fresh_score"])
+        plan["recovery"]["1"]["report"]["outcomes"][0]["result"] = "tested"
+        with self.assertRaisesRegex(ValueError, "provenance"):
+            aggregate(plan, {}, "new", plan["context"])
+
+    def test_retry_rejects_changed_execution_inputs_and_unsuccessful_planner(self):
+        for change in (
+            lambda p: p["context"].update(configuration="different"),
+            lambda p: p["context"].update(commit="different"),
+            lambda p: p["lineage"].update(tree="different"),
+            lambda p: p["snapshot"].update(coverage={"changed": True}),
+            lambda p: p["inventory"][0].update(mutated_sha256="b" * 64),
+            lambda p: p["shards"]["1"].reverse(),
+            lambda p: p.update(mode="incremental"),
+            lambda p: p.update(timings={"different": 3}),
+        ):
+            self.assertEqual(self.retry(change=change)["recovery"], {})
+        self.assertEqual(self.retry(jobs=lambda j, _: j[0].update(conclusion="failure"))["recovery"], {})
+
+    def test_retry_discard_only_unverified_shards(self):
+        for options in (
+            {"archive": lambda items: items.append(items[0])},
+            {"archive": lambda items: items[0].update(expired=True)},
+            {"archive": lambda items: items[0].update(digest="sha256:" + "f" * 64)},
+            {"archive": lambda items: items[0]["workflow_run"].update(head_repository_id=8)},
+            {"archive": lambda items: items[0]["workflow_run"].update(id=11)},
+            {"log": lambda line: ""},
+            {"log": lambda line: line + line},
+            {"log": lambda line: line[:-1]},
+            {"jobs": lambda j, _: j.append(j[1])},
+            {"jobs": lambda j, _: j[1].update(head_sha="stale")},
+            {"jobs": lambda j, _: j[1].update(run_attempt=2)},
+        ):
+            self.assertEqual(set(self.retry(**options)["recovery"]), {"2", "3", "4"})
+
+    def test_retry_reconciles_even_when_job_and_receipt_match(self):
+        for change in (
+            lambda r: r.update(exit_code=124),
+            lambda r: r.update(plan_sha256="b" * 64),
+            lambda r: r.update(preparation_seconds=1501, wall_seconds=1502),
+            lambda r: r["outcomes"].pop(),
+            lambda r: r["generated"].pop(),
+            lambda r: r["outcomes"][0].update(infrastructure_failure="database"),
+            lambda r: r["outcomes"][0].update(result="timeout"),
+            lambda r: r["outcomes"][0].update(native_id=r["outcomes"][1]["native_id"]),
+            lambda r: r.update(context=r["context"] | {"run": "11"}),
+            lambda r: r.update(shard=2),
+        ):
+            with patch.dict(self.reports, {1: copy.deepcopy(self.reports[1])}):
+                change(self.reports[1])
+                self.assertEqual(set(self.retry()["recovery"]), {"2", "3", "4"})
+
+    def test_recovery_reschedules_both_workers_with_conflicting_ids(self):
+        self.reports[2]["outcomes"][0]["native_id"] = self.reports[1]["outcomes"][0]["native_id"]
+        self.assertEqual(set(self.retry()["recovery"]), {"3", "4"})
+
+    def test_first_attempt_or_fork_never_reads_prior_shards(self):
+        with patch.dict(os.environ, GH_TOKEN="test", GITHUB_REPOSITORY="owner/project",
+                        GITHUB_EVENT_NAME="pull_request", MUTATION_TRUSTED_BRANCH=""), \
+                patch("mutation_recovery.Actions.get") as api:
+            self.assertEqual(recover(self.plan, {}), {})
+            self.context["attempt"] = "2"
+            self.assertEqual(recover(self.plan, {}), {})
+            api.assert_not_called()
+
+    def test_recovery_rejects_duplicate_sources_and_unbound_plan_downloads(self):
+        plan = self.retry()
+        for field in ("job", "artifact"):
+            with patch.dict(plan["recovery"]["2"], {field: plan["recovery"]["1"][field]}):
+                with self.assertRaisesRegex(ValueError, "Duplicate"):
+                    aggregate(plan, {}, "new", plan["context"])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "plan.json"
+            write_json(path, plan)
+            with patch.dict(os.environ, MUTATION_PLAN_SHA256=hashlib.sha256(path.read_bytes()).hexdigest()):
+                self.assertEqual(read_plan(path)[0], plan)
+                write_json(path, self.plan)
+                with self.assertRaisesRegex(ValueError, "planner output"):
+                    read_plan(path)
+
     def test_deterministic_work_distribution_at_four_and_eight_runners(self):
         inventory = identity_index(self.inventory)
         for count in (4, 8):
@@ -58,6 +319,25 @@ class MutationAggregationTest(unittest.TestCase):
             self.assertEqual((shards, loads), partition(dict(reversed(list(inventory.items()))), count))
             self.assertCountEqual([item for shard in shards.values() for item in shard], inventory)
             self.assertLessEqual(max(loads.values()) - min(loads.values()), 4)
+
+    def test_sixteen_workers_partition_complete_inventory(self):
+        inventory = {str(i): {} for i in range(64)}
+        costs = dict.fromkeys(inventory, 120)
+        shards, loads = partition(inventory, 16, costs)
+        self.assertEqual(len(shards), 16)
+        self.assertCountEqual([item for shard in shards.values() for item in shard], inventory)
+        self.assertEqual(set(loads.values()), {480})
+
+    def test_preparation_budget_rejects_slow_process_and_accepts_generated_marker(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            marker = Path(temporary) / "generated.json"
+            command = [sys.executable, "-c", "import time; time.sleep(20)"]
+            self.assertEqual(execute_with_preparation_budget(command, os.environ.copy(), marker, .1), 124)
+            self.assertFalse(marker.exists())
+            command = [sys.executable, "-c",
+                       "from pathlib import Path; import sys; Path(sys.argv[1]).touch()", str(marker)]
+            self.assertEqual(execute_with_preparation_budget(command, os.environ.copy(), marker, 10), 0)
+            self.assertTrue(marker.exists())
 
     def test_global_score_counts_every_outcome_including_uncovered(self):
         for record, outcome in zip(self.reports[1]["outcomes"], ["untested", "untested", "uncovered", "uncovered"]):
@@ -143,6 +423,7 @@ class MutationAggregationTest(unittest.TestCase):
     def test_artifact_layout_and_below_threshold_step_failure(self):
         current_context = context()
         self.plan["context"] = current_context
+        self.plan["recovery"] = {}
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             manifest = directory / "plan.json"
@@ -152,7 +433,7 @@ class MutationAggregationTest(unittest.TestCase):
             for shard, report in self.reports.items():
                 report["context"] = current_context
                 report["plan_sha256"] = digest
-                path = reports / f"mutation-shard-{shard}" / "mutation-shard"
+                path = reports / f"mutation-shard-{shard}-attempt-{current_context['attempt']}" / "mutation-shard"
                 path.mkdir(parents=True)
                 if shard == 1:
                     for outcome in report["outcomes"]:
@@ -328,6 +609,31 @@ class IncrementalMutationTest(unittest.TestCase):
                 self.assertEqual(set(plan["pending"]), set(self.inventory))
         self.assertNotEqual(snapshot_environment({"composer.lock": "a"}, {}, []),
                             snapshot_environment({"composer.lock": "b"}, {}, []))
+
+    def test_timing_hints_balance_fresh_work_without_reusing_outcomes(self):
+        self.current["environment"] = "b" * 64
+        identifier = next(iter(self.inventory))
+        pending, reused, estimates = decisions(self.inventory, self.current, None, self.execution,
+                                               "full", {identifier: 123.2})
+        self.assertEqual(set(pending), set(self.inventory))
+        self.assertEqual(reused, {})
+        self.assertEqual(estimates[identifier], 124)
+        with self.assertRaisesRegex(ValueError, "timing hints"):
+            decisions(self.inventory, self.current, None, self.execution, "full", {"unknown": 10})
+        with self.assertRaisesRegex(ValueError, "timing hints"):
+            decisions(self.inventory, self.current, None, self.execution, "full", {identifier: float("inf")})
+
+    def test_timing_hints_prefer_recent_measurements_and_ignore_changed_mutants(self):
+        row = self.history["results"][0]
+        row["seconds"] = 900
+        identifier = row["id"]
+        pending, _, estimates = decisions(self.inventory, self.current, self.history, self.execution,
+                                           "full", {identifier: 123.2})
+        self.assertEqual(set(pending), set(self.inventory))
+        self.assertEqual(estimates[identifier], 124)
+        row["mutated_sha256"] = "b" * 64
+        _, _, estimates = decisions(self.inventory, self.current, self.history, self.execution, "full")
+        self.assertLess(estimates[identifier], 900)
 
     def test_corrupt_incompatible_or_invalidated_history_cannot_supply_outcomes(self):
         for metadata in ({"schema": 1}, {"passed": False}):
@@ -558,7 +864,20 @@ class WorkflowGateTest(unittest.TestCase):
 
     @classmethod
     def record(cls, mode, **overrides):
+        if "workers" in overrides:
+            overrides.setdefault("recovered_workers", 0)
+            overrides.setdefault("retained_workers", 0)
+            overrides.update(plan_attempt=overrides.get("attempt", "1"), plan_sha256="c" * 64,
+                             execution_sha256="d" * 64, history_sha256="e" * 64)
+        else:
+            overrides["runtime"] = "f" * 64
         return json.dumps(cls.binding | {"mode": mode} | overrides)
+
+    @staticmethod
+    def planner(mode, work, recovered="0", attempt="1"):
+        return {"mode": mode, "work": work, "recovered": recovered, "attempt": attempt,
+                "plan_sha256": "c" * 64, "execution_sha256": "d" * 64, "total": "100"}
+
     def test_event_requirements_and_explicit_zero_work(self):
         core = (
             "backend-quality", "backend-tests", "database-tests", "frontend-quality",
@@ -572,7 +891,7 @@ class WorkflowGateTest(unittest.TestCase):
         for event in ("workflow_dispatch", "schedule", "release", "pull_request", "push"):
             outcomes = {name: {"result": "success"} for name in core + mutation + extended}
             mode = "incremental" if event == "pull_request" else "full"
-            outcomes["mutation-plan"]["outputs"] = {"work": "yes", "mode": mode}
+            outcomes["mutation-plan"]["outputs"] = self.planner(mode, "yes")
             outcomes["backend-quality"]["outputs"] = {"record": self.record("fresh", check="backend-quality")}
             outcomes["backend-tests"]["outputs"] = {
                 "database": "passed", "contract": "passed", "mutation_policy": "enabled",
@@ -609,7 +928,7 @@ class WorkflowGateTest(unittest.TestCase):
                     }), 0)
                     skipped = outcomes | {"mutation-shards": {"result": "skipped"}}
                     self.assertNotEqual(self.run_gate(gate, event, skipped), 0)
-                    skipped["mutation-plan"] = {"result": "success", "outputs": {"work": "no", "mode": mode}}
+                    skipped["mutation-plan"] = {"result": "success", "outputs": self.planner(mode, "no")}
                     skipped["mutation"] = {"result": "success", "outputs": {"record": self.record(
                         mode, total=100, fresh=0, reused=100, detected=83, fresh_detected=0, workers=0
                     )}}
@@ -687,7 +1006,7 @@ class WorkflowGateTest(unittest.TestCase):
             "backend-tests": {"result": "success", "outputs": {
                 "database": "passed", "contract": "passed", "mutation_policy": "enabled",
             }},
-            "mutation-plan": {"result": "success", "outputs": {"work": "no", "mode": "incremental"}},
+            "mutation-plan": {"result": "success", "outputs": self.planner("incremental", "no")},
             "mutation": {"result": "success", "outputs": {"record": mutation}},
             **dict.fromkeys(("mutation-shards", "performance", "dynamic-security"), {"result": "skipped"}),
         }
@@ -733,22 +1052,23 @@ class WorkflowGateTest(unittest.TestCase):
             "database": "passed", "contract": "passed", "mutation_policy": "enabled",
         }}
         for mode, fresh in (("full", 100), ("incremental", 50)):
-            outcomes["mutation-plan"] = {"result": "success", "outputs": {"work": "yes", "mode": mode}}
-            for workers in (4, 8):
+            outcomes["mutation-plan"] = {"result": "success", "outputs": self.planner(mode, "yes")}
+            for workers in (4, 8, 16):
                 record = {
                     "total": 100, "fresh": fresh, "reused": 100 - fresh, "workers": workers,
                     "detected": 85, "fresh_detected": 85 if mode == "full" else 40,
                 }
                 outcomes["mutation"] = {"result": "success", "outputs": {"record": self.record(mode, **record)}}
                 with self.subTest(mode=mode, workers=workers):
-                    self.assertEqual(self.run_gate(gate, event, outcomes, mode, dispatch_shards="8"), 0)
+                    self.assertEqual(self.run_gate(gate, event, outcomes, mode, dispatch_shards="16"), 0)
+                    self.assertEqual(self.run_gate(gate, event, outcomes, mode, dispatch_shards="8") == 0, workers <= 8)
                     self.assertEqual(self.run_gate(gate, event, outcomes, mode, dispatch_shards="4") == 0, workers == 4)
-                    for invalid in ("0", "04", "5", "9", "8; true"):
+                    for invalid in ("0", "04", "5", "9", "17", "16; true"):
                         self.assertNotEqual(self.run_gate(gate, event, outcomes, mode, dispatch_shards=invalid), 0)
                     for invalid in ("skipped", "FULL", "incremental; true"):
                         self.assertNotEqual(self.run_gate(gate, event, outcomes, invalid), 0)
                     for invalid in (
-                        {"workers": 9}, {"workers": 0}, {"detected": 79, "fresh_detected": 39},
+                        {"workers": 17}, {"workers": 0}, {"detected": 79, "fresh_detected": 39},
                         {"fresh_detected": 39}, {"attempt": "2"},
                         {"candidate": {"commit": "a" * 40, "tree": "f" * 40}},
                     ):
@@ -762,12 +1082,72 @@ class WorkflowGateTest(unittest.TestCase):
                         }}}
                         self.assertNotEqual(self.run_gate(gate, event, bad, mode), 0)
 
+    def test_recovery_gate_matches_verified_worker_counts_to_the_current_attempt(self):
+        jobs = ("backend-quality", "backend-tests", "database-tests", "frontend-quality", "frontend-tests",
+                "api-contract", "security", "codeql", "build", "e2e", "accessibility", "storage-integration",
+                "mutation-plan", "mutation-shards", "mutation", "performance", "dynamic-security")
+        outcomes = {job: {"result": "success"} for job in jobs}
+        outcomes["backend-tests"]["outputs"] = {
+            "database": "passed", "contract": "passed", "mutation_policy": "enabled"}
+        for attempt, work, status, planned, recovered, passed in (
+            ("2", "yes", "success", "15", 15, True),
+            ("2", "yes", "failure", "15", 15, False),
+            ("2", "yes", "success", "15", 14, False),
+            ("2", "recovered", "skipped", "16", 16, True),
+            ("2", "recovered", "skipped", "15", 15, False),
+            ("2", "recovered", "skipped", "16", 15, False),
+            ("2", "recovered", "success", "16", 16, False),
+            ("2", "yes", "success", "16", 16, False),
+            ("1", "recovered", "skipped", "16", 16, False),
+            ("1", "yes", "success", "1", 1, False),
+        ):
+            outcomes["backend-quality"]["outputs"] = {
+                "record": self.record("fresh", check="backend-quality", attempt=attempt)}
+            outcomes["mutation-plan"]["outputs"] = self.planner("full", work, planned, attempt)
+            outcomes["mutation-shards"]["result"] = status
+            outcomes["mutation"]["outputs"] = {"record": self.record(
+                "full", total=100, fresh=100, reused=0, detected=80, fresh_detected=80,
+                workers=16, recovered_workers=recovered, attempt=attempt)}
+            with self.subTest(attempt=attempt, work=work, status=status, planned=planned, recovered=recovered):
+                from quality_gate import evaluate, Rejected
+                with patch("quality_gate.verify_retry"), patch.dict(os.environ, GITHUB_REPOSITORY="owner/project"):
+                    try:
+                        evaluate(outcomes, "workflow_dispatch", "a" * 40, "b" * 40,
+                                 "success", "full", 16, "enabled", "68", attempt)
+                    except Rejected:
+                        self.assertFalse(passed)
+                    else:
+                        self.assertTrue(passed)
+
+    def test_weekday_schedule_keeps_extended_checks_and_requires_incremental_mode(self):
+        gate = Path(__file__).with_name("quality-gate.sh")
+        jobs = ("backend-quality", "backend-tests", "database-tests", "frontend-quality", "frontend-tests",
+                "api-contract", "security", "codeql", "build", "e2e", "accessibility", "storage-integration",
+                "mutation-plan", "mutation-shards", "mutation", "performance", "dynamic-security")
+        outcomes = dict.fromkeys(jobs, {"result": "success"})
+        outcomes["backend-quality"] = {"result": "success", "outputs": {
+            "record": self.record("fresh", check="backend-quality")}}
+        outcomes["backend-tests"] = {"result": "success", "outputs": {
+            "database": "passed", "contract": "passed", "mutation_policy": "enabled"}}
+        outcomes["mutation-plan"] = {"result": "success", "outputs": self.planner("incremental", "no")}
+        outcomes["mutation-shards"] = {"result": "skipped"}
+        outcomes["mutation"] = {"result": "success", "outputs": {"record": self.record(
+            "incremental", total=100, fresh=0, reused=100, detected=85, fresh_detected=0, workers=0)}}
+        self.assertEqual(self.run_gate(gate, "schedule", outcomes, schedule_cron="17 2 * * 1-6"), 0)
+        self.assertNotEqual(self.run_gate(gate, "schedule", outcomes, schedule_cron="17 2 * * 0"), 0)
+        self.assertNotEqual(self.run_gate(gate, "schedule", outcomes, schedule_cron=""), 0)
+        for job in ("security", "performance", "dynamic-security"):
+            self.assertNotEqual(self.run_gate(gate, "schedule",
+                outcomes | {job: {"result": "skipped"}}, schedule_cron="17 2 * * 1-6"), 0)
+
     @staticmethod
-    def run_gate(gate, event, outcomes, dispatch_mode="", policy="enabled", dispatch_shards=""):
+    def run_gate(gate, event, outcomes, dispatch_mode="", policy="enabled", dispatch_shards="", schedule_cron=None, attempt="1"):
         return subprocess.run(
             ["bash", str(gate), event, "a" * 40, "b" * 40],
-            env=dict(os.environ, GITHUB_RUN_ID="68", GITHUB_RUN_ATTEMPT="1",
+            env=dict(os.environ, GITHUB_RUN_ID="68", GITHUB_RUN_ATTEMPT=attempt,
                      EXPEDFLOW_MUTATION_POLICY=policy, DISPATCH_MUTATION_MODE=dispatch_mode,
-                     DISPATCH_MUTATION_SHARDS=dispatch_shards, NEEDS_RESULTS=json.dumps(outcomes)),
+                     DISPATCH_MUTATION_SHARDS=dispatch_shards, NEEDS_RESULTS=json.dumps(outcomes),
+                     SCHEDULE_CRON=("17 2 * * 0" if event == "schedule" else "")
+                     if schedule_cron is None else schedule_cron),
             capture_output=True, check=False,
         ).returncode

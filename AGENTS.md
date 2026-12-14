@@ -21,6 +21,13 @@ These documents describe ExpedFlow. `docs/REQUIREMENTS.md` contains the product 
 - Maintain protection settings, thresholds, exclusions and rules so failures remain visible. Keep required tests enabled even when they fail.
 - English is mandatory for source code, technical documentation, comments, identifiers, diagnostic messages, commit messages and pull requests. Localized user-facing content and localization tests are exempt.
 
+### Centralized dependency maintenance
+
+- Review Composer, npm and GitHub Actions updates together on the authorized maintenance branch. Use one reviewed pull request to `main`. Do not merge individual bot proposals.
+- Keep `open-pull-requests-limit: 0` for every ecosystem in `.github/dependabot.yml`. This stops routine version PRs once the configuration reaches the default branch. The repository administrator manages security settings separately. Keep Dependabot alerts enabled and automatic security update PRs disabled.
+- Triage advisories promptly, including development dependencies. Record affected versions, exposure, fixes and any unresolved risk. Resolve compatible updates through the package managers, review lockfile diffs and verify action pins. Obtain approval for major upgrades or residual risk.
+- Preserve Composer and npm audits, Gitleaks, CodeQL and all existing quality gates. Verify the affected behavior and the combined candidate before integration.
+
 ## 4. Task procedure
 
 1. Read the applicable documents and check the branch, working tree and previous results.
@@ -51,10 +58,12 @@ Code and documentation agree, relevant tests are reproducible, mandatory gates p
 ## 8. Codex verification efficiency
 
 - Reuse the stabilized ExpedFlow environment. Source `/workspace/.expedflow-runtime/activate.sh` in each new Bash shell before running PHP, Composer, Artisan or project tests.
-- Run targeted local tests for changed behavior. Phase Q enables incremental mutation on PRs and full mutation on schedules, published releases and manual runs by default. Manual runs support incremental mode and four or eight workers. Protected main pushes run core checks. Maintain the 80% mutation, 90% PHP line and 100% measurable type coverage thresholds. Phase Q acceptance requires a complete fresh mutation run on the published candidate followed by verified incremental CI on the final PR.
+- Run targeted checks for changed behavior. PRs and Monday–Saturday schedules run incremental mutation with verified history; Sunday schedules and published releases run full mutation. All daily core and extended checks remain required. Manual runs default to full with sixteen workers and offer incremental mode and four or eight workers. Protected main pushes run core checks. Maintain 80% mutation, 90% PHP line and 100% measurable type coverage.
 - Repeat a successful check only when a relevant change or a specific failure warrants it. Use existing reports and avoid repeated inspection of unchanged process states or logs.
-- Push and verify the exact candidate before initiating its required hosted workflows. Record the commit SHA, workflow IDs, attempts, URLs and observed status. Leave long-running checks to finish independently. For the first Phase Q acceptance run, dispatch one manual full workflow using the restored branch defaults while the default branch has the previous dispatch interface. The final incremental PR follows successful full validation on owner continuation.
-- Resume hosted investigation on owner follow-up or when a specific known failure requires it. Hosted verification remains mandatory before acceptance.
+- Publish the exact candidate and verify its remote SHA and tree before dispatch. For the corrected Q.1 candidate use one full dispatch with sixteen workers. Immediately verify the run binding, report the cause, correction, files, SHA, tree, local results, run ID, attempt, URL, observed status, validation mode, expected workload, pending acceptance steps and unresolved issues, then end the turn. The owner monitors Actions.
+- Resume only on explicit owner instruction. Check CI status once per continuation. If queued or running, immediately return the candidate, run URL and next checkpoint. Never wait for hosted CI, poll, sleep, watch, repeatedly inspect logs, start a background monitor or dispatch a duplicate.
+- On an owner-authorized retry of a run using the corrected workflow, prefer the failed jobs or individual job when the prerequisites can be verified. Keep the original run ID and each producer’s actual attempt. GitHub may assign retained jobs new IDs. Require the original successful job, matching execution, receipts and checked artifacts. Use **Re-run all jobs** when a new plan is required. Never relabel records, transfer same-run recovery between runs or bypass a missing proof. See [selective recovery](docs/CI.md#selective-mutation-recovery).
+- Require hosted success before acceptance. Record successful evidence and validate the final documentation-bearing tree under the phase acceptance plan. Open the final PR only after full validation succeeds and obtain explicit owner approval before merging.
 
 ===
 

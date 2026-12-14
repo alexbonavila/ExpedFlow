@@ -177,5 +177,5 @@ class ForkMutationTest(unittest.TestCase):
 
         with (patch.dict(os.environ, GITHUB_EVENT_NAME='pull_request', MUTATION_TRUSTED_BRANCH=''),
               patch('mutation_history.Actions') as api):
-            self.assertEqual(discover({}, {}, {}), (None, None))
+            self.assertEqual(discover({}, {}, {}), (None, None, {}))
         api.assert_not_called()
