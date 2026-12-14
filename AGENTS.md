@@ -21,6 +21,13 @@ These documents describe ExpedFlow. `docs/REQUIREMENTS.md` contains the product 
 - Maintain protection settings, thresholds, exclusions and rules so failures remain visible. Keep required tests enabled even when they fail.
 - English is mandatory for source code, technical documentation, comments, identifiers, diagnostic messages, commit messages and pull requests. Localized user-facing content and localization tests are exempt.
 
+### Centralized dependency maintenance
+
+- Review Composer, npm and GitHub Actions updates together on the authorized maintenance branch. Use one reviewed pull request to `main`. Do not merge individual bot proposals.
+- Keep `open-pull-requests-limit: 0` for every ecosystem in `.github/dependabot.yml`. This stops routine version PRs once the configuration reaches the default branch. The repository administrator manages security settings separately. Keep Dependabot alerts enabled and automatic security update PRs disabled.
+- Triage advisories promptly, including development dependencies. Record affected versions, exposure, fixes and any unresolved risk. Resolve compatible updates through the package managers, review lockfile diffs and verify action pins. Obtain approval for major upgrades or residual risk.
+- Preserve Composer and npm audits, Gitleaks, CodeQL and all existing quality gates. Verify the affected behavior and the combined candidate before integration.
+
 ## 4. Task procedure
 
 1. Read the applicable documents and check the branch, working tree and previous results.
